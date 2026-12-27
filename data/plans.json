@@ -1,0 +1,122 @@
+{
+  "_comment": "Per-skill plans. supplies are evaluated top-down; first unsatisfied rule whose inputs were produced by earlier rules is the next action. train is the end goal. Edit/extend together with state/ui_map.json playbooks. Item IDs are save bank IDs (MelvorBase: stripped).",
+  "skills": {
+    "Ranged": {
+      "label": "远程",
+      "train": {
+        "label": "远程战斗（自动选怪）",
+        "playbook": "train_Ranged_lv12",
+        "manual": false,
+        "tiers": [
+          {"min_level": 12, "playbook": "train_Ranged_lv12", "label": "大哥哥布林 lv12"},
+          {"min_level": 4, "playbook": "train_Ranged_lv4", "label": "哥布林伏击手 lv4"},
+          {"min_level": 1, "playbook": "train_Ranged_lv1", "label": "哥布林 lv1"}
+        ],
+        "actions": ["Ranged", "Combat"],
+        "hint": "自动开战：侧栏 远程 → 底部未选择区域 → 战斗区域 → 哥布林森林 → 按 Ranged 等级选怪（≥12 大哥哥布林 lv12，≥4 哥布林伏击手 lv4，否则哥布林 lv1）→ 点绿色战斗。战后自动连刷同区域；食物槽需为已配置成品（当前 Perch）。"
+      },
+      "ammo": {
+        "min": 200,
+        "equip_item": "CopperArrows",
+        "equip_playbook": "equip_ammo",
+        "flee_playbook": "flee_combat",
+        "note": "箭袋（Equipment.Ammo）数量低于 min：战斗中先逃离，空闲时从银行装 CopperArrows 入弹药槽（装备至：弹药 → 全部）；箭袋打空会导致站在原地挨打不出伤害。"
+      },
+      "supplies": [
+        {
+          "id": "food", "kind": "food", "label": "战斗食物（食物槽指定）",
+          "min": 150, "raw_min": 40,
+          "recipes": {
+            "Perch": {"raw": "RawPerch", "cook": "cook_Perch", "fish": "fish_Perch"},
+            "Mackerel": {"raw": "RawMackerel", "cook": "cook_Mackerel", "fish": "fish_Mackerel"},
+            "Beef": {"raw": "RawBeef", "cook": "cook_Beef"}
+          },
+          "entity_match": ["Cooking", "Fishing"],
+          "action_match": ["Perch", "Dock Waters", "Windswept Shores"],
+          "cook_stop": "stop_cook", "fish_stop": "stop_fish",
+          "stop_when_met": true,
+          "note": "战斗食物取自存档 Food 槽（当前 Perch 鲈鱼）。熟食<150：有生料→烹饪，无生料→钓鱼；生料 RawPerch<40→去莱姆沃尔码头钓鱼；补齐后自动停止。"
+        },
+        {
+          "id": "copper_bar", "label": "铜锭（箭头原料）", "items": ["CopperBar"], "min": 30,
+          "playbook": "craft_CopperBar", "action_match": ["Copper Bar"],
+          "stop_playbook": "stop_smithing",
+          "note": "铜矿石→铜锭，2.50s/块"
+        },
+        {
+          "id": "copper_arrowtips", "label": "铜制箭头", "items": ["CopperArrowtips"], "min": 240,
+          "playbook": "craft_CopperArrowtips", "action_match": ["Copper Arrowtip"],
+          "stop_playbook": "stop_smithing",
+          "note": "1 铜锭→10 铜制箭头，2.00s"
+        },
+        {
+          "id": "arrow_shafts", "label": "箭杆", "items": ["ArrowShaft"], "min": 240,
+          "playbook": "craft_ArrowShafts", "action_match": ["Arrow Shaft"],
+          "stop_playbook": "stop_fletching",
+          "note": "1 普通原木→21 箭杆"
+        },
+        {
+          "id": "feathers", "label": "羽毛", "items": ["Feathers"], "min": 240,
+          "playbook": null,
+          "note": "无法用 UI 快捷补货（狩猎/购买），不足时报警"
+        },
+        {
+          "id": "headless_arrows", "label": "无头箭", "items": ["HeadlessArrows"], "min": 240,
+          "playbook": "craft_HeadlessArrows", "action_match": ["Headless Arrow"],
+          "stop_playbook": "stop_fletching",
+          "note": "箭杆+羽毛→无头箭"
+        },
+        {
+          "id": "arrows", "label": "箭矢", "items": ["CopperArrows", "IronArrows", "SteelArrows"], "min": 300,
+          "include_equipment": true,
+          "playbook": "craft_CopperArrows", "action_match": ["Copper Arrows"],
+          "stop_playbook": "stop_fletching",
+          "note": "含箭袋（Equipment.Ammo 堆叠计数）里的现装箭矢；低于 300 时去弓匠造铜制箭矢"
+        },
+        {
+          "id": "bow", "label": "远程武器（弓）", "items": ["OakBow", "WillowBow", "MapleBow", "YewBow", "MagicBow", "Shortbow"], "min": 1,
+          "include_equipment": true,
+          "playbook": "craft_OakBow", "action_match": ["Oak Bow", "OakBow"],
+          "stop_playbook": "stop_fletching",
+          "note": "已装备在任意 Loadout 即算满足；playbook 未校准，缺弓时会阻塞报警"
+        }
+      ]
+    },
+    "Fletching": {
+      "label": "弓匠",
+      "train": {
+        "label": "制作无头箭（练弓匠）",
+        "playbook": "craft_HeadlessArrows",
+        "manual": false,
+        "actions": ["Fletching", "Headless Arrow"]
+      },
+      "supplies": [
+        {
+          "id": "arrow_shafts", "label": "箭杆", "items": ["ArrowShaft"], "min": 240,
+          "playbook": "craft_ArrowShafts", "action_match": ["Arrow Shaft"],
+          "stop_playbook": "stop_fletching",
+          "note": "1 普通原木→21 箭杆（银行解析可能看不到原木，若实际缺原木会验证失败并报警）"
+        },
+        {
+          "id": "feathers", "label": "羽毛", "items": ["Feathers"], "min": 240,
+          "playbook": null, "note": "不足时报警"
+        }
+      ]
+    },
+    "Smithing": {
+      "label": "锻造",
+      "train": {
+        "label": "熔炼铜锭（练锻造）",
+        "playbook": "craft_CopperBar",
+        "manual": false,
+        "actions": ["Smithing"]
+      },
+      "supplies": [
+        {
+          "id": "copper_ore", "label": "铜矿石", "items": ["CopperOre"], "min": 50,
+          "playbook": null, "note": "不足需采矿/购买，会报警"
+        }
+      ]
+    }
+  }
+}

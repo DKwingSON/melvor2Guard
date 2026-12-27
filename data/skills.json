@@ -1,0 +1,21 @@
+{
+  "_comment": "Sidebar (技能侧栏) click targets for 1920x1080 borderless window. x=45, y=row center. Verified by pixel measurement + clicking 远程/锻造/弓匠.",
+  "sidebar": {
+    "Attack": 116, "Strength": 148, "Defence": 180, "Hitpoints": 212,
+    "Ranged": 244, "Magic": 276, "Prayer": 308, "Slayer": 340,
+    "Farming": 406, "Ranching": 438,
+    "Woodcutting": 504, "Firemaking": 536, "Fishing": 568, "Cooking": 600,
+    "Mining": 632, "Smithing": 664, "Fletching": 696, "Crafting": 728,
+    "Runecrafting": 760, "Hunting": 792, "Beastcrafting": 824,
+    "Astrology": 856, "Herblore": 888, "Thieving": 920, "Agility": 952
+  },
+  "skills_zh": {
+    "Attack": "攻击", "Strength": "力量", "Defence": "防御", "Hitpoints": "生命值",
+    "Ranged": "远程", "Magic": "魔法", "Prayer": "祝祭", "Slayer": "屠杀者",
+    "Farming": "农务", "Ranching": "畜牧", "Woodcutting": "伐木", "Firemaking": "生火",
+    "Fishing": "钓鱼", "Cooking": "烹饪", "Mining": "采矿", "Smithing": "锻造",
+    "Fletching": "弓匠", "Crafting": "制造", "Runecrafting": "符文锻造",
+    "Hunting": "狩猎", "Beastcrafting": "猎物加工", "Astrology": "星象学",
+    "Herblore": "草药学", "Thieving": "扒窃", "Agility": "灵巧"
+  }
+}

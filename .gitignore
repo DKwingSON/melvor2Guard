@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+state/
+scripts/run_tick.cmd

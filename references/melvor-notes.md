@@ -1,0 +1,67 @@
+# Melvor Idle 2：读档与机制备忘
+
+游戏版本：`v0.11.9-alpha.7`（Godot 4.8 + .NET 10，`Melvor2.exe`）。本笔记来自对这台机器上游戏存档与 `GamesByMalcs.Melvor2.dll` 元数据的实测。
+
+## 存档位置与刷新
+
+- 路径：`%APPDATA%\Games By Malcs\Melvor Idle 2\steam\76561198094030505\saves\save_<uuid>.sav`（`core.find_save()` 自动取最新 `.sav`）。
+- 游戏每 **10 秒**自动保存一次（日志 `Saving active save locally`）；同目录 `save_backups/` 有历史备份（可用来观察过去在做什么）。
+- `.sav` 是 `.NET BrotliStream` 压缩流，**没有结束标记**：`brotli.decompress()` 会报 `failed`；要 `brotli.Decompressor().process()` 分块喂并循环 `process(b'')` 排空（`core.decompress_bytes` 已实现）。
+- 只读：任何脚本都不写存档、不注入 DLL/不改内存。操作 = 向游戏窗口 `PostMessage` 鼠标/滚轮消息；**判定不靠截图**，截图只用于坐标校准/失败排查。判断「游戏在跑」= `.sav` mtime 距今 ≤ 75s。
+
+## 存档头（解压后前 149 字节，版本 34）
+
+`i32 Version` → `16B UUID` → `str CharacterName` → `str Gamemode` → `i64 DateTime.ToBinary`（高 2 位 Kind，低 62 位 ticks/10µs）→ `str ActiveEntityName` → `str ActiveEntityIcon` → `str ActiveActionName` → `str ActiveActionIcon` → `i32 TotalLevel` → `i64 GP` → `i64 SlayerCoins` → `u8 IsDemo`。字符串是 7-bit 变长长度 + UTF-8（`SaveHeader.WriteTo/ReadFrom` 反汇编确认）。
+
+动作命名（历史备份实测）：
+
+| ActiveEntityName | ActiveActionName 例 |
+|---|---|
+| Smithing | Copper Bar / Copper Ore… |
+| Fletching | Headless Arrows / Copper Arrows… |
+| Mining / Fishing / Cooking | Copper Ore / Dock Waters / Perch |
+| Combat | 怪物名：Hobgolbin（大哥哥布林 lv12）、Golbin Ambusher（伏击手 lv4）、Blue Slime 等；设置完成前可能为空 |
+| Thieving | Thug / Thug Chief |
+| Astrology | Ameria / Ceedyr… |
+| Agility / Hunting | Climb 1 / Bushland Rabbit |
+
+空闲时实测 `ActiveActionName` 为空串（手动脱战/停止制作后已验证多次；`planner.decide` 以此判空闲）。
+
+## 技能与经验曲线
+
+- 存档里每项技能是 `…\nExperience\x08\0\0\0<double>`，前面是 `MelvorBase:<SkillName>`。
+- 等级公式（从 `StandardExperienceTable` IL 反汇编）：`xp(level) = floor(0.25 * Σ_{i=1..level} floor(i + 300 * (2^(1/7))^i))`。用它换算 25 项等级，和存档头 `TotalLevel` 一致（800）。
+- 25 项技能英文名与侧栏中文名见 `data/skills.json`。
+
+## 银行记录
+
+- 格式（差分相邻存档 + 游戏内银行搜索核对确认）：`[6 字节小端数量][7-bit 变长长度][UTF-8 "MelvorBase:<ItemId>"]` 数量在 ID **之前**。
+- 整个银行是一个连续字典：首条是 `NormalLog`（约 offset 711），末尾是 `Beef` 等新入账物品，紧接 `面板1`（银行页签 UI）。`core.read_bank` 从 `CopperOre` 锚点向前回溯到首条再向后走完整条链，当前存档 **154 项**（如 NormalLog 1181、CopperOre 9126、CopperBar 4490、RawPerch 421、Perch 1012、RawMackerel 76、RawBeef 640、Beef 48、CopperArrows 961、IronArrows 592、Feathers 1047、ArrowShaft 1125、HeadlessArrows 486）。
+- 银行页的"面板1…面板5"是页签分组（name-first 记录，数量在后），**不要**用它当银行总量。页签外还有统计/面板数据也用类似格式，靠 `_parse_bank_rec` 严格校验 + 回溯定位首条避免误读。
+- 已核对：游戏内银行搜索"牛肉"→ 生牛肉 640 / 牛肉三明治 32 / 牛肉 48；"鲈鱼"→ 鲈鱼 1007 / 生鲈鱼 421；烹饪卡片输入数量与银行一致。
+
+## 食物选择（存档 `Food` 块）
+
+- 在装备/战斗设置附近有一段 `\x04Food` 开头的块：`Food <...> MelvorBase:<当前战斗食物>`，随后是配装→食物映射（当前存档：默认 `Perch`；`Loadout1→Mackerel`、`Loadout2→Perch`）。
+- 战斗页底部条显示的是这个默认食物（如 Perch 1004）与"进食"按钮，实际自动进食/点击进食都吃它；配装映射只是各 loadout 预设。切换方式：点底部食物槽打开"选择食物"弹窗 → 点某行（鲈鱼约 (900,885)）→ 存档 `food.default` 立即变（实测 Perch）。
+- `core.read_food(d)` 返回 `{'default': 'Perch', 'loadouts': {...}}`，`state['food']` 即此结构。`recipes` 未配置的成品会让 food 规则报 `blocked/food_config`。
+- 进食实测：战斗页 `进食` 按钮 (795,988)，每点一次吃 1 个食物槽成品（97/340 时连点 3 次回满 340/340，Perch 1009→1006，单次约 +99 HP；满血时点击不消耗）。长时间战斗会自动消耗食物（之前 Beef 从 ~150 吃到 0、HP 掉到 6/340），低血量阈值估算约 20%，所以 tick 的开战 playbook 会先连点 6 次 `进食` 补满。
+
+## 装备 / Loadout
+
+`read_equipment` 解析 `Equipment`、`Loadout1`、`Loadout2` 等分组（槽位 Helmet/Cape/Amulet/Ammo/Weapon/Torso/Offhand/Legs/RingSlot1/Gloves/Boots）。当前生效的 `Equipment` 是远程套：OakBow + Ammo=CopperArrows（银行 1200+，箭袋显示 199→158 随战斗消耗）+ 皮甲套；`Loadout1` 是魔法套（WaterWand）、`Loadout2` 近战套（SteelSword）。"库存含装备" 即把各 Loadout 里的物品也算进 `stock_of`。
+
+## 烹饪与钓鱼（食物链实测）
+
+- 烹饪（Cooking）：`RawPerch→Perch`、`RawMackerel→Mackerel`、`RawBeef→Beef`，各约 3.00s/个；三道配方都在"基础食物 → 蛋白质"列表里（左列 虾/牛肉/鸡肉/鳟鱼/狗鱼、右列 沙丁鱼/鲱鱼/鲈鱼/鲭鱼/月光鲦鱼）。点卡片 → 底部绿色 `制作` (约 1315,983)；制作中右侧红色 `停止` 中心约 (1672,881)。存档头 `Cooking / <成品英文名>`（如 `Cooking / Perch`）。
+- 钓鱼（Fishing）：各钓点 100% 产出不同生鱼——`浅滩` 生沙丁鱼+生龙虾；`溪流` 生鳟鱼+生鲑鱼；`莱姆沃尔码头` 生鲈鱼 RawPerch 100%（5–14s/条）；`风啸海岸` 生鲭鱼 RawMackerel 100%（2–7s/条，消耗荧光鳟鱼饵 GlowfinBait）；`微光深海` 需钓鱼等级 73 锁定。存档头 `Fishing / <钓点英文名>`（`Dock Waters`、`Windswept Shores`）。
+- 钓鱼所得直接进银行（连续钓 76 条 RawMackerel 由 0→76 已验证）；钓点面板的"你拥有"= 该生鱼银行数量。
+- 自动补食物闭环：熟食不够 → 烹饪生料（`cook_*`）；没生料或生料低于下限 → 去对应钓点钓鱼（`fish_*`）；达标后 `stop_cook` / `stop_fish` 停止。
+
+## 远程训练要点（存档数据 + 机制）
+
+- Ranged 已到 16 级（15:01 XP 2770；15:13 XP 3033）。姿态经验分配：Accurate 每 1000 伤害 400 Ranged XP；LongRange 只有 280（其余给 Defence）。当前姿态为 精准 Accurate。
+- 箭矢靠 Fletching 消耗 铜制箭头 + 无头箭 制作；铜制箭矢要求 Ranged 10（已满足）。箭头靠 Smithing 铜锭→铜制箭头。银行当前：CopperArrows 1200 / CopperArrowtips 766 / HeadlessArrows 1278 / ArrowShaft 455 / Feathers 980 / CopperBar 4449。
+- 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个；银行 1000+）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
+- **自动开战已校准**：`plans.json` 的 `train.tiers` 按 Ranged 等级选 `train_Ranged_lv12`（≥12，大哥哥布林 lv12，action=`Hobgolbin`）/ `train_Ranged_lv4`（≥4，哥布林伏击手）/ `train_Ranged_lv1`（哥布林 lv1）。playbook 从任意页面开始：侧栏远程 → 连点 6 次 `进食` 补满 → 未选择区域 → 战斗区域页签 → 哥布林森林 → 滚轮归一化 → 点对应怪物 `战斗`。开战后存档立刻变 `Combat / Hobgolbin`，tick 判 `busy_ok` 不重复操作；`runner.py tick` 与 5 分钟计划任务均已真实跑通。
+- 战斗中**不打断**（不点逃离/暂停）；食物不足只会 ⚠ 告警，结束后（手动停止/脱战）下一轮自动补。`逃离战斗` (1545,998) 只用于人工/测试脱战。
