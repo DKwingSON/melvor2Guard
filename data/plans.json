@@ -438,12 +438,14 @@
     "Hitpoints": {
       "label": "生命值",
       "train": {
-        "label": "生命值（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "生命值（技能级 playbook：复用远程战斗，当前装备保持不变）",
+        "playbook": "hitpoints",
+        "stop_playbook": "hitpoints",
+        "manual": false,
         "actions": [
-          "Hitpoints"
+          "Combat"
         ],
-        "hint": "生命值（Hitpoints）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "hitpoints 复用 ranged 的战斗流程（动态选安全怪、进食、脱战）；不切换武器/护甲，当前远程装备的伤害会同时给 Ranged 与 Hitpoints 经验。装备不适合战斗时需先人工调整。"
       },
       "supplies": []
     },
