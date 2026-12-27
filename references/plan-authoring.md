@@ -18,7 +18,7 @@
 - 运行时由 `scripts/skill_playbook_driver.js` 解析：planner 只产出高层动作请求 `{playbook:'cutting', intent:'produce', item:'MapleLog'}` / `{playbook:'thieving', intent:'train'}` / `{intent:'stop'}` / `{playbook:'ranged', intent:'equip', item:'IronArrows'}`。driver 再根据 `skill_actions.json` 的官网动作表与存档等级/目标物品选择具体模板并生成点击步骤。
 - `intent:'train'` 且 plan 未指定 `item`/`action_id` 时，driver 从该技能**已校准的 actions** 中按官网等级门槛与 XP/h（无 `action_ms` 时按 xp）自动选最优；带 `train_exclude:true` 的动作仍可显式指定，但不参与自动选优。`intent:'produce'` 则按 `item` 精确匹配模板。未校准的动作目标会明确失败，不会盲点。
 - 保底语法：`--then playbook:<name>` 或带目标 `--then playbook:<name>:<item>`，例如 `playbook:cutting:MapleLog`（写入 goals 的 `playbook:"cutting", item:"MapleLog"`）。
-- 覆盖现状：`plans.json` 覆盖全部 25 个技能；自动主练 13 个（`Ranged`/`Fletching`/`Smithing`/`Thieving`/`Woodcutting`/`Mining`/`Fishing`/`Cooking`/`Firemaking`/`Astrology`/`Agility`/`Crafting`/`Runecrafting`），其余 12 个（战斗五维、魔法、祈祷、屠杀者、农务、畜牧、狩猎、猎物加工、草药学）标 `manual: true` 并带 `hint`，在空闲时明确返回 `blocked/train_manual`，不会假装自动。补齐对应技能页的 `actions`/`stop` 模板后即可把该技能改为自动。
+- 覆盖现状：`plans.json` 覆盖全部 25 个技能；自动主练 14 个（`Ranged`/`Fletching`/`Smithing`/`Thieving`/`Woodcutting`/`Mining`/`Fishing`/`Cooking`/`Firemaking`/`Astrology`/`Agility`/`Crafting`/`Runecrafting`/`Herblore`），其余 11 个（战斗五维、魔法、祈祷、屠杀者、农务、畜牧、狩猎、猎物加工）标 `manual: true` 并带 `hint`，在空闲时明确返回 `blocked/train_manual`，不会假装自动。补齐对应技能页的 `actions`/`stop` 模板后即可把该技能改为自动。
 
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 

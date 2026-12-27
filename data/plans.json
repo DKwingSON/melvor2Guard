@@ -593,12 +593,15 @@
     "Herblore": {
       "label": "草药学",
       "train": {
-        "label": "草药学（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "草药学（技能级 playbook：当前训练采矿药水P1-A）",
+        "playbook": "herblore",
+        "stop_playbook": "herblore",
+        "manual": false,
+        "item": "MiningPotionP1A",
         "actions": [
           "Herblore"
         ],
-        "hint": "草药学（Herblore）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "herblore 已校准技能药水类别下的 MiningPotionP1A（药瓶包+潘利尔草+陶土）与右下停止按钮；其他配方需补 actions，原料补给链尚未接入。"
       },
       "supplies": []
     },

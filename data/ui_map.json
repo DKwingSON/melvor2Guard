@@ -1806,6 +1806,76 @@
           }
         ]
       }
+    },
+    "herblore": {
+      "label": "草药学（技能级 playbook）",
+      "skill": "Herblore",
+      "expect_entity": "Herblore",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "MiningPotionP1A": {
+          "label": "采矿药水P1-A（MiningPotionP1A）",
+          "item": "MiningPotionP1A",
+          "match": [
+            "Mining Potion P1-A"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                888
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                330,
+                135
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                638,
+                691
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1313,
+                991
+              ],
+              "wait": 0.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              888
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1671,
+              989
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
     }
   }
 }
