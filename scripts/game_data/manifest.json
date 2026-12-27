@@ -15,6 +15,34 @@
     "beastcrafting",
     "herblore"
   ],
+  "skill_actions": "skill_actions.json",
+  "action_skills": [
+    "Woodcutting",
+    "Fishing",
+    "Mining",
+    "Thieving",
+    "Farming",
+    "Ranching",
+    "Hunting",
+    "Astrology",
+    "Agility",
+    "Firemaking",
+    "Cooking",
+    "Smithing",
+    "Crafting",
+    "Fletching",
+    "Runecrafting",
+    "Beastcrafting",
+    "Herblore",
+    "Attack",
+    "Strength",
+    "Defence",
+    "Hitpoints",
+    "Ranged",
+    "Magic",
+    "Prayer",
+    "Slayer"
+  ],
   "files": [
     "account-client.DvPL4VOk.js",
     "combat-simulator.astro_astro_type_script_index_0_lang.FYxGJr9e.js",
@@ -31,5 +59,5 @@
     "xp-table.Dg7n3ee8.js",
     "xp.C5PUmWD9.js"
   ],
-  "synced_at": "2026-12-27 21:37:51"
+  "synced_at": "2026-12-28 00:22:09"
 }

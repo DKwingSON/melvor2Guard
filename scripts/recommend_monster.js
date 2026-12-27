@@ -43,13 +43,14 @@ function readKnownMonsters(d, monsterIds, areaIds) {
   return [...pairs].sort();
 }
 
-function recommend(target = 'Ranged', state = null, verbose = false) {
+/** Build the official-simulator input from the local save/state. */
+function buildInput(target = 'Ranged', state = null) {
   const [manifest, monsterIds, areaIds] = officialTables();
   const st = state || core.readState();
   const d = core.decompress(core.findSave());
   const levels = {};
   for (const [k, v] of Object.entries(st.skills || {})) levels[k] = v.level;
-  const inp = {
+  return {
     target,
     levels,
     equipment: (st.equipment || {}).Equipment || {},
@@ -58,6 +59,10 @@ function recommend(target = 'Ranged', state = null, verbose = false) {
     food: (st.food || {}).default,
     known_monsters: readKnownMonsters(d, monsterIds, areaIds),
   };
+}
+
+function recommend(target = 'Ranged', state = null, verbose = false) {
+  const inp = buildInput(target, state);
   let stdout;
   try {
     // Use the current Node executable so the helper always runs on the same runtime.
@@ -84,7 +89,7 @@ function recommend(target = 'Ranged', state = null, verbose = false) {
   return out;
 }
 
-module.exports = { DATA_DIR, officialTables, readKnownMonsters, recommend };
+module.exports = { DATA_DIR, officialTables, readKnownMonsters, buildInput, recommend };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

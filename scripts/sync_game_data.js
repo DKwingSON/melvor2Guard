@@ -18,9 +18,24 @@ const CALC_ZH = BASE + '/zh/calculators/';
 const DATA_DIR = path.join(__dirname, 'game_data');
 const MANIFEST = path.join(DATA_DIR, 'manifest.json');
 const RECIPES = path.join(DATA_DIR, 'recipes.json');
+const SKILL_ACTIONS = path.join(DATA_DIR, 'skill_actions.json');
 
 const RECIPE_SKILLS = ['farming', 'firemaking', 'cooking', 'smithing', 'crafting',
   'fletching', 'runecrafting', 'beastcrafting', 'herblore'];
+// All official skill-calculator pages (slug -> skill id). Their action tables
+// carry data-level / data-xp (and data-action-ms when the site has a fixed
+// action duration) for the non-combat skills.
+const CALC_SLUGS = [
+  ['woodcutting', 'Woodcutting'], ['fishing', 'Fishing'], ['mining', 'Mining'],
+  ['thieving', 'Thieving'], ['farming', 'Farming'], ['ranching', 'Ranching'],
+  ['hunting', 'Hunting'], ['astrology', 'Astrology'], ['agility', 'Agility'],
+  ['firemaking', 'Firemaking'], ['cooking', 'Cooking'], ['smithing', 'Smithing'],
+  ['crafting', 'Crafting'], ['fletching', 'Fletching'], ['runecrafting', 'Runecrafting'],
+  ['beastcrafting', 'Beastcrafting'], ['herblore', 'Herblore'],
+  ['attack', 'Attack'], ['strength', 'Strength'], ['defence', 'Defence'],
+  ['hitpoints', 'Hitpoints'], ['ranged', 'Ranged'], ['magic', 'Magic'],
+  ['prayer', 'Prayer'], ['slayer', 'Slayer'],
+];
 const REQUIRED_RECIPE_OUTPUTS = ['CopperArrows', 'HeadlessArrows', 'ArrowShaft',
   'CopperArrowtips', 'CopperBar', 'NormalBow',
   'Perch', 'Mackerel', 'Beef'];
@@ -179,6 +194,56 @@ async function buildRecipes(build, names) {
   };
 }
 
+/** Scrape one skill calculator page into a flat action list. */
+async function buildSkillPage(slug, skillName) {
+  const html = (await fetchData(CALC_ZH + slug + '/')).toString('utf8');
+  const rows = [...html.matchAll(/<tr\b[^>]*data-action-id="[^"]*"[^>]*>/g)].map(m => m[0]);
+  const actions = [];
+  for (const tag of rows) {
+    const a = rowAttrs(tag);
+    const id = a['data-action-id'];
+    if (!id) continue;
+    let ingredients = [];
+    try {
+      ingredients = JSON.parse(a['data-ingredients'] || '[]');
+    } catch (e) {
+      ingredients = [];
+    }
+    const num = (v) => {
+      if (v === undefined || v === null || v === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    actions.push({
+      id,
+      name: a['data-name'] || id,
+      product: a['data-product'] || null,
+      category: a['data-category'] || null,
+      level: num(a['data-level']),
+      xp: num(a['data-xp']),
+      action_ms: a['data-action-ms'] ? num(a['data-action-ms']) : null,
+      sell_value: num(a['data-sell-value']),
+      ingredients: ingredients.filter(i => i && i.item)
+        .map(i => ({ item: i.item, quantity: i.quantity ?? 1 })),
+    });
+  }
+  return { skill: skillName, slug, page: CALC_ZH + slug + '/', actions };
+}
+
+/** Scrape every official skill-calculator page (batched, curl-backed). */
+async function buildSkillActions(build) {
+  const skills = {};
+  for (let i = 0; i < CALC_SLUGS.length; i += 5) {
+    const batch = CALC_SLUGS.slice(i, i + 5);
+    const pages = await Promise.all(batch.map(([slug, name]) => buildSkillPage(slug, name)));
+    for (const p of pages) {
+      skills[p.skill] = p;
+      console.log('actions', p.skill, p.actions.length);
+    }
+  }
+  return { source: CALC_ZH, build, synced_at: nowStr(), skills };
+}
+
 async function main(argv = process.argv.slice(2)) {
   const force = argv.includes('--force');
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -203,7 +268,8 @@ async function main(argv = process.argv.slice(2)) {
     }
   }
   if (!force && old.build === build && old.entry === entryFile &&
-      fs.existsSync(path.join(DATA_DIR, entryFile)) && fs.existsSync(RECIPES)) {
+      fs.existsSync(path.join(DATA_DIR, entryFile)) && fs.existsSync(RECIPES) &&
+      fs.existsSync(SKILL_ACTIONS)) {
     console.log('up-to-date build', build, entryFile);
     return 0;
   }
@@ -236,8 +302,18 @@ async function main(argv = process.argv.slice(2)) {
     return 1;
   }
   const names = itemNames();
-  const recipeDoc = await buildRecipes(build, names);
-  fs.writeFileSync(RECIPES, JSON.stringify(recipeDoc, null, 1), 'utf8');
+  const bundleSame = old.build === build && old.entry === entryFile &&
+    old.combat_module === combat;
+  let recipeDoc;
+  if (!force && bundleSame && fs.existsSync(RECIPES)) {
+    recipeDoc = JSON.parse(fs.readFileSync(RECIPES, 'utf8'));
+    console.log('recipes reused', (recipeDoc.recipes || []).length);
+  } else {
+    recipeDoc = await buildRecipes(build, names);
+    fs.writeFileSync(RECIPES, JSON.stringify(recipeDoc, null, 1), 'utf8');
+  }
+  const actionDoc = await buildSkillActions(build);
+  fs.writeFileSync(SKILL_ACTIONS, JSON.stringify(actionDoc, null, 1), 'utf8');
   const manifest = {
     source: HOME_ZH,
     build,
@@ -245,18 +321,23 @@ async function main(argv = process.argv.slice(2)) {
     combat_module: combat,
     recipes: 'recipes.json',
     recipe_skills: RECIPE_SKILLS,
+    skill_actions: 'skill_actions.json',
+    action_skills: CALC_SLUGS.map(([, name]) => name),
     files: [...seen].sort(),
     synced_at: nowStr(),
   };
   fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2), 'utf8');
   console.log(`synced build ${build} | modules ${seen.size} | combat ${combat}`);
   console.log(`recipes total ${recipeDoc.recipes.length} -> ${RECIPES}`);
+  const actionCount = Object.values(actionDoc.skills).reduce((n, s) => n + s.actions.length, 0);
+  console.log(`skill actions total ${actionCount} -> ${SKILL_ACTIONS}`);
   return 0;
 }
 
 module.exports = {
-  BASE, HOME_ZH, CALC_ZH, DATA_DIR, MANIFEST, RECIPES, RECIPE_SKILLS,
-  REQUIRED_RECIPE_OUTPUTS, fetchData, rowAttrs, itemNames, resolveOutput, buildRecipes, main,
+  BASE, HOME_ZH, CALC_ZH, DATA_DIR, MANIFEST, RECIPES, RECIPE_SKILLS, SKILL_ACTIONS, CALC_SLUGS,
+  REQUIRED_RECIPE_OUTPUTS, fetchData, rowAttrs, itemNames, resolveOutput, buildRecipes,
+  buildSkillPage, buildSkillActions, main,
 };
 
 if (require.main === module) {

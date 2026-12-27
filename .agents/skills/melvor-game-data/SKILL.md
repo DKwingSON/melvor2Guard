@@ -9,7 +9,7 @@ description: 同步 Melvor Idle 2 官网游戏数据与配方，并按官网数�
 
 - 同步官网游戏数据/配方：
   `node scripts/sync_game_data.js`（强制刷新加 `--force`；脚本使用 `curl`，失败时回退 Node `fetch`）。
-  生成物位于 `scripts/game_data/`，不手改。
+  生成物位于 `scripts/game_data/`，不手改。同步也会抓取 25 个技能计算器页的动作表（等级/XP/动作时长/材料）写入 `scripts/game_data/skill_actions.json`，供 `melvor-advisor` 计算当前最优动作与下一个进阶阈值。
 - 按官网数据评估 Ranged 最优可挂机怪物：
   `node scripts/recommend_monster.js Ranged -v`
   由同一 Node 运行时执行 `scripts/choose_monster.mjs`；结果写入 `state/recommendation.json`。
