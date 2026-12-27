@@ -33,7 +33,7 @@
    - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `state/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
 4. **启动/确认脚本值守**：用户明确要求启动自动运行时执行 `node scripts/scheduler.js start`（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行仍可用 `melvor-run` 流程。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `state/summary.md` 与 `state/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）；汇报固定包含必选的“修复 MR”段，没有内容时留空。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `state/summary.md` 与 `state/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）；汇报固定包含必选的“修复 MR”段，没有待修复问题时填“无”。
 
 ## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 

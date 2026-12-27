@@ -26,7 +26,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 - **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `state/scheduler.json`，输出追加到 `state/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - 脚本值守命令：`node scripts/scheduler.js start`（后台启动，立即执行第一轮，之后每分钟）、`run`（前台运行，便于观察）、`stop`（停止后台）、`status`（查看是否运行、PID、上次结果与下次运行时间）。`start` 可重复执行，已在运行时不会重复启动。它是普通 Node.js 进程，不会自动开机自启；重启后需要再次执行 `start`。
-- **定时Agent汇报**（DSH 原生，每 30 分钟）独立保留：读取 `hourly_report.js context`（必要时只读 `runner.js status`），通过 `hourly_report.js save` 记录汇报（固定五字段，含必选“修复 MR”段，无内容时留空），不点击游戏、不执行 `tick`/`play`、不改主工作区的目标/配置/调度器。发现异常时用 `melvor-troubleshoot` skill 排障；确认为系统设计问题后，在独立 Git worktree（`.worktrees/fix-<slug>`）修复并运行 `node tests/test_planner.js`，只推送 `fix/*` 分支并向 `main` 提交待人工评审的 MR（不自动合并）。提示词与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
+- **定时Agent汇报**（DSH 原生，每 30 分钟）独立保留：读取 `hourly_report.js context`（必要时只读 `runner.js status`），通过 `hourly_report.js save` 记录汇报（固定五字段，含必选“修复 MR”段，没有待修复问题时填“无”），不点击游戏、不执行 `tick`/`play`、不改主工作区的目标/配置/调度器。发现异常时用 `melvor-troubleshoot` skill 排障；确认为系统设计问题后，在独立 Git worktree（`.worktrees/fix-<slug>`）修复并运行 `node tests/test_planner.js`，只推送 `fix/*` 分支并向 `main` 提交待人工评审的 MR（不自动合并）。提示词与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
 
 ## 目录结构
 
@@ -39,7 +39,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 | `tests/` | 离线决策回归测试 |
 | `.agents/skills/` | 仓库专用操作 skills（见下方列表）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `state/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
-| `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 MR”段，无内容时留空），被汇报流程、脚本与文档直接引用 |
+| `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 MR”段，没有待修复问题时填“无”），被汇报流程、脚本与文档直接引用 |
 | `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
 | `state/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.js` 追加） |
 | `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`，`node_modules/` 不入库） |
@@ -64,12 +64,12 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 | [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空脚本值守目标（不启停脚本值守） |
 | [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看脚本值守 |
 | [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时执行单轮真实 tick/playbook/截图 |
-| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与异常排障 |
+| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 预演与异常排障；确认系统设计问题后直接修复并本地 commit（不提 MR、不 push） |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/配置/代码维护与离线回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网游戏数据、配方与技能动作表同步 |
 | [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定目标计算当前最优动作/怪物与唯一的下一个进阶阈值 |
 
-分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、独立 worktree 修复与 MR；troubleshoot 只做只读排障与预演；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
+分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、独立 worktree 修复与 MR；troubleshoot 负责只读排障与预演，确认系统设计问题后直接修复并本地 commit（不提 MR、不 push）；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
 
 ## 文档导航
 

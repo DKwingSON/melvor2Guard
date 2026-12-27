@@ -71,7 +71,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。
 - 官网数据用 `node scripts/sync_game_data.js` 更新，不手写怪物/配方/经验表。
 - 摘要/状态在 `scripts/runner.js` 的 `buildSummary`/`appendHistory`/`refreshDecisionView` 维护：`state/summary.md` 每轮覆盖，`state/history.md` 追加并保留最近 500 行。
-- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。** 例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 修复分支并创建面向 `main` 的 MR（见 [references/hourly-report.md](references/hourly-report.md)）；MR 仅提交待人工评审，不得直接推送 `main`、force push、自动合并或启用 auto-merge。
+- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。** 例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 修复分支并创建面向 `main` 的 MR（见 [references/hourly-report.md](references/hourly-report.md)）；MR 仅提交待人工评审，不得直接推送 `main`、force push、自动合并或启用 auto-merge。`melvor-troubleshoot` 直接修复时只做本地 commit，不执行 push。
 
 ## 仓库 skills（独立操作入口，自动加载）
 
@@ -82,12 +82,12 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空脚本值守目标（不启停脚本值守） |
 | [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看脚本值守 |
 | [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时执行单轮真实 tick/playbook/截图 |
-| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与异常排障 |
+| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 预演与异常排障；确认系统设计问题后直接修复并本地 commit（不提 MR、不 push） |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/配置/代码维护与离线回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网游戏数据、配方与技能动作表同步 |
 | [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定目标计算当前最优动作/怪物与唯一的下一个进阶阈值 |
 
-分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、独立 worktree 修复与 MR；troubleshoot 只做只读排障与预演；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
+分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、独立 worktree 修复与 MR；troubleshoot 负责只读排障与预演，确认系统设计问题后直接修复并本地 commit（不提 MR、不 push）；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
 
 ## 相关文档
 

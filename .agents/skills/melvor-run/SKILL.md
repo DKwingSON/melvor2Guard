@@ -21,4 +21,4 @@ node scripts/runner.js status
 - 保存截图（坐标校准/失败排查）：
   `node scripts/runner.js shot state/shot.png`
 
-执行后再次用 `node scripts/runner.js status` 核实结果。`tick`/`play` 不带 `--dry-run` 会实际点击游戏；只在用户明确要求时执行。绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；不改目标（用 `melvor-goals`）、不启停脚本值守（用 `melvor-scheduler`）、不改配置/playbook（用 `melvor-playbook`）。常驻自动节拍由脚本值守提供；本 skill 只做用户明确要求的单轮/单个动作，不创建 Windows 计划任务。只读排障/预演用 `melvor-troubleshoot`。完整边界见 [references/manual.md](../../../references/manual.md)。
+执行后再次用 `node scripts/runner.js status` 核实结果。`tick`/`play` 不带 `--dry-run` 会实际点击游戏；只在用户明确要求时执行。绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；不改目标（用 `melvor-goals`）、不启停脚本值守（用 `melvor-scheduler`）、不改配置/playbook（用 `melvor-playbook`）。常驻自动节拍由脚本值守提供；本 skill 只做用户明确要求的单轮/单个动作，不创建 Windows 计划任务。排障/预演用 `melvor-troubleshoot`。完整边界见 [references/manual.md](../../../references/manual.md)。
