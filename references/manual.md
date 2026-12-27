@@ -42,7 +42,8 @@
 ### 自动修复（`scripts/self_repair.js`）
 
 - 每次调用 `runner.js tick` 在执行动作前自动预检：读取 `state/tick.log` 上次游标之后的新异常（游标保存在 `state/auto_repair.json`），不会重复处理旧日志。
-- **已知可自愈**：`pick_blue_cell` / 蓝羽箭矢格识别失败（包括 `IndexError: image index out of range`）。修复是把 `equip_ammo` 切换为默认的无截图方案：精确搜索完整名称「铜制箭矢」，点击唯一结果，再全部装备；即使 `state/ui_map.json` 留有旧像素方案，tick 只在内存中回退到安全默认方案。旧流程留下的、原因含 `pick_blue_cell` 的 `state/fail.json` 会备份为 `fail.json.repaired` 并解除拦截，让下一轮可以继续装弹。
+- **方案自愈**：若本地 `state/ui_map.json` 留有旧的非视觉“固定首格盲选”装弹方案，tick 只在内存中恢复默认的 `equip_ammo`：搜索「铜制箭」并用蓝色像素识别铜制箭矢格，绝不盲点第一个结果。
+- **截图识别失败**：`pick_blue_cell` / 蓝羽箭矢格识别失败时只记录在 `state/auto_repair.json` 并等待下一轮重试或人工排查；不再自动降级为固定首格盲选，也不会仅因截图失败自动清除失败计数。
 - **异常兜底**：动作抛异常时不再让整轮退出，会记录 `action_error`、失败计数、摘要和状态；连续两次同状态失败后按既有规则暂停自动点击。未预期异常会记录 `tick_error` 并刷新 `status.json` / `summary.md` / `history.md`，下一轮自动重试；未知异常只记录在 `auto_repair.json`，不会盲目重置游戏 UI、目标或补给配置。
 - 可单独运行只读预检：`node scripts/runner.js repair`（不点击游戏）；`runner.js status` 会显示最近一次自动修复，`status --json` 的 `auto_repair` 字段包含检测计数、最近错误与修复结果。修复能力有边界：游戏离线、配置缺失、UI 改版等未知/永久故障仍需人工处理，不会无限重试。
 
@@ -61,7 +62,7 @@
 |---|---|---|
 | 存档 >75s 没更新 / 窗口不在 | `offline` | 不动作，记日志 |
 | 空闲 | 第一条未达标的补给规则（`ensure` 按官网配方派生的依赖递归先补原料） | 执行链上第一个缺口的 playbook；全部达标 → 执行 `train` |
-| 空闲，箭袋弹药 < `ammo.min` 且银行有 `CopperArrows` | `idle_action` | `equip_ammo`（搜索铜制箭矢 → 全部 → 装备至：弹药） |
+| 空闲，箭袋弹药 < `ammo.min` 且银行有 `CopperArrows` | `idle_action` | `equip_ammo`（搜索铜制箭 → 蓝格识别铜制箭矢 → 全部 → 装备至：弹药） |
 | 空闲，箭袋弹药 < `ammo.min` 且银行无 `CopperArrows` | `idle_action` | 走 `arrows` 规则按官网配方派生的依赖链自动补齐：缺无头箭→做无头箭（缺箭杆→做箭杆，缺原木→`cut_NormalLog` 伐木；缺羽毛→`hunt_Feathers` 打巨型鸡）；缺铜制箭头→做箭头（缺铜锭→熔铜锭→缺铜矿石→`mine_CopperOre` 采矿）→ 造铜箭 → 下轮 `equip_ammo` 装箭（**不再 `blocked/ammo_no_route`**） |
 | 正在练目标技能（entity/action 命中 `train.actions`），箭袋弹药 ≥ `ammo.min` | `busy_ok` | 不打扰；若此刻食物不足会在 message 里追加 ⚠ 警告（不会打断战斗） |
 | 正在练 Ranged，但箭袋弹药 < `ammo.min` | `idle_action` | 先 `flee_combat` 脱离战斗（避免空弹挨打），随后同 tick 造箭/`equip_ammo`/续练 |
@@ -95,7 +96,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。
 - `state['equipment']['Equipment']['Ammo']` = 箭袋里的箭种，`state['equipment_counts']['Equipment']['Ammo']` = 堆叠数量（解析槽值前 4 字节 int32）。
 - `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: CopperArrows, equip_playbook: equip_ammo, flee_playbook: flee_combat}`。
-- **空闲 + 箭袋<200**：银行有 `CopperArrows` → `equip_ammo`（银行搜索完整名称「铜制箭矢」→ 点唯一结果 → 全部 → 装备至：弹药 → 清搜索并点侧栏关银行，不依赖截图）；银行没有 → 交给 `arrows` 规则按官网配方派生的依赖链去造（见上，不再阻塞）。
+- **空闲 + 箭袋<200**：银行有 `CopperArrows` → `equip_ammo`（银行搜索「铜制箭」→ 按蓝色像素识别铜制箭矢格，避开全金的铜制箭头 → 全部 → 装备至：弹药 → 清搜索并点侧栏关银行）；结果顺序随库存变化，不能盲点首格。银行没有 → 交给 `arrows` 规则按官网配方派生的依赖链去造（见上，不再阻塞）。
 - **战斗中（Ranged 训练）+ 箭袋<200**：立刻 `flee_combat`（点 逃离战斗）→ 同 tick 继续 造箭/`equip_ammo`/`train_Ranged_*` 续练（一次 tick 最多 3 动作）。
 - `arrows` 规则只统计 `CopperArrows` + 箭袋（`include_equipment: true`）；**不要**把 IronArrows/SteelArrows 混进来——之前正是“总量够但银行没有 CopperArrows”导致 19:01–19:52 卡死 31 分钟的 `ammo_no_route`，已修正。
 
@@ -157,7 +158,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
  - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `state/tick.log`（Node 路径、`node_modules` 等错误）、`state/summary.md` 的生成时间和 `state/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
-- **自动修复与残留问题**：看 `state/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_blue_cell` 抓图失败会自动切到无截图装弹并解除旧失败计数；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
+- **自动修复与残留问题**：看 `state/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_blue_cell` 抓图/识别失败只记录并等待下一轮重试或人工排查，不会切到固定首格盲选；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
 - **坐标依赖**：所有坐标基于 1920×1080 无边框窗口与 v0.11.9-alpha.7，换分辨率/改 UI 要重校准（`references/ui-playbook.md`）。
 - **动作校验**：`runPlaybook` 以存档刷新为准；点击后 0.8s 内写入的存档可能还是旧状态，会继续等下一次存档再判，避免把已生效的点击误报失败。
 

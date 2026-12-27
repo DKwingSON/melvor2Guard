@@ -867,7 +867,7 @@ function cmdClearGoals(args) {
 
 function cmdPlay(args) {
   const uiMap = planner.loadUiMap();
-  selfRepair.ensureNonVisualEquip(uiMap);
+  selfRepair.ensureCanonicalEquip(uiMap);
   const st = core.readState();
   gameDataDriver.injectDynamicTrain(uiMap, st);
   const [ok, detail] = R.runPlaybook(args.playbook, uiMap, st, false, Boolean(args.dry_run));

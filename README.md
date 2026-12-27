@@ -20,7 +20,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 `tick`（不带 `--dry-run`）、`play`、`set-goals` 都会产生副作用，只在用户明确要求并确认“主练技能 + 目标等级 + 保底任务”后执行。完整规则见 [references/manual.md](references/manual.md) 与 [AGENTS.md](AGENTS.md)。
 
-每次调用 `tick` 时会自动预检新异常日志：`pick_blue_cell` 抓图失败自动切换到无截图装弹流程，动作异常会记录并刷新状态，连续失败两次暂停而不是崩溃刷屏。未知异常只留证据等待人工排查。可用 `node scripts/runner.js repair` 手动执行同一预检（不点击游戏）。
+每次调用 `tick` 时会自动预检新异常日志：发现旧的非视觉盲选装弹覆盖会恢复为默认的蓝格识别方案；`pick_blue_cell` 抓图失败只记录并等待重试/人工排查，不再降级为固定首格盲选。动作异常会记录并刷新状态，连续失败两次暂停而不是崩溃刷屏。可用 `node scripts/runner.js repair` 手动执行同一预检（不点击游戏）。
 
 ## 当前运行方式
 

@@ -465,20 +465,18 @@ function test_legacy_windows_scheduler_removed() {
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'scheduler.js')));
 }
 
-function test_equip_ammo_no_longer_depends_on_window_capture() {
+function test_equip_ammo_uses_blue_pixel_selection() {
   const pb = PBS.equip_ammo;
   const ops = pb.steps.map(s => s.op);
-  assert.ok(!ops.includes('pick_blue'));
-  assert.ok(pb.steps.some(s => s.op === 'type' && s.text === '铜制箭矢'));
-  assert.ok(pb.steps.some(s => s.op === 'click' && JSON.stringify(s.xy) === JSON.stringify([265, 260])));
-  for (const [name, other] of Object.entries(PBS)) {
-    if (other._dynamic) continue;
-    assert.ok((other.steps || []).every(s => s.op !== 'pick_blue'),
-      `default playbook ${name} must not depend on pixel capture`);
-  }
+  assert.ok(ops.includes('pick_blue'), 'equip_ammo must identify the blue arrow result cell');
+  assert.ok(pb.steps.some(s => s.op === 'type' && s.text === '铜制箭'));
+  const pick = pb.steps.find(s => s.op === 'pick_blue');
+  assert.deepEqual(pick.boxes, [[222, 225, 308, 295], [308, 225, 388, 295]]);
+  assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy && s.xy[0] === 265 && s.xy[1] === 260),
+    'equip_ammo must not blindly click the first bank result cell');
 }
 
-function test_self_repair_switches_capture_bug_and_archives_legacy_failure() {
+function test_self_repair_restores_visual_equip_and_records_capture_failure() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const selfRepair = require(path.join(ROOT, 'scripts', 'self_repair'));
   const tmp = mkTmp('_repair_test_');
@@ -499,21 +497,23 @@ function test_self_repair_switches_capture_bug_and_archives_legacy_failure() {
       reason: '执行异常 Error: pick_blue_cell: 未识别到蓝羽箭矢单元格',
     }), 'utf8');
     const staleUi = structuredClone(UI);
-    staleUi.playbooks.equip_ammo.steps.push({
-      op: 'pick_blue', boxes: [[222, 225, 308, 295]], wait: 0.8,
-    });
+    staleUi.playbooks.equip_ammo = {
+      label: 'unsafe fixed first-cell fallback',
+      steps: [{ op: 'type', text: '铜制箭矢', wait: 1.2 }, { op: 'click', xy: [265, 260], wait: 0.8 }],
+    };
     const result = selfRepair.preflight(staleUi, '2026-12-27 23:40:00');
     assert.deepEqual(staleUi.playbooks.equip_ammo, UI.playbooks.equip_ammo);
     const kinds = result.repairs.map(r => r.kind);
-    assert.ok(kinds.includes('equip_ammo_non_visual'), JSON.stringify(result));
-    assert.ok(kinds.includes('pick_blue_capture'), JSON.stringify(result));
-    assert.ok(kinds.includes('legacy_capture_failure'), JSON.stringify(result));
-    assert.ok(!fs.existsSync(selfRepair.FAIL));
-    assert.ok(fs.existsSync(selfRepair.FAIL + '.repaired'));
+    assert.ok(kinds.includes('equip_ammo_visual_pick'), JSON.stringify(result));
+    assert.ok(!kinds.includes('pick_blue_capture'), 'capture failures are not auto-fixed by a blind fallback');
+    assert.ok(fs.existsSync(selfRepair.FAIL), 'capture failure marker is not cleared without a safe fix');
+    assert.ok(!fs.existsSync(selfRepair.FAIL + '.repaired'));
     const state = selfRepair.loadState();
     assert.equal(state.tick_log_offset, fs.statSync(selfRepair.TICK_LOG).size);
     assert.equal(state.last_detection.kind, 'pick_blue_capture');
-    assert.equal(state.last_detection.ok, true);
+    assert.equal(state.last_detection.ok, false);
+    assert.equal(state.last_detection.action, 'record_only');
+    assert.equal(state.needs_attention_total, 1);
     const again = selfRepair.preflight(staleUi, '2026-12-27 23:45:00');
     assert.deepEqual(again.detected, []);
     assert.deepEqual(again.repairs, []);
@@ -546,6 +546,39 @@ function test_self_repair_records_unknown_error_without_blind_reset() {
     const state = selfRepair.loadState();
     assert.equal(state.last_detection.ok, false);
     assert.equal(state.needs_attention_total, 1);
+  } finally {
+    [selfRepair.STATE, selfRepair.TICK_LOG, selfRepair.REPAIR_STATE, selfRepair.FAIL] = saved;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function test_self_repair_archives_one_time_legacy_equip_failure() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const selfRepair = require(path.join(ROOT, 'scripts', 'self_repair'));
+  const tmp = mkTmp('_repair_legacy_fail_test_');
+  const saved = [selfRepair.STATE, selfRepair.TICK_LOG, selfRepair.REPAIR_STATE, selfRepair.FAIL];
+  selfRepair.STATE = tmp;
+  selfRepair.TICK_LOG = path.join(tmp, 'tick.log');
+  selfRepair.REPAIR_STATE = path.join(tmp, 'auto_repair.json');
+  selfRepair.FAIL = path.join(tmp, 'fail.json');
+  const marker = {
+    playbook: 'equip_ammo', count: 2, sig: 'equip_ammo||',
+    reason: '弹药未增加（当前 CopperArrows ×185，之前 CopperArrows ×185）',
+  };
+  try {
+    fs.writeFileSync(selfRepair.TICK_LOG, '', 'utf8');
+    fs.writeFileSync(selfRepair.FAIL, JSON.stringify(marker), 'utf8');
+    const uiMap = structuredClone(UI);
+    const first = selfRepair.preflight(uiMap, '2026-12-28 00:40:00');
+    assert.ok(first.repairs.some(r => r.kind === 'legacy_bad_equip_failure'), JSON.stringify(first));
+    assert.ok(!fs.existsSync(selfRepair.FAIL));
+    assert.ok(fs.existsSync(selfRepair.FAIL + '.pre-visual-pick-fix.bak'));
+    const state = selfRepair.loadState();
+    assert.equal(state.legacy_equip_failure_archived, true);
+    fs.writeFileSync(selfRepair.FAIL, JSON.stringify(marker), 'utf8');
+    const second = selfRepair.preflight(uiMap, '2026-12-28 00:41:00');
+    assert.deepEqual(second.repairs, [], 'legacy failure marker is archived at most once');
+    assert.ok(fs.existsSync(selfRepair.FAIL), 'a repeat failure must still count toward the pause guard');
   } finally {
     [selfRepair.STATE, selfRepair.TICK_LOG, selfRepair.REPAIR_STATE, selfRepair.FAIL] = saved;
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -679,7 +712,7 @@ function test_tick_outer_exception_updates_status_and_releases_lock() {
 const TESTS = {
   test_ammo_guard_flees_only_while_fighting,
   test_busy_supply_actions,
-  test_equip_ammo_no_longer_depends_on_window_capture,
+  test_equip_ammo_uses_blue_pixel_selection,
   test_fallback_skill_chain,
   test_goal_chain_specs_and_progress,
   test_idle_chain_never_blocked,
@@ -691,8 +724,9 @@ const TESTS = {
   test_official_recipe_dependencies,
   test_plan_integrity,
   test_preferred_monster_switch,
+  test_self_repair_archives_one_time_legacy_equip_failure,
   test_self_repair_records_unknown_error_without_blind_reset,
-  test_self_repair_switches_capture_bug_and_archives_legacy_failure,
+  test_self_repair_restores_visual_equip_and_records_capture_failure,
   test_supply_fallback,
   test_target_level_stops_running_training,
   test_target_level_switches_to_playbook_fallback,

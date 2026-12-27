@@ -53,7 +53,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 |---|---|
 | `scripts/scheduler.js` | 脚本值守进程（Node.js 原生每分钟定时，PID/心跳/子进程管理） |
 | `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
-| `scripts/self_repair.js` | 按需 tick 的日志预检、已知故障无截图切换与失败状态归档 |
+| `scripts/self_repair.js` | 按需 tick 的日志预检、规范蓝格装弹方案恢复（禁止固定首格盲选） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
 | `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图与后台输入 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | Ranged 动态选怪与 playbook 生成 |

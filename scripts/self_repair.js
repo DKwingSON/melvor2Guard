@@ -3,14 +3,14 @@
  * Bounded self-repair for the on-demand guard tick. Node.js port of
  * scripts/self_repair.py.
  *
- * There is no Windows scheduled task or resident loop: `tick` runs only when
- * explicitly invoked. Before planning, this module scans newly appended errors
- * in `state/tick.log` and applies only known-safe repairs:
+ * The Node.js script guard invokes `tick` every 60 seconds. Before planning,
+ * this module scans newly appended errors in `state/tick.log` and applies only
+ * known-safe repairs:
  *
- * * `pick_blue_cell` capture failures: make `equip_ammo` use the canonical
- *   non-visual exact-name flow instead of relying on a window screenshot.
- * * legacy failure markers caused by that capture bug: archive the marker so
- *   the fixed flow can retry.
+ * * a stale/non-canonical `equip_ammo` override: restore the canonical
+ *   blue-pixel selection flow. Never downgrade to fixed first-cell blind click.
+ * * `pick_blue_cell` capture failures: record for diagnostics/retry; do not
+ *   guess at an unsafe fallback.
  * * unknown exceptions: record them for diagnostics; never guess at UI clicks.
  *
  * Never sends input, touches game files, changes goals/plans/tasks, or deletes
@@ -112,42 +112,45 @@ function canonicalEquipPlaybook() {
 }
 
 /**
- * Replace a pixel-dependent equip_ammo with the canonical safe playbook (in
- * memory only). Returns [changed, detail].
+ * Restore the canonical blue-pixel equip_ammo when a stale local override
+ * points at the unsafe fixed-first-cell flow (in memory only).
+ * Returns [changed, detail].
  */
-function ensureNonVisualEquip(uiMap) {
+function ensureCanonicalEquip(uiMap) {
   const pbs = (uiMap || {}).playbooks;
   if (!pbs || typeof pbs !== 'object' || Array.isArray(pbs)) return [false, 'missing_playbooks'];
   const current = pbs.equip_ammo;
-  if (current && !usesVisualPick(current)) return [false, 'already_safe'];
+  if (current && usesVisualPick(current)) return [false, 'already_safe'];
   const canonical = canonicalEquipPlaybook();
-  if (!canonical || usesVisualPick(canonical)) return [false, 'canonical_not_safe'];
+  if (!canonical || !usesVisualPick(canonical)) return [false, 'canonical_not_safe'];
   pbs.equip_ammo = deepCopy(canonical);
-  return [true, current ? 'replaced_visual_pick' : 'restored_missing'];
+  return [true, current ? 'replaced_unsafe_non_visual' : 'restored_missing'];
 }
 
-function safeEquipActive(uiMap) {
+function canonicalEquipActive(uiMap) {
   const pb = (((uiMap || {}).playbooks || {}).equip_ammo);
-  return Boolean(pb) && !usesVisualPick(pb);
+  return Boolean(pb) && usesVisualPick(pb);
 }
 
-function archiveCaptureFail(now) {
+function archiveLegacyEquipFailure(now, state) {
+  if (state.legacy_equip_failure_archived) return null;
   const fail = readJson(S.FAIL, null);
   if (!fail || typeof fail !== 'object' || Array.isArray(fail)) return null;
-  const reason = String(fail.reason || '');
-  if (!CAPTURE_MARKERS.some(marker => reason.includes(marker))) return null;
-  const backup = S.FAIL + '.repaired';
+  if (fail.playbook !== 'equip_ammo' || !String(fail.reason || '').includes('弹药未增加')) return null;
+  const backup = S.FAIL + '.pre-visual-pick-fix.bak';
   try {
+    if (fs.existsSync(backup)) fs.unlinkSync(backup);
     fs.renameSync(S.FAIL, backup);
   } catch (e) {
     return null;
   }
+  state.legacy_equip_failure_archived = true;
   return {
     t: now,
-    kind: 'legacy_capture_failure',
+    kind: 'legacy_bad_equip_failure',
     action: 'archive_fail_marker',
     ok: true,
-    detail: `已归档旧的截图识别失败计数（${backup}），解除自动重试拦截`,
+    detail: '已一次性归档旧固定首格盲选留下的装弹失败计数，允许蓝格识别方案重试',
   };
 }
 
@@ -158,17 +161,17 @@ function preflight(uiMap, now = null) {
   const repairs = [];
   const detected = [];
   try {
-    const [changed, why] = ensureNonVisualEquip(uiMap);
+    const [changed, why] = ensureCanonicalEquip(uiMap);
     if (changed) {
       repairs.push({
         t: ts,
-        kind: 'equip_ammo_non_visual',
+        kind: 'equip_ammo_visual_pick',
         action: why,
         ok: true,
-        detail: '已将装弹方案切换为精确名称搜索，不再依赖窗口截图',
+        detail: '已恢复带蓝格识别的装弹方案，移除不安全的固定首格盲选',
       });
     }
-    const safeActive = safeEquipActive(uiMap);
+    const canonicalActive = canonicalEquipActive(uiMap);
 
     const size = fs.existsSync(S.TICK_LOG) ? fs.statSync(S.TICK_LOG).size : 0;
     let offset = state.tick_log_offset ?? 0;
@@ -197,15 +200,16 @@ function preflight(uiMap, now = null) {
       let ok;
       let record;
       if (capture) {
-        ok = safeActive;
+        ok = false;
         record = {
           t: ts,
           kind: 'pick_blue_capture',
           error: sig,
-          action: 'equip_ammo_non_visual',
-          ok,
-          detail: ok ? '已启用无截图装弹流程；该错误由旧流程产生'
-            : '安全装弹方案不可用，保留记录等待人工排查',
+          action: 'record_only',
+          ok: false,
+          detail: canonicalActive
+            ? '截图或蓝格识别失败，保留记录等待下一轮重试/人工排查；不再降级为固定首格盲选'
+            : '装弹方案不是规范的蓝格识别流程，需人工检查',
         };
       } else {
         ok = false;
@@ -231,8 +235,8 @@ function preflight(uiMap, now = null) {
       state.detected_total = (state.detected_total || 0) + detected.length;
     }
 
-    if (safeActive) {
-      const archived = archiveCaptureFail(ts);
+    if (canonicalActive) {
+      const archived = archiveLegacyEquipFailure(ts, state);
       if (archived) {
         repairs.push(archived);
         state.repair_total = (state.repair_total || 0) + 1;
@@ -269,5 +273,5 @@ function preflight(uiMap, now = null) {
 Object.assign(S, {
   CAPTURE_MARKERS, VISUAL_OPS,
   extractErrors, isCaptureError, usesVisualPick, canonicalEquipPlaybook,
-  ensureNonVisualEquip, safeEquipActive, loadState, preflight,
+  ensureCanonicalEquip, canonicalEquipActive, loadState, preflight,
 });
