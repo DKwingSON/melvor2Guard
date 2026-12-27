@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .venv/
 state/
+.worktrees/
+.acl-recovery/
 /hourly_reports.jsonl
 scripts/run_tick.cmd
 scripts/run_tick_hidden.vbs
