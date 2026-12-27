@@ -44,7 +44,7 @@ function readKnownMonsters(d, monsterIds, areaIds) {
 }
 
 /** Build the official-simulator input from the local save/state. */
-function buildInput(target = 'Ranged', state = null) {
+function buildInput(target = 'Ranged', state = null, options = {}) {
   const [manifest, monsterIds, areaIds] = officialTables();
   const st = state || core.readState();
   const d = core.decompress(core.findSave());
@@ -66,11 +66,15 @@ function buildInput(target = 'Ranged', state = null) {
     bank: st.bank || {},
     food: (st.food || {}).default,
     known_monsters: readKnownMonsters(d, monsterIds, areaIds),
+    area_categories: (Array.isArray(options.area_categories) && options.area_categories.length)
+      ? options.area_categories : null,
+    area_ids: (Array.isArray(options.area_ids) && options.area_ids.length)
+      ? options.area_ids : null,
   };
 }
 
-function recommend(target = 'Ranged', state = null, verbose = false) {
-  const inp = buildInput(target, state);
+function recommend(target = 'Ranged', state = null, verbose = false, options = {}) {
+  const inp = buildInput(target, state, options);
   let stdout;
   try {
     // Use the current Node executable so the helper always runs on the same runtime.

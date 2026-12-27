@@ -84,6 +84,15 @@ export function evaluateMonsters(inp) {
   const skipped = [];
   for (const area of areas) {
     if (area.type !== 'CombatArea' || !(area.enemies || []).length) continue;
+    if (Array.isArray(inp.area_categories) && inp.area_categories.length &&
+        !inp.area_categories.includes(area.category)) {
+      skipped.push({ area: area.id, reason: 'category' });
+      continue;
+    }
+    if (Array.isArray(inp.area_ids) && inp.area_ids.length && !inp.area_ids.includes(area.id)) {
+      skipped.push({ area: area.id, reason: 'uncalibrated-area' });
+      continue;
+    }
     if (!areaUnlocked(area)) { skipped.push({ area: area.id, reason: 'locked' }); continue; }
     for (let idx = 0; idx < area.enemies.length; idx++) {
       const mon = monsterById.get(area.enemies[idx].enemy);
@@ -121,6 +130,7 @@ export function evaluateMonsters(inp) {
         max_hp: mon.maxHitpoints,
         area_id: area.id,
         area_name: area.name,
+        area_category: area.category,
         area_index: idx,
         xp_per_hour: xp,
         kill_time_s: r.player.killTimeSeconds,

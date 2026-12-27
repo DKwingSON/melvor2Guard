@@ -63,6 +63,8 @@ function buildTrainPlaybook(best, base = null) {
     { op: 'click', xy: [795, 988], wait: 0.4 }, // eat to full HP
     { op: 'click', xy: [1160, 995], wait: 1.2 }, // "No Area Selected"
     { op: 'click', xy: [915, 148], wait: 0.8 }, // Combat Areas tab
+    { op: 'move', xy: [420, 600], wait: 0.1 },
+    { op: 'wheel', xy: [420, 600], notches: 20, gap: 0.04, wait: 0.35 }, // area list to top
     { op: 'click', xy: [480, areaY], wait: 0.8 }, // target area
     { op: 'move', xy: [1400, 500], wait: 0.15 },
     { op: 'wheel', xy: [1400, 500], notches: 20, gap: 0.04, wait: 0.4 },
@@ -199,7 +201,11 @@ function injectDynamicTrain(uiMap, st, target = null) {
   target = target || 'Ranged';
   if (target !== 'Ranged' || !pbs.ranged) return [uiMap, null];
   try {
-    const out = recommendMonster.recommend('Ranged', st);
+    const rangedMeta = pbs.ranged || {};
+    const out = recommendMonster.recommend('Ranged', st, false, {
+      area_categories: ['Combat Areas'],
+      area_ids: rangedMeta.area_ids || ['GolbinForest', 'CorruptedFarmlands'],
+    });
     const best = out.best;
     if (best) {
       if (out.consumable_choice) out.consumable_choice.target = target;

@@ -159,7 +159,7 @@ function verify(pb, before, after) {
   }
   if (!changed) return [false, `动作未变化，仍为 ${aEnt} / ${aAct}`];
   if (!entityOk) return [false, `实体不符：期望 ${exp}，实际 ${aEnt} / ${aAct}`];
-  return [true, `${aEnt} / ${aAct}（动作名与预期关键词 ${match.join('/')} 不完全一致，但实体正确）`];
+  return [false, `动作名不符：期望关键词 ${match.join('/')}，实际 ${aEnt} / ${aAct}`];
 }
 
 /** Strict enough to label an observation: entity AND an expected action match. */
