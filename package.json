@@ -1,0 +1,19 @@
+{
+  "name": "melvor2guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Melvor Idle 2 guard workspace: read-only save parsing, planner, Windows background input.",
+  "main": "scripts/runner.js",
+  "scripts": {
+    "test": "node tests/test_planner.js",
+    "status": "node scripts/runner.js status",
+    "dry-run": "node scripts/runner.js tick --dry-run",
+    "recommend": "node scripts/recommend_monster.js Ranged -v"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "koffi": "^2.15.1"
+  }
+}

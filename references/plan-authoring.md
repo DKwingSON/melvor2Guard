@@ -4,8 +4,8 @@
 
 | 文件 | 作用 | 谁写 |
 |---|---|---|
-| `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.py set-goals <技能> --to <等级> --then <保底>` |
-| `state/scheduler.json` | Windows 计划任务名/周期/命令/日志路径 | `runner.py install-scheduler` |
+| `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
+| `state/scheduler.json` | Windows 计划任务名/周期/命令/日志路径 | `runner.js install-scheduler` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `state/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
@@ -29,25 +29,25 @@
   - `{"type":"supply","skill":"Ranged","rule":"arrows","label":"..."}`：达标后维持该技能某条补给规则（只用该规则及其官网配方依赖）；达标时 `maintenance_ok` 待命，缺料自动补齐。
   - `{"type":"skill","target":"Fletching","target_level":40,"start_level":...,"start_xp":...,"fallback":<下一节点>}`：再练另一个技能到指定等级，达到后继续它的 `fallback`。**最终一环必须是 `playbook` 或 `supply`**。
 - 新目标缺 `target_level` 或 `fallback`、保底链最后一环是 `skill`、playbook/规则/技能方案不存在 → `set-goals` 退出码 2，不写文件。
-- 旧格式（无 `target_level`/`fallback`）仍被 `planner.resolve_goal()` 当作旧目标无限训练；达到 `target_level` 却没有合法 `fallback` 会 `blocked/fallback_config`，不会静默空闲。
-- 阶段切换：`planner.resolve_goal()` 沿链找到第一个未达标的技能节点或终端任务；若旧训练还在跑，先用该技能 `train.stop_playbook` 停掉，再进入下一阶段。
+- 旧格式（无 `target_level`/`fallback`）仍被 `planner.resolveGoal()` 当作旧目标无限训练；达到 `target_level` 却没有合法 `fallback` 会 `blocked/fallback_config`，不会静默空闲。
+- 阶段切换：`planner.resolveGoal()` 沿链找到第一个未达标的技能节点或终端任务；若旧训练还在跑，先用该技能 `train.stop_playbook` 停掉，再进入下一阶段。
 - `interrupt_unrelated=false`：只在自己**空闲**时接管；正在做的无关动作不打断。
 - `interrupt_unrelated=true`：无视当前动作，直接按计划执行（用户说"接管/别管现在在干嘛"时用 `set-goals ... --interrupt`）。
 
-## scheduler.json（Windows 计划任务，5 分钟粒度）
+## scheduler.json（Windows 计划任务，1 分钟粒度）
 
 ```json
-{"type": "windows-schtasks", "name": "MelvorIdleTrainer", "minutes": 5,
+{"type": "windows-schtasks", "name": "MelvorIdleTrainer", "minutes": 1,
  "command": "scripts/run_tick_hidden.vbs",
  "wrapper": "scripts/run_tick.cmd",
- "python": "python",
+ "node": "node",
  "log": "state/tick.log",
  "created": "2026-12-27 14:21:17"}
 ```
 
-- 以上路径均相对仓库根。`runner.py install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`）和 `scripts/run_tick_hidden.vbs`（用 `WScript.ScriptFullName` 定位仓库根，以隐藏窗口运行 `run_tick.cmd`），并用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务），任务入口为 `wscript.exe //B //Nologo <...>/run_tick_hidden.vbs`（GUI 子系统宿主，不弹 CMD 窗口）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录及两个生成脚本。
+- 以上路径均相对仓库根。`node scripts/runner.js install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；使用 PATH 上的 `node`，仓库内存在 `node\node.exe` 或 `tools\node\node.exe` 时优先使用）和 `scripts/run_tick_hidden.vbs`（用 `WScript.ScriptFullName` 定位仓库根，以隐藏窗口运行 `run_tick.cmd`），并用 `schtasks /Create /SC MINUTE /MO 1` 安装（`/F` 覆盖同名任务），任务入口为 `wscript.exe //B //Nologo <...>/run_tick_hidden.vbs`（GUI 子系统宿主，不弹 CMD 窗口）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录及两个生成脚本。
 - 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；不依赖任何外部 agent 宿主运行。
-- 改节拍：`install-scheduler --minutes N`（重装覆盖）。
+- Windows 计划任务单个触发器的重复间隔最小为 1 分钟；默认每分钟检查一次。改节拍：`install-scheduler --minutes N`（重装覆盖，N≥1，默认 1）。
 
 ## plans.json：`skills.<SkillName>`
 
@@ -57,8 +57,8 @@
   "train": {
     "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "train_Ranged_auto", "manual": false,
     "stop_playbook": "flee_combat",                              // 达标后停旧训练用（Ranged=flee_combat，Fletching=stop_fletching，Smithing=stop_smithing）
-    // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.py + choose_monster.mjs
-    // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.py 动态生成步骤
+    // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.js + choose_monster.mjs
+    // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.js 动态生成步骤
     "actions": ["Ranged", "Combat"],                              // 存档 entity/action 命中即视为在练目标（busy_ok）
     "hint": "给 agent/用户看的说明：缺失时怎么手动开始或校准"
   },
@@ -78,11 +78,11 @@
 }
 ```
 
-- **`needs` 由官网配方自动推导（`recipe_data.derive_supply_needs` + `planner.ensure`）**：`plans.json` 中不再手写 `needs`。对每条 supply 规则，取 `items` 里第一个在 `scripts/game_data/recipes.json` 中有官网配方的产物，读取该配方的 `ingredients`，再把每个原料映射到同 `supplies` 中 `items` 包含该原料的规则 id。某规则 `ok=false` 时，先按派生出的依赖顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←copper_arrowtips←copper_bar←copper_ore` + `arrows←headless_arrows←(arrow_shafts←normal_logs, feathers)`、`bow←normal_logs`；`Bowstring` 没有对应 supply 规则，视为外部库存。官方配方里没有配方的产物（如打怪掉的 Feathers、采集的 NormalLog/CopperOre）是叶子节点。`tests/test_planner.py` 断言 plans 里不能出现手写 `needs`，且派生边必须指向同技能真实规则。
-- `scripts/game_data/recipes.json` 由 `python scripts/sync_game_data.py` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
+- **`needs` 由官网配方自动推导（`recipe_data.deriveSupplyNeeds` + `planner.ensure`）**：`plans.json` 中不再手写 `needs`。对每条 supply 规则，取 `items` 里第一个在 `scripts/game_data/recipes.json` 中有官网配方的产物，读取该配方的 `ingredients`，再把每个原料映射到同 `supplies` 中 `items` 包含该原料的规则 id。某规则 `ok=false` 时，先按派生出的依赖顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←copper_arrowtips←copper_bar←copper_ore` + `arrows←headless_arrows←(arrow_shafts←normal_logs, feathers)`、`bow←normal_logs`；`Bowstring` 没有对应 supply 规则，视为外部库存。官方配方里没有配方的产物（如打怪掉的 Feathers、采集的 NormalLog/CopperOre）是叶子节点。`tests/test_planner.js` 断言 plans 里不能出现手写 `needs`，且派生边必须指向同技能真实规则。
+- `scripts/game_data/recipes.json` 由 `node scripts/sync_game_data.js` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
 - 箭袋弹药低（`ammo`）且银行没有 `equip_item` 时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 
-- `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.py` 每轮调用 `game_data_driver.inject_dynamic_train()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
+- `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.js` 每轮调用 `game_data_driver.injectDynamicTrain()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
 - 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
 
 ### 特殊规则 `kind: "food"`（战斗食物链）
@@ -122,7 +122,7 @@
    - 都不是 → `busy_other`（默认不干预）；`interrupt_unrelated=true` 时直接执行下一步 playbook。
 3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫（箭袋<min：银行有 `equip_item` 就 `equip_playbook`，没有就 `ensure(含该物品的规则)`）；再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（动态 playbook 由官网数据生成后执行）。全程递归，正常永不 `blocked`。
 
-**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（仅当 `equip_playbook` 本身缺失才会出现）。`tests/test_planner.py` 断言正常缺料场景一律 `idle_action`。
+**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（仅当 `equip_playbook` 本身缺失才会出现）。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
 
 ## ui_map.json：`playbooks.<name>`
 
@@ -170,10 +170,10 @@
 
 1. 在 `data/plans.json → skills` 加条目（名字用存档/英文技能名，中文只作别名）。
 2. 写 `supplies`：只写库存水位（`items`/`min`）和补料 playbook，**不要写 `needs`**——生产输入由官网配方自动推导。给要自动补的原料建规则并写 playbook，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）；没有对应规则的原料视为外部库存。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
-3. 给每条规则写 playbook：用 `winio.py shot` 截图量坐标 → 写进 `state/ui_map.json` → `runner.py play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
+3. 给每条规则写 playbook：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `state/ui_map.json` → `node scripts/runner.js play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
 4. 采集类资源同样用 playbook 自动补（缺木头→`cut_NormalLog`，缺矿→`mine_CopperOre`，缺羽毛→`hunt_Feathers`）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
 5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_auto` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。
-6. 改完跑 `python tests/test_planner.py`（离线决策回归）：会校验 plans 无手写 `needs`、官网配方派生的依赖有效、playbook 完整性、各缺口映射、以及“全链无 blocked”。
+6. 改完跑 `node tests/test_planner.js`（离线决策回归）：会校验 plans 无手写 `needs`、官网配方派生的依赖有效、playbook 完整性、各缺口映射、以及“全链无 blocked”。
 
 
 ### 弹药守卫 `ammo`（如 Ranged）
@@ -190,4 +190,4 @@
 
 - 空闲且箭袋 < min：银行有 `equip_item` → 执行 `equip_playbook`；没有 → 交给 `supplies` 的箭矢规则（通常去造箭）。
 - 正在练该目标且箭袋 < min：先执行 `flee_playbook`，同一 tick 继续补箭/装弹/续练。
-- 箭矢类 supply 规则请设 `"include_equipment": true`：`stock_of` 会把 `state['equipment_counts']['Equipment']` 的堆叠数（如 Ammo ×555）计入库存，而不是只算 1 件。
+- 箭矢类 supply 规则请设 `"include_equipment": true`：`stockOf` 会把 `state['equipment_counts']['Equipment']` 的堆叠数（如 Ammo ×555）计入库存，而不是只算 1 件。

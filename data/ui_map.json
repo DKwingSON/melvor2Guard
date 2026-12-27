@@ -1,5 +1,5 @@
 {
-  "_comment": "UI playbooks: ordered background click/wheel steps. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7 (see references/ui-playbook.md). expect_entity = ActiveEntityName after start; match = substrings expected in ActiveActionName. train_Ranged_auto is _dynamic: generated at runtime from melvor2.com game data + save state by scripts/game_data_driver.py.",
+  "_comment": "UI playbooks: ordered background click/wheel steps. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7 (see references/ui-playbook.md). expect_entity = ActiveEntityName after start; match = substrings expected in ActiveActionName. train_Ranged_auto is _dynamic: generated at runtime from melvor2.com game data + save state by scripts/game_data_driver.js.",
   "playbooks": {
     "craft_CopperBar": {
       "label": "锻造·冶炼·铜锭",
@@ -530,7 +530,7 @@
       ]
     },
     "equip_ammo": {
-      "label": "银行搜索铜制箭矢→全部→装备至：弹药（装入箭袋）",
+      "label": "银行搜索完整名称铜制箭矢→点唯一结果→全部→装备至：弹药（不依赖截图）",
       "expect_ammo": true,
       "steps": [
         {
@@ -575,25 +575,15 @@
         },
         {
           "op": "type",
-          "text": "铜制箭",
+          "text": "铜制箭矢",
           "gap": 0.1,
           "wait": 1.2
         },
         {
-          "op": "pick_blue",
-          "boxes": [
-            [
-              222,
-              225,
-              308,
-              295
-            ],
-            [
-              308,
-              225,
-              388,
-              295
-            ]
+          "op": "click",
+          "xy": [
+            265,
+            260
           ],
           "wait": 0.8
         },

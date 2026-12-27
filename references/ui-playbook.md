@@ -2,27 +2,16 @@
 
 ## 1. 截屏与输入（锁屏可用，已实测）
 
-- 窗口：标题含 `Melvor`，矩形 `(0,0,1920,1080)`；`scripts/winio.py` 已封装。
-- 截屏：`PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)`。**锁屏/被 LogonUI 遮挡时仍能抓到游戏画面**（实测 `LogonUI.exe` 存在时可用）；普通 `ImageGrab` 只会抓到锁屏壁纸。
+- 窗口：标题含 `Melvor`，矩形 `(0,0,1920,1080)`；`scripts/winio.js` 已封装。
+- 截屏：`PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)`。**锁屏/被 LogonUI 遮挡时可能抓到画面**（实测 `LogonUI.exe` 存在时可用），但游戏窗口被其他窗口遮挡时可能整张返回黑色，不能把截屏可用当作必然条件；普通 `ImageGrab` 只会抓到前景/锁屏壁纸。自动流程不得仅靠截屏像素执行关键动作。
 - 输入：`PostMessage` 的 `WM_MOUSEMOVE / WM_LBUTTONDOWN / WM_LBUTTONUP / WM_MOUSEWHEEL / WM_CHAR`，**锁屏时游戏照常处理**，不移动真实鼠标、不抢焦点。
-- `winio` 额外的 op：`type`（`winio.type_text(text)` 逐字 WM_CHAR 到当前聚焦输入框）、`longpress`（按住 1s 打开物品卡片）、`pick_blue`（截屏后按蓝像素在每个候选格中选图并点击，用于区分蓝羽的铜制箭矢与全金的铜制箭头）。
-  - 坐标是窗口内像素；`click(x, y)`；滚轮 `wheel(x, y, n)`，`n>0` 向上、`n<0` 向下，每格 -120；`run_steps` 会把多格拆成单格消息逐条发。
+- `winio` 额外的 op：`type`（`winio.typeText(text)` 逐字 WM_CHAR 到当前聚焦输入框）、`longpress`（按住 1s 打开物品卡片）、`pick_blue`（旧版截屏选格，仅作校准/遗留能力；画面全黑时会失败，默认 playbook 已不再使用）。
+- 坐标是窗口内像素；`click(x, y)`；滚轮 `wheel(x, y, n)`，`n>0` 向上、`n<0` 向下，每格 -120；`runSteps` 会把多格拆成单格消息逐条发。
   - 滚轮前先 `move` 到列表区域上方（如 `(800,600)`），否则可能滚到别的面板。
-- 查看截图：`python scripts/winio.py shot out.png`，或 `python scripts/runner.py shot`。
+- 查看截图：`node scripts/winio.js shot out.png`，或 `node scripts/runner.js shot`。
 - 注意：会话被锁时不能唤醒/解锁，也不需要解锁——只要游戏进程还在跑且存档每 10 秒在刷新。
 
-测量坐标的小工具（画网格，避免目测缩放误差）：
-
-```python
-from PIL import Image, ImageDraw
-im = Image.open('shot.png').convert('RGB').crop((x0, y0, x1, y1))
-d = ImageDraw.Draw(im)
-for x in range(0, im.width, 50):
-    d.line([(x, 0), (x, im.height)], fill=(255, 0, 0)); d.text((x + 2, 2), str(x0 + x), fill=(255, 255, 0))
-for y in range(0, im.height, 50):
-    d.line([(0, y), (im.width, y)], fill=(0, 255, 0)); d.text((2, y + 2), str(y0 + y), fill=(255, 255, 0))
-im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
-```
+测量坐标时，用任意图像编辑器在截图上叠加 50px 网格，按 1:1 查看，避免目测缩放误差（校准截图只留在工作区，不入库；仓库运行时不需要图像库）。
 
 ## 2. 固定布局（1920×1080）
 
@@ -90,17 +79,17 @@ im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
     - 从顶下滚 6 格：哥布林灵术师 lv2 y=**370**、哥布林伏击手 lv4 y=**578**、大哥哥布林 lv12 y=**786**。
     - 腐化农田（列表短、不用滚）：邪恶植物 lv40 **y=328**、**巨型鸡 lv7 y=536**、魔法奶牛 lv60 y=744、稻草人 lv15 y=942（均为 1701 列）。巨型鸡 50 血、掉 40–70 羽毛（50%）+ 生鸡肉等；实测 20s 打 4 箭得 113 羽毛。
   - 存档头开战后：`Combat / Hobgolbin`（大哥哥布林）、`Combat / Golbin Ambusher`（伏击手）、`Combat / Giant Chicken` 等；击杀后自动刷同区域下一只，继续 `Combat / ...` 直到手动逃离/弹药保护脱离。
-- **通用布局公式（已由实测反推验证，供 `game_data_driver.py` 动态生成开战坐标）**：区域列表 `y = 372 + 43 * 有怪战斗区域序号`（哥布林森林 372、腐化农田 415）；怪物列表滚到顶首行 `y = 328`、行距 208；index 0/1 不滚，index ≥2 下滚 6 格（位移 374px），按钮 `y = 328 + 208*index - 374`；战斗按钮 `x = 1701`。校验样本：巨型鸡 index1 → 536、哥布林伏击手 index3 滚6 → 578、大哥哥布林 index4 滚6 → 786、南瓜灯怪 index4 腐化农田滚6 → 786（均实测命中）。
-- **动态训练**：`train_Ranged_auto` 由 `recommend_monster.py`（官网战斗模拟器 + 存档）选出最优安全怪后按上述公式生成步骤并校验存档 `Combat / <怪物官方名或 ID>`；2026-12-27 实测 `Combat / Jack O Lantern`（8338 XP/h，腐化农田 index4，区域 (480,415) → 战斗 (1701,786)）与从 `Hobgolbin` 自动 `flee_combat → train_Ranged_auto` 切换。`hunt_Feathers` 用同流程去腐化农田点巨型鸡 (1702,536)，实测 +113 羽毛/20s。
+- **通用布局公式（已由实测反推验证，供 `game_data_driver.js` 动态生成开战坐标）**：区域列表 `y = 372 + 43 * 有怪战斗区域序号`（哥布林森林 372、腐化农田 415）；怪物列表滚到顶首行 `y = 328`、行距 208；index 0/1 不滚，index ≥2 下滚 6 格（位移 374px），按钮 `y = 328 + 208*index - 374`；战斗按钮 `x = 1701`。校验样本：巨型鸡 index1 → 536、哥布林伏击手 index3 滚6 → 578、大哥哥布林 index4 滚6 → 786、南瓜灯怪 index4 腐化农田滚6 → 786（均实测命中）。
+- **动态训练**：`train_Ranged_auto` 由 `recommend_monster.js`（官网战斗模拟器 + 存档）选出最优安全怪后按上述公式生成步骤并校验存档 `Combat / <怪物官方名或 ID>`；2026-12-27 实测 `Combat / Jack O Lantern`（8338 XP/h，腐化农田 index4，区域 (480,415) → 战斗 (1701,786)）与从 `Hobgolbin` 自动 `flee_combat → train_Ranged_auto` 切换。`hunt_Feathers` 用同流程去腐化农田点巨型鸡 (1702,536)，实测 +113 羽毛/20s。
 - 姿态按钮在角色面板下方（`格挡/劈砍/…`），**未校准**；当前角色默认 精准 Accurate（战斗截图右侧面板"攻击姿态 精准"、经验 400/1000 伤害已在 `c_gob_watch*` 确认）。
 
 **仓库/银行（顶栏 仓库 图标中心 (497,40)；面板页签 y≈160：面板1 x≈255、面板2≈355、面板3≈455、面板4≈545、面板5≈620）**
-- 存档里的仓库是**多块分片**（`Inventory` 主块 155 项 + 面板1 6 + 面板2 61 + 面板3 8 + 面板4 0 = 230 项 = UI 的 230/305，互不重叠）；`core.read_bank` 已合并全部。UI 上「你拥有」的数值 = 所有分片之和（例：普通弓 NormalBow 26 在面板2，弓弦 Bowstring 132 在 Inventory 主块）。
+- 存档里的仓库是**多块分片**（`Inventory` 主块 155 项 + 面板1 6 + 面板2 61 + 面板3 8 + 面板4 0 = 230 项 = UI 的 230/305，互不重叠）；`core.readBank` 已合并全部。UI 上「你拥有」的数值 = 所有分片之和（例：普通弓 NormalBow 26 在面板2，弓弦 Bowstring 132 在 Inventory 主块）。
 - 打开：点 `仓库 (497,40)`。**再次点 `仓库` 不会关银行**；要关银行点左侧任意技能（例如 `远程 (45,244)`）或按 Esc。`equip_ammo` 开头先点 `(45,244)` 归一化（银行已开也会被关掉），再点 `仓库` 打开。
-- 搜索框：x≈1015–1330，y≈78–118（中心 (1170,100)）；清除按钮 X ≈ (1295,99)。点进框后用 `winio.type_text('铜制箭')` 逐字 WM_CHAR 输入（直接 PostMessage 可生效；英文物品 ID 搜不到）。搜索只在当前页签（面板1）内过滤；「所有面板」切换后可能整片空白，别用。输入前先空点一次 (1295,99)/(1170,100) 聚焦并清旧查询。
-- 搜索结果网格起点：首行两列单元格：格1 `(222,225)-(308,295)` 中心 (265,260)；格2 `(308,225)-(388,295)` 中心 (346,260)。单格尺寸约 80×70，数量写在格内右下。**结果顺序不稳定**（受默认排序与库存变化影响）：搜「铜制箭」会同时出 铜制箭头（全金色）与 铜制箭矢（蓝羽）；用 `pick_blue` 按蓝色像素选箭矢格，不靠固定列。
+- 搜索框：x≈1015–1330，y≈78–118（中心 (1170,100)）；清除按钮 X ≈ (1295,99)。点进框后用 `winio.typeText('铜制箭矢')` 逐字 WM_CHAR 输入完整名称（直接 PostMessage 可生效；英文物品 ID 搜不到）。搜索只在当前页签（面板1）内过滤；「所有面板」切换后可能整片空白，别用。输入前先空点一次 (1295,99)/(1170,100) 聚焦并清旧查询。
+- 搜索结果网格起点：首行两列单元格：格1 `(222,225)-(308,295)` 中心 (265,260)；格2 `(308,225)-(388,295)` 中心 (346,260)。单格尺寸约 80×70，数量写在格内右下。搜简称「铜制箭」会同时出 铜制箭头（全金）与 铜制箭矢（蓝羽），结果顺序不稳定；旧流程用 `pick_blue` 看蓝色像素区分，但窗口被遮挡导致抓图全黑时必然失败。**现改为搜索唯一完整名称「铜制箭矢」，结果只有目标物品，直接点击首格 (265,260)，无需截屏识别。**
 - 选中物品后右侧「装备物品」面板（x 1413–1920）：数量输入/滑块行 y≈430–460，`全部(留下1份)` ≈ (1760,445)，`全部` ≈ (1862,445)；其下绿色大按钮 `装备至：弹药`（带“将替换：…”说明）跨 y≈470–545，点中心 **(1550,505)**。选错物品（如铁制箭矢，要求远程 20 / 铜制箭头不是弹药）时装备区不可用，不要盲点。
-- 实测整套 `equip_ammo`：侧栏远程归一化 → 仓库 → 面板1 → 清搜索 → 聚焦搜索 → 输入「铜制箭」→ `pick_blue` 点中铜制箭矢 → 全部 → 装备至：弹药 → 清搜索 → 侧栏远程关银行。校验 `state.equipment['Equipment']['Ammo']` 为箭矢且 `equipment_counts['Equipment']['Ammo']` 增加（实测 520→555，银行 35→0）。**银行格子位置会随物品增减/排序变化漂移**，所以不要靠滚到底 + 固定坐标点物品，一律走搜索 + `pick_blue`。
+- 整套 `equip_ammo`：侧栏远程归一化 → 仓库 → 面板1 → 清搜索 → 聚焦搜索 → 输入完整名称「铜制箭矢」→ 点击首格唯一结果 (265,260) → 全部 → 装备至：弹药 → 清搜索 → 侧栏远程关银行。校验 `state.equipment['Equipment']['Ammo']` 为箭矢且 `equipment_counts['Equipment']['Ammo']` 增加（旧版像素流程实测 520→555，银行 35→0）。**银行格子位置会随物品增减/排序变化漂移**，所以不要靠滚到底 + 固定坐标点物品；走完整名称搜索，避免结果顺序与截图质量影响。若旧流程报 `pick_blue_cell`，`runner.js tick` 的自动修复会用无截图的默认方案替换内存中的旧 playbook。
 
 ## 3. 已验证的滚动序列
 
@@ -112,18 +101,18 @@ im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
 ## 4. 实测验证状态（哪些真点过）
 
 - 已实际点击并确认界面变化：侧栏 远程 / 锻造 / 弓匠 / 烹饪 / 钓鱼；类别 箭矢、冶炼、铜制装备；滚轮序列；卡片 铜制箭矢、铜制箭头、牛肉、鲈鱼、鲭鱼（右侧详情切换成功）；绿色 制作（Cooking）；烹饪页红色 停止；钓鱼 开始钓鱼 / 停止钓鱼；战斗页底部食物槽显示（Perch ×999）与 进食 按钮位置。
-- 有了自动存档校验后，`runner.py tick` 已实测跑通：`cook_Perch`（Cooking/Perch）→ 达标 `stop_cook` → 空闲；`fish_Perch`（Fishing/Dock Waters）→ 生料达标 `stop_fish` → 空闲。
+- 有了自动存档校验后，`runner.js tick` 已实测跑通：`cook_Perch`（Cooking/Perch）→ 达标 `stop_cook` → 空闲；`fish_Perch`（Fishing/Dock Waters）→ 生料达标 `stop_fish` → 空闲。
 - **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`flee_combat`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`equip_ammo` 整套实测（见上「仓库/银行」）；`stop_smithing`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `stop_fletching`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`craft_HeadlessArrows` → `stop_fletching` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `stop_craft` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `stop_smithing` / `stop_fletching`。
-- **本轮（去 blocked 改造）新实测**：`cut_NormalLog`→`Woodcutting/Normal Tree`、`cut_OakLog`→`Woodcutting/Oak Tree`、`stop_woodcutting`→空闲、`mine_CopperOre`→`Mining/Copper Ore`、`stop_mining`→空闲、`craft_NormalBow`→`Fletching/Normal Bow`、`hunt_Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`craft_CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`craft_ArrowShafts`→`Fletching/Arrow Shaft`、`craft_HeadlessArrows`→`Fletching/Headless Arrow`、`craft_CopperArrowtips`→`Smithing/Copper Arrowtips`、`craft_CopperBar`→`Smithing/Copper Bar`、`stop_smithing`/`stop_fletching`→空闲、`equip_ammo`→箭袋 ×128→×313。一次真实 `runner.py tick` 完整跑通 **stop_fletching → equip_ammo → 开战**（3 动作，全 OK；后升级为动态 `train_Ranged_auto`）。
+- **本轮（去 blocked 改造）新实测**：`cut_NormalLog`→`Woodcutting/Normal Tree`、`cut_OakLog`→`Woodcutting/Oak Tree`、`stop_woodcutting`→空闲、`mine_CopperOre`→`Mining/Copper Ore`、`stop_mining`→空闲、`craft_NormalBow`→`Fletching/Normal Bow`、`hunt_Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`craft_CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`craft_ArrowShafts`→`Fletching/Arrow Shaft`、`craft_HeadlessArrows`→`Fletching/Headless Arrow`、`craft_CopperArrowtips`→`Smithing/Copper Arrowtips`、`craft_CopperBar`→`Smithing/Copper Bar`、`stop_smithing`/`stop_fletching`→空闲、`equip_ammo`→箭袋 ×128→×313。一次真实 `runner.js tick` 完整跑通 **stop_fletching → equip_ammo → 开战**（3 动作，全 OK；后升级为动态 `train_Ranged_auto`）。
 - **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`craft_NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
-- 存档校验的竞态：点击后 0.8s 内写入的存档可能还是点击前的状态（自动存档正好在飞）。`run_playbook` 遇到这种过早的存档且校验不过时会继续等下一次存档再判，不会误报失败。
+- 存档校验的竞态：点击后 0.8s 内写入的存档可能还是点击前的状态（自动存档正好在飞）。`runPlaybook` 遇到这种过早的存档且校验不过时会继续等下一次存档再判，不会误报失败。
 
 ## 5. 新 playbook 校准流程
 
 1. 新增/修改 `state/ui_map.json`（只需写 `{"playbooks": {"名字": {...}}}`，会覆盖合并 `data/ui_map.json` 的同名项）。
-2. 用 `python scripts/runner.py play <名字>` 执行并自动校验（等下一次自动存档，≤16s）。
+2. 用 `node scripts/runner.js play <名字>` 执行并自动校验（等下一次自动存档，≤16s）。
 3. 失败时看 `state/last_fail.png` 与 `state/log.jsonl`；同一状态连续失败 2 次会写 `state/fail.json` 并暂停自动操作——修好 playbook 后删除 `state/fail.json` 再跑。
 4. 选卡类 playbook 建议在点「制作」前多留 wait；若卡片位置可能变，先在步骤里加 `{"op":"wheel", ... "notches": 20}` 回顶，再固定下滚格数。
 

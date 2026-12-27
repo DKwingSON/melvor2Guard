@@ -1,6 +1,6 @@
 ---
 name: melvor-goals
-description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须完整：主练技能、目标等级（--to）、达标后的保底任务（--then）。用户说“练某技能到某级然后做某事、启动或修改 guard”时使用；缺任一项只追问，不写入半截目标；映射 playbook/supply/skill 保底链并调用 scripts/runner.py set-goals，随后安装/确认计划任务并只读预演。
+description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须完整：主练技能、目标等级（--to）、达标后的保底任务（--then）。用户说“练某技能到某级然后做某事、启动或修改 guard”时使用；缺任一项只追问，不写入半截目标；映射 playbook/supply/skill 保底链并调用 scripts/runner.js set-goals，随后安装/确认计划任务并只读预演。
 ---
 
 # 设置 / 修改 guard 目标
@@ -11,7 +11,7 @@ description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须�
 
 ## 1. 先确认三要素（缺一项只提问、不写入）
 
-1. 读取当前状态：`python scripts/runner.py status`，确认当前等级（目标等级必须更高，且在 2..99）。
+1. 读取当前状态：`node scripts/runner.js status`，确认当前等级（目标等级必须更高，且在 2..99）。
 2. **主练技能**：一次只练一个；用户报两个就先问先练哪个。
 3. **目标等级**：必须高于当前等级。
 4. **达标后的保底任务**：至少一个；最终必须是持续任务。不要替用户臆造保底。示例追问：“练到多少级？达标后保底做什么（持续干某个活 / 维持某条补给 / 再练另一个技能到几级）？”若保底是再练另一个技能，继续问清它之后的最终保底。
@@ -27,7 +27,7 @@ description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须�
 ## 3. 写入目标
 
 ```powershell
-python scripts/runner.py set-goals <Skill> --to <level> --then <fallback> [--then ...] [--interrupt]
+node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--then ...] [--interrupt]
 ```
 
 - 命令会覆盖旧目标并清空失败计数。
@@ -36,8 +36,8 @@ python scripts/runner.py set-goals <Skill> --to <level> --then <fallback> [--the
 
 ## 4. 启动与验证
 
-- 用 `python scripts/runner.py install-scheduler` 安装/覆盖每 5 分钟的 Windows 计划任务（已安装也安全）。
-- 先只读预演：`python scripts/runner.py tick --dry-run`。真实 `tick` 或等待计划任务需在用户明确要求/确认目标后执行；需要立即真实跑一轮时使用 `melvor-run` skill。
-- 向用户汇报：目标、保底链、当前判定、补给水位、计划任务名与节拍（每 5 分钟）。完整判定见 [references/manual.md](../../../references/manual.md)。
+- 用 `node scripts/runner.js install-scheduler` 安装/覆盖每分钟的 Windows 计划任务（已安装也安全）。
+- 先只读预演：`node scripts/runner.js tick --dry-run`。真实 `tick` 或等待计划任务需在用户明确要求/确认目标后执行；需要立即真实跑一轮时使用 `melvor-run` skill。
+- 向用户汇报：目标、保底链、当前判定、补给水位、计划任务名与节拍（每分钟）。完整判定见 [references/manual.md](../../../references/manual.md)。
 
 停止/清理目标不属于本 skill；用 `melvor-scheduler` skill。

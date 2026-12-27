@@ -3,7 +3,7 @@
  * Compute the genuinely best monster to train a target combat skill.
  *
  * All game data (monsters, areas, items, stances, foods, combat formulas) comes
- * from the melvor2.com bundle synced by scripts/sync_game_data.py, which is
+ * from the melvor2.com bundle synced by scripts/sync_game_data.js, which is
  * derived from the game's own data files. No monster names, levels, XP rates
  * or "best monster" tables are hardcoded here.
  *

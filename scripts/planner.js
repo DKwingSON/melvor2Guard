@@ -1,0 +1,1099 @@
+'use strict';
+/**
+ * Decision logic: goals + current state -> next action. Node.js port of
+ * scripts/planner.py. One goal = one primary skill + an explicit target level
+ * + a guaranteed fallback task once that level is reached (state/goals.json).
+ * Legacy goals without a level / fallback are still read (train the skill, as
+ * before) but new goals must be set through
+ * `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback>`.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const recipeData = require('./recipe_data');
+
+const HERE = __dirname;
+const SKILL_DIR = path.dirname(HERE);
+const DATA_DIR = path.join(SKILL_DIR, 'data');
+const STATE_DIR = path.join(SKILL_DIR, 'state');
+const SKILL_LEVEL_CAP = 99; // melvor2.com meta: levelCap 99 (xpTableMaxLevel 120)
+
+function loadFile(file, def) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    return def;
+  }
+}
+
+function loadPlans() {
+  return loadFile(path.join(DATA_DIR, 'plans.json'), {});
+}
+
+function loadUiMap() {
+  let base = loadFile(path.join(DATA_DIR, 'ui_map.json'), { playbooks: {} });
+  const over = loadFile(path.join(STATE_DIR, 'ui_map.json'), null);
+  if (over) {
+    const pb = { ...(base.playbooks || {}), ...(over.playbooks || {}) };
+    base = { playbooks: pb };
+  }
+  return base;
+}
+
+function loadGoals() {
+  return loadFile(path.join(STATE_DIR, 'goals.json'), null);
+}
+
+/** Python-style truthiness for JSON values (empty arrays/objects are falsy there). */
+function truthy(v) {
+  if (Array.isArray(v)) return v.length > 0;
+  if (v && typeof v === 'object') return Object.keys(v).length > 0;
+  return Boolean(v);
+}
+
+function resolvedSkill(name) {
+  try {
+    const core = require('./core');
+    return core.resolveSkill(name) || name;
+  } catch (e) {
+    return name;
+  }
+}
+
+function skillOf(state, skill) {
+  const v = ((state.skills || {})[skill]) || {};
+  return [v.level, v.xp];
+}
+
+function xpTable() {
+  try {
+    return require('./core').XP_TABLE;
+  } catch (e) {
+    return [];
+  }
+}
+
+/** XP progress of a skill node from its start snapshot to target_level. */
+function progressInfo(state, skill, targetLevel, startLevel = null, startXp = null) {
+  const [lvl, xp] = skillOf(state, skill);
+  const info = {
+    skill, level: lvl, xp,
+    target_level: targetLevel,
+    start_level: startLevel !== null && startLevel !== undefined ? startLevel : lvl,
+    start_xp: startXp,
+    percent: null, done: false,
+  };
+  if (targetLevel === null || targetLevel === undefined) return info;
+  const n = Number(targetLevel);
+  if (!Number.isFinite(n)) return info;
+  const tl = Math.trunc(n);
+  info.target_level = tl;
+  if (lvl === null || lvl === undefined || xp === null || xp === undefined) return info;
+  if (lvl >= tl) {
+    info.percent = 100.0;
+    info.done = true;
+    return info;
+  }
+  const table = xpTable();
+  if (!table.length || tl >= table.length) return info;
+  let sx;
+  try {
+    const sl = startLevel !== null && startLevel !== undefined ? Math.trunc(Number(startLevel)) : Math.trunc(Number(lvl));
+    sx = startXp !== null && startXp !== undefined
+      ? Number(startXp)
+      : Number(table[Math.max(1, Math.min(sl, table.length - 1))]);
+  } catch (e) {
+    sx = 0.0;
+  }
+  const tx = Number(table[tl]);
+  info.target_xp = tx;
+  if (tx <= sx) {
+    info.percent = lvl >= tl ? 100.0 : 0.0;
+    return info;
+  }
+  const pct = Math.max(0.0, Math.min(100.0, (Number(xp) - sx) / (tx - sx) * 100.0));
+  info.percent = Math.round(pct * 100) / 100;
+  return info;
+}
+
+/** Total skill-level progress (official Completion 'Skills' pillar only). */
+function saveProgress(state) {
+  const skills = state.skills || {};
+  let total = 0;
+  for (const v of Object.values(skills)) {
+    total += Math.trunc(Number((v || {}).level || 0));
+  }
+  const maxTotal = Object.keys(skills).length * SKILL_LEVEL_CAP;
+  return {
+    total_level: total,
+    max_total_level: maxTotal,
+    percent: maxTotal ? Math.round(100.0 * total / maxTotal * 100) / 100 : 0.0,
+    note: '仅技能总等级（官方六项完成度中的 Skills 项）',
+  };
+}
+
+function fallbackNode(fb) {
+  if (!fb || typeof fb !== 'object' || Array.isArray(fb)) return null;
+  const kind = fb.type;
+  if (kind === 'skill') {
+    const target = fb.target;
+    if (!target || fb.target_level === null || fb.target_level === undefined) return null;
+    return {
+      kind: 'skill', target, target_level: fb.target_level,
+      start_level: fb.start_level, start_xp: fb.start_xp,
+      fallback: fb.fallback, label: fb.label || target,
+      from_fallback: true,
+    };
+  }
+  if (kind === 'playbook' || kind === 'supply') {
+    return { ...fb, kind, from_fallback: true };
+  }
+  return null;
+}
+
+/**
+ * Walk the goal chain to the first skill not yet at its target level, or to the
+ * terminal playbook/supply fallback. Legacy goals (no target_level) stay at
+ * their skill node forever, exactly as before.
+ */
+function resolveGoal(state, goals, plans = null) {
+  const g = goals || {};
+  const target = g.target || (g.targets || []).find(Boolean) || '';
+  const out = { root_target: target, active: null, completed: [], chain: [], error: null };
+  if (!target) {
+    out.error = 'no_goal';
+    return out;
+  }
+  let node = {
+    kind: 'skill', target, target_level: g.target_level,
+    start_level: g.start_level, start_xp: g.start_xp,
+    fallback: g.fallback, label: g.label || target,
+    from_fallback: false,
+  };
+  for (let n = 0; n < 32; n++) {
+    out.chain.push(node);
+    if (node.kind !== 'skill') {
+      out.active = node;
+      return out;
+    }
+    const [lvl] = skillOf(state, node.target);
+    const tl = node.target_level;
+    if (tl === null || tl === undefined) {
+      out.active = node; // legacy goal: train forever
+      return out;
+    }
+    let reached = false;
+    try {
+      reached = lvl !== null && lvl !== undefined && lvl >= Math.trunc(Number(tl));
+    } catch (e) {
+      reached = false;
+    }
+    if (!reached) {
+      out.active = node;
+      return out;
+    }
+    out.completed.push(node);
+    const fb = node.fallback;
+    if (!truthy(fb)) {
+      out.error = 'missing_fallback';
+      out.failed_after = node;
+      return out;
+    }
+    const nxt = fallbackNode(fb);
+    if (nxt === null) {
+      out.error = 'bad_fallback';
+      out.failed_after = node;
+      return out;
+    }
+    node = nxt;
+  }
+  out.error = 'fallback_loop';
+  return out;
+}
+
+function supplyLabel(plans, skill, rid) {
+  const rules = (((plans || {}).skills || {})[skill] || {}).supplies || [];
+  for (const r of rules) {
+    if (r.id === rid) return r.label || rid;
+  }
+  return rid;
+}
+
+function describeFallback(fb, plans = null, uiMap = null, depth = 0) {
+  if (!fb || typeof fb !== 'object' || Array.isArray(fb)) return '';
+  if (depth > 16) return '...';
+  const t = fb.type;
+  if (t === 'playbook') {
+    const name = fb.playbook || '';
+    const pb = (((uiMap || {}).playbooks || {})[name]) || {};
+    return `保底任务：${fb.label || pb.label || name}（playbook:${name}）`;
+  }
+  if (t === 'supply') {
+    const sk = fb.skill;
+    const rid = fb.rule;
+    return `保底任务：维持 ${fb.label || supplyLabel(plans, sk, rid)}（supply:${sk}:${rid}）`;
+  }
+  if (t === 'skill') {
+    const sk = fb.target;
+    const lv = fb.target_level;
+    const label = fb.label || ((((plans || {}).skills || {})[sk] || {}).label) || sk;
+    const nxt = describeFallback(fb.fallback, plans, uiMap, depth + 1);
+    return `保底目标：${label}（${sk}）lv${lv}${nxt ? ' → ' + nxt : ''}`;
+  }
+  return '';
+}
+
+/** JSON-safe description of the currently active goal stage (for status). */
+function goalView(state, resolved, plans = null, uiMap = null) {
+  if (!resolved || !resolved.chain || !resolved.chain.length) return null;
+  const active = resolved.active;
+  const completed = resolved.completed || [];
+  const view = {
+    completed: completed.map(c => ({
+      target: c.target, target_level: c.target_level,
+      label: c.label || c.target,
+      level: skillOf(state, c.target)[0],
+    })),
+  };
+  if (resolved.error && resolved.error !== 'no_goal') view.error = resolved.error;
+  if (!active) {
+    view.stage = 'error';
+    return view;
+  }
+  const kind = active.kind;
+  if (kind === 'skill') {
+    const t = active.target;
+    const p = progressInfo(state, t, active.target_level, active.start_level, active.start_xp);
+    const label = active.label || ((((plans || {}).skills || {})[t] || {}).label) || t;
+    Object.assign(view, {
+      stage: 'skill', kind: 'train', target: t, label,
+      target_level: p.target_level ?? null, level: p.level ?? null,
+      xp: p.xp ?? null, start_level: p.start_level ?? null,
+      start_xp: p.start_xp ?? null, target_xp: p.target_xp ?? null,
+      percent: p.percent ?? null, done: p.done || false,
+      is_fallback: Boolean(active.from_fallback),
+      fallback: describeFallback(active.fallback, plans, uiMap),
+    });
+  } else if (kind === 'supply') {
+    const sk = active.skill;
+    const rid = active.rule;
+    Object.assign(view, {
+      stage: 'supply', kind: 'supply', target: sk, rule: rid,
+      label: active.label || supplyLabel(plans, sk, rid),
+      is_fallback: Boolean(active.from_fallback),
+    });
+  } else if (kind === 'playbook') {
+    const name = active.playbook;
+    const pb = (((uiMap || {}).playbooks || {})[name]) || {};
+    Object.assign(view, {
+      stage: 'playbook', kind: 'playbook', target: '',
+      playbook: name,
+      label: active.label || pb.label || name,
+      is_fallback: Boolean(active.from_fallback),
+    });
+  }
+  return view;
+}
+
+function activeSkillTarget(state, goals, plans = null) {
+  const node = (resolveGoal(state, goals, plans) || {}).active || {};
+  if (node.kind === 'skill') return node.target || '';
+  if (node.kind === 'supply') return node.skill || '';
+  return '';
+}
+
+function activeInjectTarget(state, goals, plans = null) {
+  const node = (resolveGoal(state, goals, plans) || {}).active || {};
+  if (node.kind === 'skill') return node.target || '';
+  if (node.kind === 'supply') return node.skill || '';
+  if (node.kind === 'playbook') {
+    const name = node.playbook || '';
+    if (name.startsWith('train_') && name.endsWith('_auto')) {
+      return name.slice('train_'.length, -'_auto'.length);
+    }
+  }
+  return '';
+}
+
+/** Parse --then values into fallback node specs (no validation yet). */
+function parseThenSpecs(specs) {
+  const nodes = [];
+  for (const raw of (specs || [])) {
+    const s = String(raw || '').trim();
+    if (!s) continue;
+    if (s.startsWith('playbook:')) {
+      const name = s.split(':').slice(1).join(':').trim();
+      if (!name) return [null, `保底 playbook 名字为空：${s}`];
+      nodes.push({ type: 'playbook', playbook: name });
+    } else if (s.startsWith('supply:')) {
+      const parts = s.split(':');
+      if (parts.length !== 3 || !parts[1].trim() || !parts[2].trim()) {
+        return [null, `保底 supply 格式应为 supply:<Skill>:<rule>：${s}`];
+      }
+      nodes.push({ type: 'supply', skill: parts[1].trim(), rule: parts[2].trim() });
+    } else if (s.startsWith('skill:')) {
+      const parts = s.split(':');
+      if (parts.length !== 3 || !parts[1].trim()) {
+        return [null, `保底技能格式应为 skill:<Skill>:<level>：${s}`];
+      }
+      if (!/^\s*[+-]?\d+\s*$/.test(parts[2])) {
+        return [null, `保底技能等级不是整数：${s}`];
+      }
+      const lv = parseInt(parts[2], 10);
+      if (lv < 2 || lv > SKILL_LEVEL_CAP) {
+        return [null, `保底技能目标等级必须在 2..${SKILL_LEVEL_CAP}：${s}`];
+      }
+      nodes.push({ type: 'skill', target: parts[1].trim(), target_level: lv });
+    } else {
+      return [null, `无法解析 --then 参数：${s}（格式：playbook:<name> / ` +
+        `supply:<Skill>:<rule> / skill:<Skill>:<level>）`];
+    }
+  }
+  if (!nodes.length) return [null, '没有保底任务：--then 至少给出一个保底任务'];
+  if (nodes[nodes.length - 1].type === 'skill') {
+    return [null, '保底链的最后一环必须是可执行的干活任务（playbook:... 或 supply:...），' +
+      '不能只写另一个练级目标'];
+  }
+  for (const n of nodes.slice(0, -1)) {
+    if (n.type === 'playbook' || n.type === 'supply') {
+      return [null, `保底链中 playbook/supply 任务必须是最后一环，` +
+        `不能在其后继续追加 --then（${n.type}）`];
+    }
+  }
+  return [nodes, null];
+}
+
+/** Validate --then specs and build the nested fallback node. */
+function buildFallback(specs, state, plans, uiMap) {
+  const [nodes, err] = parseThenSpecs(specs);
+  if (err) return [null, err];
+  const pbs = (uiMap || {}).playbooks || {};
+  const sk = (plans || {}).skills || {};
+  for (const n of nodes) {
+    if (n.type === 'playbook') {
+      if (!(n.playbook in pbs)) return [null, `保底 playbook 不存在：${n.playbook}`];
+      const pb = pbs[n.playbook] || {};
+      n.label = pb.label || n.playbook;
+    } else if (n.type === 'supply') {
+      const skill = resolvedSkill(n.skill);
+      n.skill = skill;
+      const rules = ((sk[skill] || {}).supplies) || [];
+      const rule = rules.find(r => r.id === n.rule) || null;
+      if (rule === null) return [null, `技能 ${skill} 没有名为 ${n.rule} 的补给规则`];
+      n.label = rule.label || rule.id;
+    } else if (n.type === 'skill') {
+      const target = resolvedSkill(n.target);
+      n.target = target;
+      const plan = sk[target];
+      if (!plan) return [null, `保底技能 ${target} 没有方案（data/plans.json）`];
+      const tr = plan.train || {};
+      if (!tr.playbook || !(tr.playbook in pbs)) {
+        return [null, `保底技能 ${target} 没有可执行的训练 playbook`];
+      }
+      const [lvl, xp] = skillOf(state, target);
+      n.label = plan.label || target;
+      n.start_level = lvl ?? null;
+      n.start_xp = xp ?? null;
+    }
+  }
+  let fb = nodes[nodes.length - 1];
+  for (let i = nodes.length - 2; i >= 0; i--) {
+    nodes[i].fallback = fb;
+    fb = nodes[i];
+  }
+  return [fb, null];
+}
+
+function matchesAction(action, words) {
+  const a = String(action || '').toLowerCase();
+  return (words || []).some(w => w && a.includes(String(w).toLowerCase()));
+}
+
+/** Find a completed goal node whose training action is still running. */
+function completedTrainHit(state, plans, completed, entity, action) {
+  const sk = (plans || {}).skills || {};
+  for (const c of completed || []) {
+    if (c.kind !== 'skill') continue;
+    const tr = ((sk[c.target] || {}).train) || {};
+    const names = new Set([...(tr.actions || []), c.target || '']);
+    if (names.has(entity) || names.has(action) || matchesAction(action, tr.actions || [])) {
+      return [c, tr];
+    }
+  }
+  return [null, null];
+}
+
+function stockOf(state, items, includeEquipment = false) {
+  let total = 0;
+  const bank = state.bank || {};
+  for (const it of items || []) total += bank[it] || 0;
+  if (includeEquipment) {
+    const eq = state.equipment || {};
+    const active = eq.Equipment || {};
+    const counts = ((state.equipment_counts || {}).Equipment) || {};
+    for (const it of items || []) {
+      let found = false;
+      for (const [slot, v] of Object.entries(active)) {
+        if (v === it) {
+          total += Math.max(1, Math.trunc(Number(counts[slot] || 1)));
+          found = true;
+        }
+      }
+      if (found) continue;
+      for (const [name, g] of Object.entries(eq)) {
+        if (name !== 'Equipment' && Object.values(g || {}).includes(it)) {
+          total += 1;
+          break;
+        }
+      }
+    }
+  }
+  return total;
+}
+
+/**
+ * Evaluate a kind=food rule against the current combat-food slot. The raw
+ * ingredient is derived from the official cooking recipe, never stored in plans.
+ */
+function evalFoodRule(state, r, cookingRecipes = null) {
+  const food = state.food || {};
+  const current = food.default || '';
+  const bank = state.bank || {};
+  const recipes = r.recipes || {};
+  const rec = current ? recipes[current] : null;
+  const cookRecipe = current ? (cookingRecipes || {})[current] : null;
+  const raw = ((cookRecipe || {}).ingredients || []).map(ing => ing.item).find(Boolean) || null;
+  const need = Math.trunc(Number(r.min || 0));
+  const rawMin = Math.trunc(Number(r.raw_min || 0));
+  const info = {
+    current, have: current ? (bank[current] || 0) : 0,
+    need, raw, raw_have: 0, raw_min: rawMin,
+    cook_playbook: (rec || {}).cook ?? null,
+    fish_playbook: (rec || {}).fish ?? null,
+    food_error: null,
+  };
+  if (raw) info.raw_have = bank[raw] || 0;
+  if (!current) {
+    info.food_error = '存档里读不到战斗食物槽（Food），无法自动判断食物';
+    info.ok = false;
+    return info;
+  }
+  if (!truthy(rec)) {
+    info.food_error = `当前战斗食物是 ${current}，但 plans 的 recipes 没配置它（可配 cook/fish）`;
+    info.ok = false;
+    return info;
+  }
+  if (!raw) {
+    info.food_error = `当前战斗食物是 ${current}，但官网数据里找不到它的烹饪配方/原料`;
+    info.ok = false;
+    return info;
+  }
+  const deficit = info.have < need;
+  const rawLow = Boolean(info.fish_playbook) && info.raw_have < rawMin;
+  info.ok = (!deficit) && (!rawLow);
+  return info;
+}
+
+function ruleMatches(rule, entity, action) {
+  if (matchesAction(action, rule.action_match)) return true;
+  const em = rule.entity_match || [];
+  if (entity && em.includes(entity)) return true;
+  return false;
+}
+
+function decide(state, goals, plans, uiMap = null, preferredMonster = null, recipes = null) {
+  uiMap = uiMap || loadUiMap();
+  const pbs = uiMap.playbooks || {};
+  const g = goals || {};
+  recipes = recipes !== null && recipes !== undefined ? recipes : recipeData.loadRecipes();
+  const cookingRecipes = recipeData.indexByOutput(recipes, 'cooking');
+  const hasPb = name => name !== null && name !== undefined &&
+    Object.prototype.hasOwnProperty.call(pbs, name);
+  const res = {
+    mode: '', target: '', targets: [], supplies: [], pending: null,
+    action: null, message: '', blocked: null,
+    active: { entity: '', action: '' }, goal: null,
+    save_progress: saveProgress(state),
+  };
+  if (truthy(state.active)) {
+    res.active = { entity: state.active.entity || '', action: state.active.action || '' };
+  }
+  const resolved = resolveGoal(state, g, plans);
+  res.goal = goalView(state, resolved, plans, uiMap);
+  if (resolved.error === 'no_goal') {
+    res.mode = 'no_goals';
+    res.message = '未设置目标技能（state/goals.json 缺少 target）';
+    return res;
+  }
+  if (!state.alive) {
+    res.mode = 'offline';
+    res.message = `游戏未运行或存档超过 75s 未更新（age=${state.age_s}）`;
+    return res;
+  }
+  if (['missing_fallback', 'bad_fallback', 'fallback_loop'].includes(resolved.error)) {
+    const node = resolved.failed_after || {};
+    const why = resolved.error === 'missing_fallback' ? '缺少保底任务'
+      : (resolved.error === 'bad_fallback' ? '保底任务配置无法解析' : '保底任务链过长/存在循环');
+    const msg = `目标 ${node.target ?? '?'} 已达标（lv${node.target_level ?? '?'}），但${why}；请重新 set-goals 并明确保底任务`;
+    res.mode = 'blocked';
+    res.blocked = { kind: 'fallback_config', message: msg };
+    res.message = msg;
+    return res;
+  }
+
+  const active = resolved.active || {};
+  if (active.kind === 'playbook') {
+    return decidePlaybookFallback(state, goals, active, resolved, plans, pbs, res);
+  }
+
+  const supplyOnly = active.kind === 'supply' ? active.rule : null;
+  let target = supplyOnly ? active.skill : active.target;
+  target = target || '';
+  const sk = (plans || {}).skills || {};
+  res.target = target;
+  res.targets = target ? [target] : [];
+  if (!target || !(target in sk)) {
+    res.mode = 'blocked';
+    res.blocked = {
+      kind: 'no_plan', targets: target ? [target] : [],
+      message: `plans.json 里没有这些技能的方案：${target}`,
+    };
+    res.message = res.blocked.message;
+    return res;
+  }
+
+  // 1) supply rules, top-down
+  const rules = [];
+  for (const r of (sk[target].supplies || [])) {
+    const rule = {
+      target, id: r.id, label: r.label ?? r.id,
+      items: r.items ?? [], min: Math.trunc(Number(r.min || 0)),
+      kind: r.kind || 'item', playbook: r.playbook ?? null,
+      action_match: r.action_match ?? [],
+      entity_match: r.entity_match ?? [],
+      stop_playbook: r.stop_playbook || 'stop_craft',
+      stop_when_met: 'stop_when_met' in r ? r.stop_when_met : true,
+      note: r.note ?? '',
+    };
+    if (rule.kind === 'food') {
+      Object.assign(rule, evalFoodRule(state, r, cookingRecipes));
+      rule.cook_stop = r.cook_stop || 'stop_cook';
+      rule.fish_stop = r.fish_stop || 'stop_fish';
+    } else {
+      const have = stockOf(state, rule.items, r.include_equipment ?? false);
+      rule.have = have;
+      rule.need = Math.trunc(Number(r.min || 0));
+      rule.ok = have >= rule.need;
+    }
+    rules.push(rule);
+  }
+  // dedupe by id, keep first occurrence order
+  const seen = new Set();
+  const uniq = [];
+  for (const r of rules) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    uniq.push(r);
+  }
+  const needsByRule = recipeData.deriveSupplyNeeds(uniq, recipes);
+  for (const r of uniq) r.needs = needsByRule[r.id] || [];
+  res.supplies = [];
+  for (const r of uniq) {
+    const item = {
+      id: r.id, label: r.label, have: r.have,
+      need: r.need, ok: r.ok, target: r.target, kind: r.kind,
+      needs: [...r.needs],
+    };
+    if (r.kind === 'food') {
+      Object.assign(item, {
+        food: r.current ?? null, raw: r.raw ?? null,
+        raw_have: r.raw_have ?? 0, raw_min: r.raw_min ?? 0,
+      });
+    }
+    res.supplies.push(item);
+  }
+
+  const byId = new Map(uniq.map(r => [r.id, r]));
+  const closure = (rule) => {
+    const ids = new Set();
+    const stack = [rule];
+    while (stack.length) {
+      const r = stack.pop();
+      if (ids.has(r.id)) continue;
+      ids.add(r.id);
+      for (const nid of r.needs || []) {
+        const dep = byId.get(nid);
+        if (dep) stack.push(dep);
+      }
+    }
+    return ids;
+  };
+
+  let activeRules;
+  let pendingRule;
+  if (supplyOnly) {
+    const sel = byId.get(supplyOnly);
+    if (!sel) {
+      res.mode = 'blocked';
+      res.blocked = {
+        kind: 'fallback_config',
+        message: `保底任务 ${target}/${supplyOnly} 的补给规则不存在`,
+      };
+      res.message = res.blocked.message;
+      return res;
+    }
+    const activeIds = closure(sel);
+    activeRules = uniq.filter(r => activeIds.has(r.id));
+    pendingRule = sel.ok ? null : sel;
+    Object.assign(res.goal, {
+      rule_have: sel.have, rule_need: sel.need,
+      rule_ok: sel.ok, rule_kind: sel.kind,
+    });
+  } else {
+    activeRules = uniq;
+    pendingRule = uniq.find(r => !r.ok) || null;
+  }
+
+  // 2) training target (skill stages only; a supply fallback only maintains a rule)
+  const trains = [];
+  let trainInfo = null;
+  let trainReady = false;
+  let trainManual = false;
+  if (!supplyOnly) {
+    const tr = sk[target].train;
+    if (truthy(tr)) trains.push({ ...tr, target });
+    trainInfo = trains.find(t => t.playbook && hasPb(t.playbook)) || null;
+    if (trainInfo === null && trains.length) trainInfo = { ...trains[0] };
+    trainReady = Boolean(trainInfo && trainInfo.playbook && hasPb(trainInfo.playbook));
+    trainManual = Boolean(trainInfo && trainInfo.manual && !trainReady);
+  }
+
+  // ammo guard (e.g. Ranged quiver): combat training stage only
+  let ammoCfg = null;
+  if (!supplyOnly) {
+    const cfg = sk[target].ammo;
+    if (truthy(cfg)) ammoCfg = { ...cfg, target };
+  }
+  let ammoItem = null;
+  let ammoCount = 0;
+  if (ammoCfg) {
+    const eq = ((state.equipment || {}).Equipment) || {};
+    const it = eq.Ammo;
+    if (it && String(it).endsWith('Arrows') && !String(it).includes('Headless')) {
+      ammoItem = it;
+      const counts = ((state.equipment_counts || {}).Equipment) || {};
+      ammoCount = Math.trunc(Number(counts.Ammo ?? 1) || 1);
+    }
+    res.ammo = { item: ammoItem, count: ammoCount, min: Math.trunc(Number(ammoCfg.min || 0)) };
+  }
+
+  const foodAction = (r) => {
+    const cur = r.current;
+    const raw = r.raw;
+    const deficit = r.have < r.need;
+    const cook = r.cook_playbook;
+    const fish = r.fish_playbook;
+    if (r.food_error) {
+      return ['blocked', {
+        kind: 'food_config', rule: r.id,
+        message: `${r.label}：${r.food_error}`,
+      }];
+    }
+    if (deficit && r.raw_have > 0 && cook && hasPb(cook)) {
+      return ['supply', {
+        type: 'playbook', playbook: cook, rule: r.id, target: r.target,
+        why: `食物不足：${cur} ${r.have}/${r.need} → 烹饪（${raw} x${r.raw_have}）`,
+      }];
+    }
+    if (fish && hasPb(fish) && (deficit || r.raw_have < r.raw_min)) {
+      const why = deficit ? `食物不足且没有生料 ${raw}`
+        : `生料 ${raw} 储备偏低 ${r.raw_have}/${r.raw_min}`;
+      return ['supply', {
+        type: 'playbook', playbook: fish, rule: r.id, target: r.target,
+        why: `${why} → 去钓鱼（${raw}）`,
+      }];
+    }
+    if (deficit) {
+      return ['blocked', {
+        kind: 'no_food_route', rule: r.id,
+        message: `没食物了：${cur || '?'} ${r.have}/${r.need}，且缺生料 ${raw || '?'} 或没有可用的烹饪/钓鱼 playbook`,
+      }];
+    }
+    return [null, null];
+  };
+
+  const ruleAction = (r) => {
+    if (r.kind === 'food') return foodAction(r);
+    if (r.playbook && hasPb(r.playbook)) {
+      return ['supply', {
+        type: 'playbook', playbook: r.playbook,
+        why: `${r.label} 不足：${r.have}/${r.need} → ${r.playbook}`,
+        rule: r.id, target: r.target,
+      }];
+    }
+    return ['blocked', {
+      kind: 'no_supply_route', rule: r.id,
+      message: `缺 ${r.label}（${r.have}/${r.need}），且没有可自动执行的补货方案：` +
+        `${r.note || '需要补充 plan/playbook'}`,
+    }];
+  };
+
+  const ensure = (r, seenIds = []) => {
+    if (r.ok) return [null, null];
+    if (seenIds.includes(r.id)) return ruleAction(r);
+    const seen2 = [...seenIds, r.id];
+    for (const depId of r.needs || []) {
+      const dep = byId.get(depId);
+      if (!dep || dep.ok) continue;
+      const [k2, p2] = ensure(dep, seen2);
+      if (k2 === 'blocked') return [k2, p2];
+      if (k2) {
+        let payload = p2;
+        if (payload.rule !== r.id) payload = { ...payload, for: r.id };
+        return [k2, payload];
+      }
+    }
+    return ruleAction(r);
+  };
+
+  const pendingStep = () => {
+    if (supplyOnly) {
+      if (pendingRule) {
+        const [k, p] = ensure(pendingRule);
+        if (k) return [k, p];
+      }
+      return ['maintenance_ok', null];
+    }
+    if (ammoCfg) {
+      const minAmmo = Math.trunc(Number(ammoCfg.min || 0));
+      if (ammoCount < minAmmo) {
+        const eqPb = ammoCfg.equip_playbook || 'equip_ammo';
+        const eqItem = ammoCfg.equip_item || 'CopperArrows';
+        const bankHave = (state.bank || {})[eqItem] || 0;
+        if (bankHave > 0 && hasPb(eqPb)) {
+          return ['supply', {
+            type: 'playbook', playbook: eqPb, rule: 'ammo', target: ammoCfg.target,
+            why: `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ 从银行补装备 ${eqItem} ×${bankHave}`,
+          }];
+        }
+        const ar = uniq.find(x => (x.items || []).includes(eqItem)) || null;
+        if (ar !== null) {
+          const [k, p] = ensure(ar);
+          if (k) return [k, p];
+        }
+        if (pendingRule === null && bankHave <= 0 && !hasPb(eqPb)) {
+          return ['blocked', {
+            kind: 'ammo_no_route', rule: 'ammo',
+            message: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo}，` +
+              `但银行没有可装备的 ${eqItem}（或缺少 ${eqPb} playbook）`,
+          }];
+        }
+      }
+    }
+    if (pendingRule) {
+      const [k, p] = ensure(pendingRule);
+      if (k) return [k, p];
+    }
+    if (trainReady) {
+      const tier = trainInfo.tier;
+      return ['train', {
+        type: 'playbook', playbook: trainInfo.playbook,
+        why: `补给已满足，开始练 ${trainInfo.label ?? trainInfo.target}${tier ? `（${tier}）` : ''}`,
+        target: trainInfo.target,
+      }];
+    }
+    if (trainManual) {
+      return ['blocked', {
+        kind: 'train_manual', target: trainInfo.target,
+        message: trainInfo.hint ||
+          `练习 ${trainInfo.target} 需要手动开始或校准 ${trainInfo.playbook} playbook`,
+      }];
+    }
+    return ['blocked', { kind: 'train_missing', message: '目标技能没有可用的训练动作' }];
+  };
+
+  const entity = res.active.entity;
+  const action = res.active.action;
+
+  // ---------------- idle
+  if (!action) {
+    const [kind, payload] = pendingStep();
+    if (kind === 'supply' || kind === 'train') {
+      res.mode = 'idle_action';
+      res.action = payload;
+      res.pending = payload;
+      res.message = (supplyOnly ? '保底任务 → ' : '空闲 → ') + payload.why;
+    } else if (kind === 'maintenance_ok') {
+      res.mode = 'maintenance_ok';
+      res.message = `保底任务已达标：维持 ${res.goal.label || supplyOnly}（${target} / ${supplyOnly}）`;
+    } else {
+      res.mode = 'blocked';
+      res.blocked = payload;
+      res.message = payload.message;
+    }
+    return res;
+  }
+
+  // ---------------- busy: ammo guard for combat training (never shoot/swing dry)
+  if (ammoCfg) {
+    const minAmmo = Math.trunc(Number(ammoCfg.min || 0));
+    if (ammoCount < minAmmo) {
+      const tr0 = trains.find(tr => tr.target === ammoCfg.target) || null;
+      if (tr0) {
+        const trNames = new Set([...(tr0.actions || []), tr0.target || '']);
+        if (trNames.has(entity) || entity === 'Combat' || matchesAction(action, tr0.actions || [])) {
+          const fleePb = ammoCfg.flee_playbook || 'flee_combat';
+          if (hasPb(fleePb)) {
+            res.mode = 'idle_action';
+            res.action = {
+              type: 'playbook', playbook: fleePb, rule: 'ammo',
+              why: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo} → 先脱离战斗，下步补箭/重装再续练`,
+            };
+            res.pending = res.action;
+            res.message = res.action.why;
+            return res;
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------- busy: is it a supply action of the plan?
+  // (checked before training: combat-based supplies such as hunting Giant
+  //  Chickens are entity=Combat and would otherwise look like Ranged training)
+  let warn = '';
+  const fr = activeRules.find(r => r.kind === 'food' && !r.ok) || null;
+  if (fr) {
+    warn = `；⚠ 食物不足（${fr.current || '?'} ${fr.have}/${fr.need}，生料 ${fr.raw || '?'} ` +
+      `${fr.raw_have ?? 0}/${fr.raw_min ?? 0}），战斗中不打断，结束后会自动补`;
+  }
+  const ruleHit = activeRules.find(r => ruleMatches(r, entity, action)) || null;
+  if (ruleHit) {
+    const r = ruleHit;
+    let done;
+    if (r.kind === 'food') {
+      // stop as soon as THIS activity has done its job (cooking fills cooked
+      // floor; fishing fills raw floor) - the other half is the next step.
+      if (entity === 'Fishing') done = (r.raw_have || 0) >= (r.raw_min || 0);
+      else if (entity === 'Cooking') done = r.have >= r.need;
+      else done = r.ok;
+    } else {
+      done = r.ok;
+    }
+    if (!done) {
+      res.mode = 'busy_ok';
+      if (r.kind === 'food') {
+        const what = entity === 'Fishing' ? '钓鱼补充生料' : '烹饪补充食物';
+        res.message = `正在${what}：${r.current} ${r.have}/${r.need}，生料 ${r.raw} ` +
+          `${r.raw_have || 0}/${r.raw_min || 0}（${entity} / ${action}）`;
+      } else {
+        res.message = `正在补齐 ${r.label}：${r.have}/${r.need}（${entity} / ${action}）`;
+      }
+      return res;
+    }
+    // floors met for this activity -> stop overproduction and hand over to next step
+    const [kind, payload] = pendingStep();
+    const stopName = r.kind === 'food'
+      ? (entity === 'Fishing' ? r.fish_stop : r.cook_stop)
+      : r.stop_playbook;
+    const sameRuleNext = Boolean(kind === 'supply' && payload && payload.rule === r.id && r.kind !== 'food');
+    const canStop = Boolean(r.stop_when_met && stopName && hasPb(stopName) && !sameRuleNext);
+    if (canStop) {
+      res.mode = 'idle_action';
+      res.action = {
+        type: 'playbook', playbook: stopName,
+        why: `${r.label} 已达标（${r.have}/${r.need}${r.kind === 'food'
+          ? `，生料 ${r.raw_have || 0}/${r.raw_min || 0}` : ''}），停止并转入下一步`,
+        then: payload,
+      };
+      res.pending = payload;
+      res.message = res.action.why;
+      return res;
+    }
+    res.mode = 'busy_ok';
+    res.message = `正在执行 ${r.label}（库存已达标：${r.have}/${r.need}）`;
+    return res;
+  }
+
+  // ---------------- busy: a completed goal stage is still training → switch stage
+  const [cNode, cTr] = completedTrainHit(state, plans, resolved.completed || [], entity, action);
+  if (cNode !== null) {
+    const label = cNode.label || cNode.target;
+    const stopPb = cTr.stop_playbook;
+    const [kind, payload] = pendingStep();
+    if (stopPb && hasPb(stopPb)) {
+      const actionObj = {
+        type: 'playbook', playbook: stopPb,
+        why: `${label} 已达到目标 lv${cNode.target_level} → 停止当前训练，转入下一阶段`,
+      };
+      if (kind === 'supply' || kind === 'train') actionObj.then = payload;
+      res.mode = 'idle_action';
+      res.action = actionObj;
+      res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+      res.message = actionObj.why;
+      return res;
+    }
+    if (kind === 'supply' || kind === 'train') {
+      res.mode = 'idle_action';
+      res.action = payload;
+      res.pending = payload;
+      res.message = `${label} 已达到目标 lv${cNode.target_level} → 转入下一阶段：${payload.why}`;
+      return res;
+    }
+    if (kind === 'maintenance_ok') {
+      res.mode = 'maintenance_ok';
+      res.message = `${label} 已达到目标 lv${cNode.target_level}，保底任务已达标：维持 ${target}`;
+      return res;
+    }
+    res.mode = 'blocked';
+    res.blocked = payload;
+    res.message = payload.message;
+    return res;
+  }
+
+  // ---------------- busy: training, but not the data-recommended monster?
+  // preferred_monster comes from the official game-data simulator (not a
+  // hardcoded table). If the current fight is a different monster, flee and
+  // re-open the optimal one in the same tick.
+  if (preferredMonster && trainReady && entity === 'Combat' && action) {
+    const norm = (s) => Array.from(String(s || '').toLowerCase())
+      .filter(ch => /[\p{L}\p{N}]/u.test(ch)).join('');
+    const cur = norm(action);
+    const wanted = new Set([norm(preferredMonster.monster_id), norm(preferredMonster.monster_name)]);
+    if (cur && !wanted.has(cur)) {
+      const fleePb = (ammoCfg || {}).flee_playbook || 'flee_combat';
+      if (hasPb(fleePb)) {
+        const then = {
+          type: 'playbook', playbook: trainInfo.playbook,
+          why: `切换到数据推荐目标：${preferredMonster.area_name || ''} / ` +
+            `${preferredMonster.monster_name || ''}（${preferredMonster.xp_per_hour ?? '?'} XP/h）`,
+          target: trainInfo.target,
+        };
+        const why = `官方数据推荐 ${preferredMonster.monster_name || ''}` +
+          `（${preferredMonster.xp_per_hour ?? '?'} XP/h），当前 ${action} 不是最优目标 → 脱离并切换`;
+        res.mode = 'idle_action';
+        res.action = { type: 'playbook', playbook: fleePb, why, then };
+        res.pending = then;
+        res.message = why;
+        return res;
+      }
+    }
+  }
+
+  // ---------------- busy: is it training one of the targets?
+  for (const tr of trains) {
+    const names = new Set([...(tr.actions || []), tr.target || '']);
+    if (names.has(entity) || names.has(action) || matchesAction(action, tr.actions || [])) {
+      res.mode = 'busy_ok';
+      const goal = res.goal || {};
+      let prog = '';
+      if (goal.percent !== null && goal.percent !== undefined) {
+        prog = `（lv${goal.level}/${goal.target_level}，进度 ${Number(goal.percent).toFixed(2)}%）`;
+      }
+      res.message = `正在训练目标技能 ${tr.target}：${entity} / ${action}${prog}${warn}`;
+      return res;
+    }
+  }
+
+  // ---------------- busy with something unrelated
+  if (goals && goals.interrupt_unrelated) {
+    const [kind, payload] = pendingStep();
+    if (kind === 'supply' || kind === 'train') {
+      res.mode = 'idle_action';
+      res.action = payload;
+      res.pending = payload;
+      res.message = `接管当前无关动作（${entity} / ${action}）→ ${payload.why}`;
+      return res;
+    }
+    if (kind === 'maintenance_ok') {
+      res.mode = 'maintenance_ok';
+      res.message = `保底任务已达标：维持 ${target}（当前无关动作 ${entity} / ${action} 未打断）`;
+      return res;
+    }
+    res.mode = 'blocked';
+    res.blocked = payload;
+    res.message = payload.message;
+    return res;
+  }
+
+  res.mode = 'busy_other';
+  res.message = `正在做与目标无关的事：${entity} / ${action}` +
+    '（未干预；如需接管在 goals.json 设 interrupt_unrelated=true）';
+  return res;
+}
+
+/** Terminal fallback: keep a playbook running (e.g. continuous woodcutting). */
+function decidePlaybookFallback(state, goals, node, resolved, plans, pbs, res) {
+  const name = node.playbook;
+  const pb = pbs[name];
+  if (!pb) {
+    res.mode = 'blocked';
+    res.blocked = {
+      kind: 'fallback_playbook_missing', playbook: name,
+      message: `保底任务的 playbook 不存在：${name}`,
+    };
+    res.message = res.blocked.message;
+    return res;
+  }
+  const entity = res.active.entity;
+  const action = res.active.action;
+  let em = node.entity_match;
+  let am = node.action_match;
+  if (em === undefined && am === undefined) {
+    em = pb.expect_entity ? [pb.expect_entity] : [];
+    am = pb.match || [];
+  }
+  const matched = Boolean(action) && (matchesAction(action, am) || Boolean(entity && (em || []).includes(entity)));
+  const label = node.label || pb.label || name;
+  if (matched) {
+    res.mode = 'busy_ok';
+    res.message = `保底任务执行中：${label}（${entity} / ${action}）`;
+    return res;
+  }
+  const [cNode, cTr] = completedTrainHit(state, plans, resolved.completed || [], entity, action);
+  const cHit = cNode !== null;
+  if (cHit) {
+    const stopPb = cTr.stop_playbook;
+    if (stopPb && Object.prototype.hasOwnProperty.call(pbs, stopPb)) {
+      res.mode = 'idle_action';
+      res.action = {
+        type: 'playbook', playbook: stopPb,
+        why: `${cNode.label || cNode.target} 已达到目标 lv${cNode.target_level} → ` +
+          `停止当前训练，转入保底任务：${label}`,
+      };
+      res.pending = {
+        type: 'playbook', playbook: name,
+        why: `目标阶段已完成，执行保底任务：${label}`,
+      };
+      res.message = res.action.why;
+      return res;
+    }
+  }
+  if (!action || (goals && goals.interrupt_unrelated) || cHit) {
+    const why = `目标阶段已完成 → 执行保底任务：${label}`;
+    res.mode = 'idle_action';
+    res.action = { type: 'playbook', playbook: name, why };
+    res.pending = res.action;
+    res.message = why;
+    return res;
+  }
+  res.mode = 'busy_other';
+  res.message = `正在做与目标无关的事：${entity} / ${action}` +
+    '（未干预；如需接管在 goals.json 设 interrupt_unrelated=true）';
+  return res;
+}
+
+module.exports = {
+  SKILL_LEVEL_CAP, DATA_DIR, STATE_DIR, truthy,
+  loadPlans, loadUiMap, loadGoals, progressInfo, saveProgress,
+  fallbackNode, resolveGoal, supplyLabel, describeFallback, goalView,
+  activeSkillTarget, activeInjectTarget, parseThenSpecs, buildFallback,
+  matchesAction, completedTrainHit, stockOf, evalFoodRule, decide,
+  _skillOf: skillOf,
+};
+
+if (require.main === module) {
+  const core = require('./core');
+  const st = core.readState();
+  const g = loadGoals() || { targets: [] };
+  console.log(JSON.stringify(decide(st, g, loadPlans()), null, 1));
+}

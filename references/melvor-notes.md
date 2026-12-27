@@ -4,9 +4,9 @@
 
 ## 存档位置与刷新
 
-- 路径：`%APPDATA%\Games By Malcs\Melvor Idle 2\steam\76561198094030505\saves\save_<uuid>.sav`（`core.find_save()` 自动取最新 `.sav`）。
+- 路径：`%APPDATA%\Games By Malcs\Melvor Idle 2\steam\76561198094030505\saves\save_<uuid>.sav`（`core.findSave()` 自动取最新 `.sav`）。
 - 游戏每 **10 秒**自动保存一次（日志 `Saving active save locally`）；同目录 `save_backups/` 有历史备份（可用来观察过去在做什么）。
-- `.sav` 是 `.NET BrotliStream` 压缩流，**没有结束标记**：`brotli.decompress()` 会报 `failed`；要 `brotli.Decompressor().process()` 分块喂并循环 `process(b'')` 排空（`core.decompress_bytes` 已实现）。
+- `.sav` 是 `.NET BrotliStream` 压缩流，**没有结束标记**：普通 `zlib.brotliDecompressSync(buf)` 会报 `unexpected end of file`；Node 要传 `{ finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH }` 才能接受截断尾（`core.decompressBytes` 已实现）。
 - 只读：任何脚本都不写存档、不注入 DLL/不改内存。操作 = 向游戏窗口 `PostMessage` 鼠标/滚轮消息；**判定不靠截图**，截图只用于坐标校准/失败排查。判断「游戏在跑」= `.sav` mtime 距今 ≤ 75s。
 
 ## 存档头（解压后前 149 字节，版本 34）
@@ -36,20 +36,20 @@
 ## 银行记录
 
 - 记录格式（差分相邻存档 + 游戏内银行搜索核对确认）：`[6 字节小端数量][7-bit 变长长度][UTF-8 "MelvorBase:<ItemId>"]` 数量在 ID **之前**。
-- **仓库是分片存储的**（2026-12-27 发现并修复）：`Inventory` 主字典（155 项，首条 `NormalLog` ~offset 711、末条 `Beef`）+ 每个自定义页签 `面板N` 各一个独立字典（当前 面板1=6、面板2=61、面板3=8、面板4=0；各块互不重叠，总计 230 项 = UI 的 230/305）。页签块结构：`面板N` 字符串 + 19 字节头（`00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00`）+ `i32 count` + count 条上述记录。**旧解析只读 Inventory，漏了 75 项**（例如普通弓 NormalBow 26 在面板2、弓弦 Bowstring 132 在 Inventory 主块，UI「你拥有」显示 26 而旧解析读到 0）。`core.read_bank` 现在按 19 字节头签名扫描全存档合并全部页签。
-- 页签外还有统计/面板数据也用类似字符串格式（如 面板5 后面的 0 数量条目），靠 `_parse_bank_rec` 严格校验（记录必须能完整解析、count 条全部成功）才合并，避免误读。
+- **仓库是分片存储的**（2026-12-27 发现并修复）：`Inventory` 主字典（155 项，首条 `NormalLog` ~offset 711、末条 `Beef`）+ 每个自定义页签 `面板N` 各一个独立字典（当前 面板1=6、面板2=61、面板3=8、面板4=0；各块互不重叠，总计 230 项 = UI 的 230/305）。页签块结构：`面板N` 字符串 + 19 字节头（`00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00`）+ `i32 count` + count 条上述记录。**旧解析只读 Inventory，漏了 75 项**（例如普通弓 NormalBow 26 在面板2、弓弦 Bowstring 132 在 Inventory 主块，UI「你拥有」显示 26 而旧解析读到 0）。`core.readBank` 现在按 19 字节头签名扫描全存档合并全部页签。
+- 页签外还有统计/面板数据也用类似字符串格式（如 面板5 后面的 0 数量条目），靠 `parseBankRec` 严格校验（记录必须能完整解析、count 条全部成功）才合并，避免误读。
 - 已核对：游戏内银行搜索"牛肉"→ 生牛肉 / 牛肉三明治 / 牛肉；"鲈鱼"→ 鲈鱼 / 生鲈鱼；面板「拥有」= 合并后的银行数量。
 
 ## 食物选择（存档 `Food` 块）
 
 - 在装备/战斗设置附近有一段 `\x04Food` 开头的块：`Food <...> MelvorBase:<当前战斗食物>`，随后是配装→食物映射（当前存档：默认 `Perch`；`Loadout1→Mackerel`、`Loadout2→Perch`）。
 - 战斗页底部条显示的是这个默认食物（如 Perch 1004）与"进食"按钮，实际自动进食/点击进食都吃它；配装映射只是各 loadout 预设。切换方式：点底部食物槽打开"选择食物"弹窗 → 点某行（鲈鱼约 (900,885)）→ 存档 `food.default` 立即变（实测 Perch）。
-- `core.read_food(d)` 返回 `{'default': 'Perch', 'loadouts': {...}}`，`state['food']` 即此结构。`recipes` 未配置的成品会让 food 规则报 `blocked/food_config`。
+- `core.readFood(d)` 返回 `{'default': 'Perch', 'loadouts': {...}}`，`state['food']` 即此结构。`recipes` 未配置的成品会让 food 规则报 `blocked/food_config`。
 - 进食实测：战斗页 `进食` 按钮 (795,988)，每点一次吃 1 个食物槽成品（97/340 时连点 3 次回满 340/340，Perch 1009→1006，单次约 +99 HP；满血时点击不消耗）。长时间战斗会自动消耗食物（之前 Beef 从 ~150 吃到 0、HP 掉到 6/340），低血量阈值估算约 20%，所以 tick 的开战 playbook 会先连点 6 次 `进食` 补满。
 
 ## 装备 / Loadout
 
-`read_equipment` 解析 `Equipment`、`Loadout1`、`Loadout2` 等分组（槽位 Helmet/Cape/Amulet/Ammo/Weapon/Torso/Offhand/Legs/RingSlot1/Gloves/Boots）。当前生效的 `Equipment` 是远程套：OakBow + Ammo=CopperArrows（银行 1200+，箭袋显示 199→158 随战斗消耗）+ 皮甲套；`Loadout1` 是魔法套（WaterWand）、`Loadout2` 近战套（SteelSword）。"库存含装备" 即把各 Loadout 里的物品也算进 `stock_of`。
+`readEquipment` 解析 `Equipment`、`Loadout1`、`Loadout2` 等分组（槽位 Helmet/Cape/Amulet/Ammo/Weapon/Torso/Offhand/Legs/RingSlot1/Gloves/Boots）。当前生效的 `Equipment` 是远程套：OakBow + Ammo=CopperArrows（银行 1200+，箭袋显示 199→158 随战斗消耗）+ 皮甲套；`Loadout1` 是魔法套（WaterWand）、`Loadout2` 近战套（SteelSword）。"库存含装备" 即把各 Loadout 里的物品也算进 `stockOf`。
 
 ## 烹饪与钓鱼（食物链实测）
 
@@ -66,7 +66,7 @@
 - **原木/铜矿来源**：普通树 Normal Tree → NormalLog（1 原木→21 箭杆；2 原木+1 弓弦→普通弓）；铜矿石 → CopperOre（→铜锭→铜制箭头）。银行现有库存足够起步（NormalLog 1196、CopperOre 9126、CopperBar 4449、Bowstring 132）。
 - 生产链（由官网配方自动推导，`plans.json` 不再写 needs）：CopperArrows ← CopperArrowtips×4 + HeadlessArrows×4；CopperArrowtips ← CopperBar ← CopperOre(采矿)；HeadlessArrows ← ArrowShaft + Feathers（ArrowShaft ← NormalLog 伐木；Feathers 打巨型鸡）；NormalBow ← NormalLog×2 + Bowstring。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
 - 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
-- **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.py` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.py` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.py` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
+- **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
 - **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
 
 ## 进度口径

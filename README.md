@@ -4,19 +4,21 @@ Windows 下的 Melvor Idle 2 guard 工作区：只读解析本地存档，按官
 
 ## 快速开始
 
-- 仅支持 Windows；需要 Python 3，可选在仓库根创建 `.venv` 并安装 `requirements.txt`。
-- `recommend_monster.py` 需要 PATH 上有 `node`；`sync_game_data.py` 使用 `curl`，失败时回退 `urllib`。无构建步骤。
+- 仅支持 Windows；需要 Node.js LTS（≥20）。在仓库根执行 `npm ci` 安装依赖（`koffi`，见 `package.json` / `package-lock.json`）。无构建步骤。
+- `sync_game_data.js` 使用 `curl`，失败时回退 Node `fetch`；计划任务入口调用 PATH 上的 `node`（仓库内存在 `node\node.exe` 或 `tools\node\node.exe` 时优先使用）。
 - 以下命令均在仓库根执行：
 
 ```powershell
-pip install -r requirements.txt
+npm ci
 
-python tests/test_planner.py            # 离线决策回归
-python scripts/runner.py status         # 只读查看当前目标、动作与进度
-python scripts/runner.py tick --dry-run # 只读预演一轮决策
+node tests/test_planner.js            # 离线决策回归
+node scripts/runner.js status         # 只读查看当前目标、动作与进度
+node scripts/runner.js tick --dry-run # 只读预演一轮决策
 ```
 
 `tick`（不带 `--dry-run`）、`install-scheduler`、`set-goals` 都会产生副作用，只在用户明确要求并确认“主练技能 + 目标等级 + 保底任务”后执行。完整规则见 [references/manual.md](references/manual.md) 与 [AGENTS.md](AGENTS.md)。
+
+每次计划任务运行 `tick` 时会自动预检新异常日志：`pick_blue_cell` 抓图失败自动切换到无截图装弹流程，动作异常会记录并刷新状态，连续失败两次暂停而不是崩溃刷屏。未知异常只留证据等待人工排查。可用 `node scripts/runner.js repair` 手动执行同一预检（不点击游戏）。
 
 ## 目录结构
 
@@ -29,9 +31,9 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 | `.agents/skills/` | 仓库专用操作 skills（见下方列表）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `state/` | 运行时生成的状态、日志、截图、临时目标与巡检记录（gitignore，不手改） |
 | `references/report-template.md` | 进度巡检汇报的固定四段模板，被定时任务、脚本与文档直接引用 |
-| `state/hourly_reports.jsonl` | 进度巡检记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.py` 自动追加） |
+| `state/hourly_reports.jsonl` | 进度巡检记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.js` 自动追加） |
 | `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` | 计划任务启动器（gitignore，由 `install-scheduler` 生成） |
-| `LICENSE`、`requirements.txt`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置 |
+| `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`，`node_modules/` 不入库） |
 
 本地工具目录 `.worktrees/` 与 `.acl-recovery/` 已加入 `.gitignore`：前者是临时 Git worktree，后者是文件权限修复的可回滚备份，确认无需回滚后再删除。
 
