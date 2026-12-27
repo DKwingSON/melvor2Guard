@@ -26,13 +26,13 @@
 
 ```json
 {"type": "windows-schtasks", "name": "MelvorIdleTrainer", "minutes": 5,
- "command": "C:\\Users\\<你>\\.workbuddy\\skills\\melvor-idle-trainer\\scripts\\run_tick.cmd",
- "python": "C:\\...\\python.exe",
- "log": "C:\\Users\\<你>\\.workbuddy\\skills\\melvor-idle-trainer\\state\\tick.log",
+ "command": "scripts/run_tick.cmd",
+ "python": "python",
+ "log": "state/tick.log",
  "created": "2026-12-27 14:21:17"}
 ```
 
-- 由 `runner.py install-scheduler` 调用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务），生成 `scripts/run_tick.cmd`（`python runner.py tick --quiet >> state/tick.log 2>&1`）。`uninstall-scheduler` 删除任务并清理记录。
+- 以上路径为相对仓库根的示意；`runner.py install-scheduler` 写入 `state/scheduler.json` 时会按本机环境解析为绝对路径（仅用于本机计划任务，文件被 gitignore，不入库）。它调用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务），生成 `scripts/run_tick.cmd`（`python runner.py tick --quiet >> state/tick.log 2>&1`）。`uninstall-scheduler` 删除任务并清理记录。
 - 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；WorkBuddy 不必运行。
 - 改节拍：`install-scheduler --minutes N`（重装覆盖）。旧的 WorkBuddy Agent Host 自动化（`automation.json`）已弃用。
 

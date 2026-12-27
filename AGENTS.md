@@ -5,10 +5,10 @@
 ## 项目概览
 
 - Melvor Idle 2（Windows 桌面游戏）的自动值守工具：每次只练**一个**目标技能，定期读取本地存档判断现状，缺料时沿生产链自动补齐，空闲时开始/继续目标技能训练。
-- 仓库根目录即工作区 `C:\Melvor2Guard`（`main` 分支，远端 `origin`）。下文路径均相对仓库根目录。
+- 仓库根目录即工作区（`main` 分支，远端 `origin`）。下文路径均相对仓库根目录。
 - 主循环：`core.read_state()` 只读解析最新 `.sav`（Brotli）→ `planner.decide()` 依据 `data/plans.json` 与 `data/ui_map.json` 决定下一步 → `winio` 用 `PrintWindow` 截图 / `PostMessage` 后台点击游戏窗口 → 等待自动存档刷新并校验结果（每个 tick 最多 3 个动作）→ 写 `state/` 下的状态与摘要。Windows 计划任务每 5 分钟触发一次 `runner.py tick --quiet`。
 - 当前 `data/plans.json` 只包含 `Ranged`、`Fletching`、`Smithing` 三个技能的方案；其中 Ranged 训练由官网同步的游戏数据动态选怪开战（`train_Ranged_auto`）。
-- 注意：`SKILL.md` 及参考文档里出现的 `~/.workbuddy/skills/melvor-idle-trainer` 是历史安装路径；本仓库实际根目录是 `C:\Melvor2Guard`。
+- 文档与代码中的路径均相对仓库根目录；运行态生成的本机绝对路径只出现在被忽略的 `state/` 与 `scripts/run_tick.cmd` 中。
 
 ## 环境与依赖
 

@@ -8,7 +8,7 @@ agent_created: true
 
 输入是用户指定的**一个目标技能**（说两个就先问：一次只练一个，先练哪个？）。收到后：写单一目标 → 用脚本安装**每 5 分钟的 Windows 计划任务**（`runner.py install-scheduler`，交互式运行，不依赖 WorkBuddy 宿主）→ 立即预演并汇报。之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
-所有命令用 `python`（带 `brotli`、`Pillow`），工作目录 = `~/.workbuddy/skills/melvor-idle-trainer/scripts/`（Windows 下即 `C:\Users\<你>\.workbuddy\skills\melvor-idle-trainer\scripts`）。
+所有命令用 `python`（带 `brotli`、`Pillow`）。以下示例默认在仓库的 `scripts/` 目录执行（`python runner.py ...`）；也可在仓库根目录执行（`python scripts/runner.py ...`）。
 
 ## 一、用户报出目标技能时的流程
 
