@@ -1116,6 +1116,36 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
   }
 
+  // ---------------- busy: explicit training action differs from the current one
+  // A skill playbook can pin an action (e.g. Thieving → Farmer). The save only
+  // exposes the skill entity, so without this check an old Herbalist action
+  // would look like generic "Thieving training" and never switch.
+  if (trainReady && trainInfo && trainInfo.action_id && entity && action) {
+    const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
+    if (names.has(entity)) {
+      const [, expectedMatch] = skillPlaybooks.matchFor(
+        { playbooks: pbs }, trainInfo.playbook,
+        { action_id: trainInfo.action_id, item: trainInfo.item });
+      const expected = Array.isArray(expectedMatch) ? expectedMatch : [];
+      if (expected.length && !matchesAction(action, expected) &&
+          trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
+        const [kind, payload] = pendingStep();
+        const why = `当前训练动作 ${action} 与配置的训练动作 ${trainInfo.action_id} 不一致 → ` +
+          '先停止旧动作，再切换到指定训练动作';
+        const actionObj = {
+          type: 'playbook', playbook: trainInfo.stop_playbook,
+          intent: 'stop', why,
+        };
+        if (kind === 'supply' || kind === 'train') actionObj.then = payload;
+        res.mode = 'idle_action';
+        res.action = actionObj;
+        res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+        res.message = why;
+        return res;
+      }
+    }
+  }
+
   // ---------------- busy: is it training one of the targets?
   for (const tr of trains) {
     const names = new Set([...(tr.actions || []), tr.target || '']);

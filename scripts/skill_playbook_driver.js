@@ -25,15 +25,36 @@ function skillActions() {
   return skillActionsCache.skills || {};
 }
 
-function stopPlaybook(meta, name) {
+function stopPlaybook(meta, name, state = null) {
   const stop = meta.stop;
   if (!stop || !Array.isArray(stop.steps) || !stop.steps.length) {
     throw new Error(`${name} 没有配置 stop 模板`);
   }
+  const steps = stop.steps.map(step => ({
+    ...step,
+    ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
+  }));
+  const active = String((((state || {}).active || {}).action) || '');
+  if (stop.buttons && typeof stop.buttons === 'object') {
+    if (active && !Array.isArray(stop.buttons[active])) {
+      throw new Error(`${name} 未配置当前动作 ${active} 的停止按钮`);
+    }
+    if (Array.isArray(stop.buttons[active])) {
+      let lastClick = -1;
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if (steps[i].op === 'click' && Array.isArray(steps[i].xy)) {
+          lastClick = i;
+          break;
+        }
+      }
+      if (lastClick < 0) throw new Error(`${name} 的 stop 模板缺少停止点击步骤`);
+      steps[lastClick].xy = [...stop.buttons[active]];
+    }
+  }
   return {
     label: `${meta.label || name}·停止`,
     expect_idle: true,
-    steps: stop.steps,
+    steps,
   };
 }
 
@@ -84,7 +105,7 @@ function selectTrainAction(meta, state) {
 
 function resolveCombat(uiMap, name, meta, request, st) {
   const intent = request.intent || 'run';
-  if (intent === 'stop') return stopPlaybook(meta, name);
+  if (intent === 'stop') return stopPlaybook(meta, name, st);
   if (intent === 'equip') {
     const gameDataDriver = require('./game_data_driver');
     const choice = uiMap.consumableChoice || null;
@@ -131,7 +152,7 @@ function resolveCombat(uiMap, name, meta, request, st) {
 
 function resolveSkilling(uiMap, name, meta, request, st) {
   const intent = request.intent || 'run';
-  if (intent === 'stop') return stopPlaybook(meta, name);
+  if (intent === 'stop') return stopPlaybook(meta, name, st);
   if (request.action_id && meta.actions && meta.actions[request.action_id]) {
     return concreteFromEntry(meta, name, request.action_id, meta.actions[request.action_id]);
   }
@@ -171,7 +192,9 @@ function matchFor(uiMap, name, node = {}) {
   let am = node.action_match;
   if (am === undefined) {
     am = pb.match || [];
-    if (node.item) {
+    if (node.action_id && pb.actions && pb.actions[node.action_id]) {
+      am = (pb.actions[node.action_id] || {}).match || am;
+    } else if (node.item) {
       const found = findEntryByItem(pb, node.item);
       if (found) am = (found[1] || {}).match || am;
     }
