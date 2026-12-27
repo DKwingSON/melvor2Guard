@@ -385,61 +385,84 @@ function test_legacy_goal_still_trains_without_level() {
   assert.ok(d.mode === 'blocked' && d.blocked.kind === 'fallback_config', JSON.stringify(d));
 }
 
-function test_scheduler_hidden_launcher() {
-  const runner = require(path.join(ROOT, 'scripts', 'runner'));
-  const wrapper = runner.buildSchedulerWrapper();
-  assert.ok(wrapper.includes('@echo off'));
-  assert.ok(wrapper.includes('"%NODE%" "%ROOT%\\scripts\\runner.js" tick --quiet >> "%ROOT%\\state\\tick.log" 2>&1'));
-  const vbs = runner.buildHiddenLauncher();
-  assert.ok(/^[\x00-\x7f]*$/.test(vbs), 'vbs must be pure ASCII');
-  assert.ok(vbs.includes('WScript.ScriptFullName'));
-  assert.ok(vbs.includes('run_tick.cmd'));
-  assert.ok(vbs.includes('sh.Run cmd, 0, False'));
-  const action = runner.buildSchedulerCommand('some dir\\scripts\\run_tick_hidden.vbs');
-  assert.ok(action.startsWith('wscript.exe //B //Nologo "'));
-  assert.ok(action.endsWith('some dir\\scripts\\run_tick_hidden.vbs"'));
-}
-
-function test_scheduler_install_uses_hidden_entry() {
-  const runner = require(path.join(ROOT, 'scripts', 'runner'));
-  const tmp = mkTmp('_sched_test_');
-  const scriptsDir = path.join(tmp, 'scripts');
-  const stateDir = path.join(tmp, 'state');
-  fs.mkdirSync(scriptsDir);
-  fs.mkdirSync(stateDir);
-  const calls = [];
-  const saved = [runner.HERE, runner.SCHED, runner.LOG, runner._runSchtasks];
-  runner.HERE = scriptsDir;
-  runner.SCHED = path.join(stateDir, 'scheduler.json');
-  runner.LOG = path.join(stateDir, 'log.jsonl');
-  runner._runSchtasks = (...a) => { calls.push(a); return [0, '']; };
-  let rc;
-  let vbs;
-  let cmd;
-  let info;
+async function test_native_scheduler_uses_node_timers_and_persists_status() {
+  const scheduler = require(path.join(ROOT, 'scripts', 'scheduler'));
+  const tmp = mkTmp('_native_sched_test_');
+  const statePath = path.join(tmp, 'scheduler.json');
+  const timers = [];
+  let now = 1000000;
+  let ticks = 0;
+  const sched = scheduler.createScheduler({
+    intervalMs: 60000,
+    statePath,
+    logPath: path.join(tmp, 'tick.log'),
+    pid: process.pid,
+    now: () => now,
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: () => {},
+    tickRunner: async () => { ticks += 1; now += 5000; return { ok: true, exit_code: 0 }; },
+  });
   try {
-    rc = runner.cmdInstallScheduler({ minutes: null, name: 'MelvorTest' });
-    const vbsPath = path.join(scriptsDir, 'run_tick_hidden.vbs');
-    vbs = fs.readFileSync(vbsPath, 'ascii');
-    cmd = fs.readFileSync(path.join(scriptsDir, 'run_tick.cmd'), 'ascii');
-    info = runner.readJson(runner.SCHED) || {};
+    await sched.start();
+    assert.equal(ticks, 1, 'scheduler runs first tick immediately');
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].ms, 55000, 'next tick stays aligned to a 60s start-to-start cadence');
+    let st = scheduler.getStatus({ statePath });
+    assert.ok(st.running && st.type === 'nodejs-native');
+    assert.ok(st.launcher.includes('setTimeout'));
+    assert.equal(st.interval_sec, 60);
+    assert.equal(st.last_run.ok, true);
+    assert.equal(st.last_run.exit_code, 0);
+    assert.ok(st.next_run_at);
+    now += 55000;
+    await timers[0].fn();
+    assert.equal(ticks, 2, 'native timer callback runs the next tick');
+    assert.equal(timers.length, 2);
+    assert.equal(timers[1].ms, 55000);
+    sched.stop();
+    st = scheduler.getStatus({ statePath });
+    assert.equal(st.running, false);
+    assert.equal(st.status, 'stopped');
   } finally {
-    [runner.HERE, runner.SCHED, runner.LOG, runner._runSchtasks] = saved;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  assert.equal(rc, 0);
-  assert.ok(calls.length);
-  const create = calls[0];
-  const vbsPath = path.join(scriptsDir, 'run_tick_hidden.vbs');
-  assert.deepEqual(create.slice(0, 4), ['/Create', '/TN', 'MelvorTest', '/TR']);
-  assert.equal(create[4], `wscript.exe //B //Nologo "${vbsPath}"`);
-  assert.ok(create.includes('/SC') && create.includes('/MO') &&
-    create[create.indexOf('/MO') + 1] === '1');
-  assert.ok(cmd.includes('tick --quiet') && vbs.includes('run_tick.cmd'));
-  assert.ok(vbs.includes('run_tick.cmd'));
-  assert.equal(info.command, 'scripts/run_tick_hidden.vbs');
-  assert.equal(info.wrapper, 'scripts/run_tick.cmd');
-  assert.equal(info.minutes, 1);
+}
+
+async function test_native_scheduler_keeps_timer_after_tick_failure() {
+  const scheduler = require(path.join(ROOT, 'scripts', 'scheduler'));
+  const tmp = mkTmp('_native_sched_fail_test_');
+  const statePath = path.join(tmp, 'scheduler.json');
+  const timers = [];
+  const sched = scheduler.createScheduler({
+    intervalMs: 60000,
+    statePath,
+    pid: process.pid,
+    now: () => 2000000,
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: () => {},
+    tickRunner: async () => { throw new Error('simulated tick failure'); },
+  });
+  try {
+    await sched.start();
+    const st = scheduler.getStatus({ statePath });
+    assert.equal(st.last_run.ok, false);
+    assert.ok(st.last_run.error.includes('simulated tick failure'));
+    assert.equal(timers.length, 1, 'failed tick must not stop the native timer loop');
+    assert.ok(st.running);
+    sched.stop();
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function test_legacy_windows_scheduler_removed() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const source = fs.readFileSync(path.join(ROOT, 'scripts', 'runner.js'), 'utf8');
+  assert.equal(runner.cmdInstallScheduler, undefined);
+  assert.equal(runner.cmdUninstallScheduler, undefined);
+  assert.equal(runner.runSchtasks, undefined);
+  assert.ok(!/schtasks|install-scheduler|uninstall-scheduler|run_tick\.cmd|run_tick_hidden/.test(source));
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'scheduler.js')));
 }
 
 function test_equip_ammo_no_longer_depends_on_window_capture() {
@@ -661,12 +684,13 @@ const TESTS = {
   test_goal_chain_specs_and_progress,
   test_idle_chain_never_blocked,
   test_legacy_goal_still_trains_without_level,
+  test_legacy_windows_scheduler_removed,
+  test_native_scheduler_keeps_timer_after_tick_failure,
+  test_native_scheduler_uses_node_timers_and_persists_status,
   test_no_blocked_anywhere,
   test_official_recipe_dependencies,
   test_plan_integrity,
   test_preferred_monster_switch,
-  test_scheduler_hidden_launcher,
-  test_scheduler_install_uses_hidden_entry,
   test_self_repair_records_unknown_error_without_blind_reset,
   test_self_repair_switches_capture_bug_and_archives_legacy_failure,
   test_supply_fallback,
@@ -677,22 +701,24 @@ const TESTS = {
 };
 
 if (require.main === module) {
-  const names = Object.keys(TESTS).sort();
-  let failed = 0;
-  for (const name of names) {
-    try {
-      TESTS[name]();
-      console.log('PASS', name);
-    } catch (e) {
-      failed += 1;
-      console.error('FAIL', name);
-      console.error(e && e.stack ? e.stack : e);
+  (async () => {
+    const names = Object.keys(TESTS).sort();
+    let failed = 0;
+    for (const name of names) {
+      try {
+        await TESTS[name]();
+        console.log('PASS', name);
+      } catch (e) {
+        failed += 1;
+        console.error('FAIL', name);
+        console.error(e && e.stack ? e.stack : e);
+      }
     }
-  }
-  if (failed) {
-    console.error(`${failed} TESTS FAILED (${names.length} total)`);
-    process.exitCode = 1;
-  } else {
-    console.log(`ALL ${names.length} TESTS PASSED`);
-  }
+    if (failed) {
+      console.error(`${failed} TESTS FAILED (${names.length} total)`);
+      process.exitCode = 1;
+    } else {
+      console.log(`ALL ${names.length} TESTS PASSED`);
+    }
+  })();
 }

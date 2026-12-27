@@ -5,11 +5,11 @@
 | 文件 | 作用 | 谁写 |
 |---|---|---|
 | `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
-| `state/scheduler.json` | Windows 计划任务名/周期/命令/日志路径 | `runner.js install-scheduler` |
+| `state/scheduler.json` | Node.js 原生调度器状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `state/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
-`tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行），并由计划任务把 stdout/stderr 追加到 `state/tick.log`。
+`tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行）；Node.js 原生调度器启动 tick 子进程，子进程标准输出/错误追加到 `state/tick.log`。
 
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 
@@ -34,20 +34,28 @@
 - `interrupt_unrelated=false`：只在自己**空闲**时接管；正在做的无关动作不打断。
 - `interrupt_unrelated=true`：无视当前动作，直接按计划执行（用户说"接管/别管现在在干嘛"时用 `set-goals ... --interrupt`）。
 
-## scheduler.json（Windows 计划任务，1 分钟粒度）
+## scheduler.json（Node.js 原生调度器）
 
 ```json
-{"type": "windows-schtasks", "name": "MelvorIdleTrainer", "minutes": 1,
- "command": "scripts/run_tick_hidden.vbs",
- "wrapper": "scripts/run_tick.cmd",
- "node": "node",
- "log": "state/tick.log",
- "created": "2026-12-27 14:21:17"}
+{
+ "type": "nodejs-native",
+ "status": "running",
+ "pid": 12345,
+ "interval_ms": 60000,
+ "interval_sec": 60,
+ "started_at": "2026-12-28 00:30:00",
+ "heartbeat": "2026-12-28 00:31:02",
+ "next_run_at": "2026-12-28 00:32:00",
+ "last_run": {"started_at": "2026-12-28 00:31:00", "finished_at": "2026-12-28 00:31:02",
+              "duration_ms": 2000, "ok": true, "exit_code": 0},
+ "launcher": "node:timers/setTimeout",
+ "runner": "scripts/runner.js tick --quiet",
+ "log": "state/tick.log"
+}
 ```
 
-- 以上路径均相对仓库根。`node scripts/runner.js install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；使用 PATH 上的 `node`，仓库内存在 `node\node.exe` 或 `tools\node\node.exe` 时优先使用）和 `scripts/run_tick_hidden.vbs`（用 `WScript.ScriptFullName` 定位仓库根，以隐藏窗口运行 `run_tick.cmd`），并用 `schtasks /Create /SC MINUTE /MO 1` 安装（`/F` 覆盖同名任务），任务入口为 `wscript.exe //B //Nologo <...>/run_tick_hidden.vbs`（GUI 子系统宿主，不弹 CMD 窗口）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录及两个生成脚本。
-- 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；不依赖任何外部 agent 宿主运行。
-- Windows 计划任务单个触发器的重复间隔最小为 1 分钟；默认每分钟检查一次。改节拍：`install-scheduler --minutes N`（重装覆盖，N≥1，默认 1）。
+- `scripts/scheduler.js` 使用 Node.js 内置定时器，默认每 60 秒串行启动一次 `node scripts/runner.js tick --quiet`；一个 tick 结束后才排下一次，不重叠，也不使用 Windows 计划任务、`schtasks`、CMD 或 VBS。
+- 生命周期：`node scripts/scheduler.js start` 后台启动（立即跑第一轮，已运行则幂等）、`run` 前台运行、`status` 查看、`stop` 停止。它是普通 Node.js 进程，关闭终端/注销/重启后不保证存活，需重新 `start`。
 
 ## plans.json：`skills.<SkillName>`
 

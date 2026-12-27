@@ -1,13 +1,13 @@
 ---
 name: melvor-goals
-description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须完整：主练技能、目标等级（--to）、达标后的保底任务（--then）。用户说“练某技能到某级然后做某事、启动或修改 guard”时使用；缺任一项只追问，不写入半截目标；映射 playbook/supply/skill 保底链并调用 scripts/runner.js set-goals，随后安装/确认计划任务并只读预演。
+description: 设置或修改 Melvor Idle 2 guard 模式的目标。目标必须完整：主练技能、目标等级（--to）、达标后的保底任务（--then）。用户说“练某技能到某级然后做某事、启动或修改 guard”时使用；缺任一项只追问，不写入半截目标；映射 playbook/supply/skill 保底链并调用 scripts/runner.js set-goals，随后只读预演并启动/确认 Node.js 原生调度器。
 ---
 
 # 设置 / 修改 guard 目标
 
 本 skill 处理“练 X 到 N 级，然后做 Y”或“修改 guard 目标”。命令在仓库根执行。
 
-硬约束：只通过仓库脚本操作；绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；`state/` 与生成的 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` 为运行态文件，不手改。
+硬约束：只通过仓库脚本操作；绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；`state/` 为运行态目录，不手改。没有 Windows 计划任务，自动节拍由 Node.js 原生调度器提供。
 
 ## 1. 先确认三要素（缺一项只提问、不写入）
 
@@ -34,10 +34,10 @@ node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--then 
 - 缺 `--to`/`--then`、目标等级不高于当前等级、方案/规则/playbook 不存在时，命令以退出码 2 拒绝写入；按提示向用户确认，不要绕过。
 - 只有用户明确说“直接接管 / 别管现在在干嘛”才加 `--interrupt`。
 
-## 4. 启动与验证
+## 4. 预演、启动调度与汇报
 
-- 用 `node scripts/runner.js install-scheduler` 安装/覆盖每分钟的 Windows 计划任务（已安装也安全）。
-- 先只读预演：`node scripts/runner.js tick --dry-run`。真实 `tick` 或等待计划任务需在用户明确要求/确认目标后执行；需要立即真实跑一轮时使用 `melvor-run` skill。
-- 向用户汇报：目标、保底链、当前判定、补给水位、计划任务名与节拍（每分钟）。完整判定见 [references/manual.md](../../../references/manual.md)。
+- 先只读预演：`node scripts/runner.js tick --dry-run`。
+- 用户要求启动 guard 自动运行时，用 `node scripts/scheduler.js start` 启动 Node.js 原生调度器（默认每 60 秒自动 tick，立即执行第一轮；已运行则幂等）。再用 `node scripts/scheduler.js status` 确认 PID/心跳。重启电脑或关闭进程后需重新 `start`。
+- 向用户汇报：目标、保底链、当前判定、补给水位，以及 Node.js 原生调度器是否运行、PID 与周期。完整判定见 [references/manual.md](../../../references/manual.md)。
 
 停止/清理目标不属于本 skill；用 `melvor-scheduler` skill。

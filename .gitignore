@@ -2,5 +2,3 @@ node_modules/
 state/
 .worktrees/
 .acl-recovery/
-scripts/run_tick.cmd
-scripts/run_tick_hidden.vbs

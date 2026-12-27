@@ -1,11 +1,11 @@
 'use strict';
 /**
- * Bounded self-repair for the scheduled guard tick. Node.js port of
+ * Bounded self-repair for the on-demand guard tick. Node.js port of
  * scripts/self_repair.py.
  *
- * The scheduled Windows task runs `node scripts/runner.js tick --quiet` every
- * minute. Before planning, this module scans newly appended errors in
- * `state/tick.log` and applies only known-safe repairs:
+ * There is no Windows scheduled task or resident loop: `tick` runs only when
+ * explicitly invoked. Before planning, this module scans newly appended errors
+ * in `state/tick.log` and applies only known-safe repairs:
  *
  * * `pick_blue_cell` capture failures: make `equip_ammo` use the canonical
  *   non-visual exact-name flow instead of relying on a window screenshot.

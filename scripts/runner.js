@@ -2,17 +2,13 @@
 /**
  * Melvor Idle 2 auto-attendant CLI. Node.js port of scripts/runner.py.
  *
- * One goal = exactly one target skill. Scheduling is done by a Windows Task
- * Scheduler task every minute (installed by `install-scheduler`, which wraps
- * `tick --quiet` into scripts/run_tick.cmd and starts it through the hidden
- * scripts/run_tick_hidden.vbs launcher so no console window appears). Each tick
- * writes a human-readable summary of the current situation to state/summary.md
- * and appends one line to state/history.md.
+ * One goal = exactly one target skill. The resident every-minute schedule is
+ * provided by the Node.js-native scheduler in scripts/scheduler.js (built-in
+ * timers, no Windows Task Scheduler). Each tick writes a human-readable summary
+ * to state/summary.md and appends one line to state/history.md.
  *
  * Commands (run with Node.js LTS, `npm ci` installed):
  *   set-goals <skill> [--to N] [--then FALLBACK]... [--interrupt] [--note TEXT]
- *   install-scheduler [--minutes 1] [--name N]      create/replace the 1-min Windows task
- *   uninstall-scheduler                             delete the Windows task
  *   tick [--dry-run] [--quiet]                      one watcher iteration (+ summary file)
  *   repair                                          scan recent error logs and apply safe self-repairs
  *   status [--json]                                 human/agent readable current situation
@@ -22,7 +18,6 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const { isDeepStrictEqual } = require('node:util');
 const { nowStr, readJson, writeJson, sleepSync } = require('./util');
 const core = require('./core');
@@ -39,14 +34,11 @@ R.STATE = path.join(R.ROOT, 'state');
 fs.mkdirSync(R.STATE, { recursive: true });
 R.GOALS = path.join(R.STATE, 'goals.json');
 R.STATUS = path.join(R.STATE, 'status.json');
-R.SCHED = path.join(R.STATE, 'scheduler.json');
 R.FAIL = path.join(R.STATE, 'fail.json');
 R.LOG = path.join(R.STATE, 'log.jsonl');
 R.SUMMARY = path.join(R.STATE, 'summary.md');
 R.HISTORY = path.join(R.STATE, 'history.md');
 R.LOCK = path.join(R.STATE, 'tick.lock');
-R.DEFAULT_TASK = 'MelvorIdleTrainer';
-R.DEFAULT_SCHEDULER_MINUTES = 1;
 R.SUMMARY_REL = 'state/summary.md';
 R.HISTORY_REL = 'state/history.md';
 
@@ -332,7 +324,7 @@ function appendHistory(st, dec, actions, blocked) {
   try {
     if (!fs.existsSync(R.HISTORY)) {
       fs.writeFileSync(R.HISTORY,
-        '# Melvor Idle guard 模式历史（由 Windows 计划任务定时驱动，最新在下）\n\n', 'utf8');
+        '# Melvor Idle guard 模式历史（按需执行，最新在下）\n\n', 'utf8');
     }
     const act = st.active || {};
     const acts = (actions || []).map(
@@ -709,13 +701,10 @@ function cmdSetGoals(args) {
   });
   console.log(`目标已写入：${s}（${goals.label}）lv${curLevel ?? '?'} → lv${args.level}（起点 XP ${curXp ?? '?'}）`);
   console.log(fbText);
-  const sched = readJson(R.SCHED, {}) || {};
-  if (sched.name) {
-    console.log(`定时任务：Windows 计划任务 ${sched.name} 每 ` +
-      `${sched.minutes ?? R.DEFAULT_SCHEDULER_MINUTES} 分钟自动 tick（${sched.command || ''}）`);
-  } else {
-    console.log('定时任务：尚未安装，运行 `node scripts/runner.js install-scheduler`（默认每分钟）。');
-  }
+  const nativeSched = require('./scheduler').getStatus();
+  console.log(nativeSched.running
+    ? `调度：Node.js 原生调度器运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动 tick）。`
+    : '调度：Node.js 原生调度器未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
   // dry decision preview (live, read-only)
   const st2 = core.readState();
   const eff = planner.activeInjectTarget(st2, goals, plans) || s;
@@ -731,107 +720,6 @@ function cmdSetGoals(args) {
     console.log(`  - ${String(sp.id).padEnd(14)} ${sp.ok ? 'OK ' : '缺 '}  ` +
       `${sp.have}/${sp.need}${extra}`);
   }
-  return 0;
-}
-
-function runSchtasks(...args) {
-  const r = spawnSync('schtasks', args, {
-    encoding: 'utf8', windowsHide: true, timeout: 30000,
-  });
-  let out = ((r.stdout || '') + (r.stderr || '')).trim();
-  if (r.error) out = out || String(r.error.message || r.error);
-  return [r.status === null ? 1 : r.status, out];
-}
-
-/** Self-locating cmd wrapper with no machine-specific absolute paths. */
-function buildSchedulerWrapper() {
-  return [
-    '@echo off',
-    'setlocal',
-    'for %%I in ("%~dp0..") do set "ROOT=%%~fI"',
-    'cd /d "%ROOT%"',
-    'set "NODE=node"',
-    'if exist "%ROOT%\\node\\node.exe" set "NODE=%ROOT%\\node\\node.exe"',
-    'if exist "%ROOT%\\tools\\node\\node.exe" set "NODE=%ROOT%\\tools\\node\\node.exe"',
-    '"%NODE%" "%ROOT%\\scripts\\runner.js" tick --quiet >> "%ROOT%\\state\\tick.log" 2>&1',
-    '',
-  ].join('\r\n');
-}
-
-function buildHiddenLauncher() {
-  return [
-    'Option Explicit',
-    'Dim fso, sh, root, cmd',
-    'Set fso = CreateObject("Scripting.FileSystemObject")',
-    'Set sh = CreateObject("WScript.Shell")',
-    'root = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))',
-    'cmd = "cmd.exe /d /s /c " & Chr(34) & Chr(34) & root & "\\scripts\\run_tick.cmd" & Chr(34) & Chr(34)',
-    'sh.Run cmd, 0, False',
-    '',
-  ].join('\r\n');
-}
-
-function buildSchedulerCommand(vbsPath) {
-  return `wscript.exe //B //Nologo "${vbsPath}"`;
-}
-
-/** Install/replace a Windows Task Scheduler task running `tick --quiet` every N minutes. */
-function cmdInstallScheduler(args) {
-  const rawMinutes = args && args.minutes !== undefined ? args.minutes : null;
-  const minutes = (rawMinutes === null || rawMinutes === undefined)
-    ? R.DEFAULT_SCHEDULER_MINUTES : parseInt(rawMinutes, 10);
-  if (!(minutes >= 1)) {
-    console.log('--minutes 至少为 1（Windows 单触发器的重复间隔最小为 1 分钟）');
-    return 2;
-  }
-  const name = args.name;
-  const cmdPath = path.join(R.HERE, 'run_tick.cmd');
-  const vbsPath = path.join(R.HERE, 'run_tick_hidden.vbs');
-  fs.writeFileSync(cmdPath, buildSchedulerWrapper(), 'ascii');
-  fs.writeFileSync(vbsPath, buildHiddenLauncher(), 'ascii');
-  const [code, out] = R._runSchtasks('/Create', '/TN', name, '/TR', buildSchedulerCommand(vbsPath),
-    '/SC', 'MINUTE', '/MO', String(minutes), '/F');
-  if (code !== 0) {
-    console.log(`安装 Windows 计划任务失败（schtasks exit=${code}）：${out}`);
-    return 1;
-  }
-  const info = {
-    type: 'windows-schtasks', name, minutes,
-    command: 'scripts/run_tick_hidden.vbs', wrapper: 'scripts/run_tick.cmd',
-    node: 'node',
-    log: 'state/tick.log', created: now(),
-  };
-  writeJson(R.SCHED, info);
-  logEvent('install_scheduler', info);
-  console.log(`已安装 Windows 计划任务：${name}（每 ${minutes} 分钟执行 ` +
-    'scripts/run_tick_hidden.vbs，隐藏窗口）');
-  console.log('  命令：node scripts/runner.js tick --quiet（输出追加到 state/tick.log）');
-  console.log(`  每轮摘要：${R.SUMMARY_REL}（最新）+ ${R.HISTORY_REL}（历史）`);
-  console.log(`  立即跑一次：schtasks /Run /TN ${name}`);
-  return 0;
-}
-
-function cmdUninstallScheduler(args) {
-  const sched = readJson(R.SCHED, {}) || {};
-  const name = (args && args.name) || sched.name || R.DEFAULT_TASK;
-  const [code, out] = R._runSchtasks('/Delete', '/TN', name, '/F');
-  if (code !== 0 && !out.toLowerCase().includes('cannot find') && !out.includes('找不到')) {
-    console.log(`删除 Windows 计划任务失败（exit=${code}）：${out}`);
-    return 1;
-  }
-  if (fs.existsSync(R.SCHED)) fs.unlinkSync(R.SCHED);
-  for (const fname of ['run_tick.cmd', 'run_tick_hidden.vbs']) {
-    const p = path.join(R.HERE, fname);
-    if (fs.existsSync(p)) {
-      try {
-        fs.unlinkSync(p);
-      } catch (e) {
-        // best effort
-      }
-    }
-  }
-  logEvent('uninstall_scheduler', { name });
-  console.log(`已删除 Windows 计划任务：${name}（状态文件与摘要保留）`);
   return 0;
 }
 
@@ -879,12 +767,17 @@ function printStatus(data = null) {
   }
   if (dec.action) console.log(`下一动作   : ${dec.action.playbook} — ${dec.action.why}`);
   if (dec.blocked) console.log(`阻塞       : ${dec.blocked.message}`);
-  const sched = readJson(R.SCHED, {}) || {};
-  if (sched.name) {
-    console.log(`定时任务   : Windows 计划任务 ${sched.name}（每 ` +
-      `${sched.minutes ?? R.DEFAULT_SCHEDULER_MINUTES} 分钟）→ 摘要 ${R.SUMMARY_REL}`);
+  const nativeSched = require('./scheduler').getStatus();
+  if (nativeSched.running) {
+    console.log(`调度       : Node.js 原生调度器运行中（PID ${nativeSched.pid}，每 ` +
+      `${nativeSched.interval_sec || Math.round((nativeSched.interval_ms || 60000) / 1000)} 秒自动 tick）`);
+    if (nativeSched.last_run) {
+      console.log(`上次调度   : ${nativeSched.last_run.finished_at} exit=${nativeSched.last_run.exit_code} ` +
+        `(${nativeSched.last_run.duration_ms} ms，${nativeSched.last_run.ok ? 'OK' : 'FAIL'})`);
+    }
   } else {
-    console.log('定时任务   : 未安装（node scripts/runner.js install-scheduler）');
+    console.log('调度       : Node.js 原生调度器未运行（启动：node scripts/scheduler.js start）；' +
+      'DSH 原生每 30 分钟只读巡检独立运行');
   }
   const lr = (data || {}).last_result;
   if (lr) {
@@ -944,7 +837,7 @@ function cmdStatus(args) {
       action: dec.action ?? null, blocked: dec.blocked ?? null,
       status_file: readJson(R.STATUS, {}) || {}, fail: readJson(R.FAIL),
       auto_repair: selfRepair.loadState(),
-      scheduler: readJson(R.SCHED, {}) || {},
+      scheduler: require('./scheduler').getStatus(),
       summary_file: R.SUMMARY_REL, history_file: R.HISTORY_REL,
     };
     console.log(JSON.stringify(out, null, 1));
@@ -955,16 +848,17 @@ function cmdStatus(args) {
 }
 
 function cmdClearGoals(args) {
-  const sched = readJson(R.SCHED, {}) || {};
+  const nativeSched = require('./scheduler').getStatus();
   for (const p of [R.GOALS, R.STATUS, R.FAIL]) {
     if (fs.existsSync(p)) fs.unlinkSync(p);
   }
   logEvent('clear_goals');
   console.log('已清除目标与状态（之后 tick 会直接退出，不再操作游戏）');
-  if (sched.name) {
-    console.log(`Windows 计划任务仍在：${sched.name}（每 ` +
-      `${sched.minutes ?? R.DEFAULT_SCHEDULER_MINUTES} 分钟空跑一次，只写“未设置目标”摘要）。` +
-      '要彻底停止：node scripts/runner.js uninstall-scheduler');
+  if (nativeSched.running) {
+    console.log(`Node.js 原生调度器仍在运行（PID ${nativeSched.pid}），之后只空跑并写“未设置目标”摘要。` +
+      '要停止调度：node scripts/scheduler.js stop');
+  } else {
+    console.log('Node.js 原生调度器当前未运行。');
   }
   // refresh summary with the "no goals" snapshot right away
   tick(false, true);
@@ -1002,8 +896,7 @@ function parseIntStrict(v) {
 
 function printHelp() {
   console.log('usage: node scripts/runner.js <command> [options]');
-  console.log('commands: set-goals | install-scheduler | uninstall-scheduler | tick | repair | ' +
-    'status | clear-goals | play | shot');
+  console.log('commands: set-goals | tick | repair | status | clear-goals | play | shot');
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -1056,47 +949,6 @@ function main(argv = process.argv.slice(2)) {
         }
       }
       return cmdSetGoals({ skills, level, then: thens.length ? thens : null, interrupt, note });
-    }
-    if (cmd === 'install-scheduler') {
-      let minutes = R.DEFAULT_SCHEDULER_MINUTES;
-      let name = R.DEFAULT_TASK;
-      for (let i = 0; i < rest.length; i++) {
-        const a = rest[i];
-        if (a === '--minutes') {
-          minutes = parseIntStrict(rest[++i]);
-          if (minutes === null) {
-            console.log('参数错误：--minutes 需要整数');
-            return 2;
-          }
-        } else if (a.startsWith('--minutes=')) {
-          minutes = parseIntStrict(a.slice('--minutes='.length));
-          if (minutes === null) {
-            console.log('参数错误：--minutes 需要整数');
-            return 2;
-          }
-        } else if (a === '--name') {
-          name = rest[++i] ?? '';
-        } else if (a.startsWith('--name=')) {
-          name = a.slice('--name='.length);
-        } else {
-          console.log(`未知参数：${a}`);
-          return 2;
-        }
-      }
-      return cmdInstallScheduler({ minutes, name });
-    }
-    if (cmd === 'uninstall-scheduler') {
-      let name = null;
-      for (let i = 0; i < rest.length; i++) {
-        const a = rest[i];
-        if (a === '--name') name = rest[++i] ?? '';
-        else if (a.startsWith('--name=')) name = a.slice('--name='.length);
-        else {
-          console.log(`未知参数：${a}`);
-          return 2;
-        }
-      }
-      return cmdUninstallScheduler({ name });
     }
     if (cmd === 'tick') {
       const dryRun = rest.includes('--dry-run');
@@ -1167,9 +1019,7 @@ Object.assign(R, {
   recordFail, hasGoal, goalSummaryLines, saveProgressLine, foodBrief, ammoBrief,
   buildSummary, appendHistory, preferredMonster, refreshDecisionView, acquireLock,
   recordUnexpectedTick, tick, _tick,
-  goalRequirementHint, cmdSetGoals, runSchtasks, _runSchtasks: runSchtasks,
-  buildSchedulerWrapper, buildHiddenLauncher, buildSchedulerCommand,
-  cmdInstallScheduler, cmdUninstallScheduler, decisionNow, printStatus,
+  goalRequirementHint, cmdSetGoals, decisionNow, printStatus,
   cmdTick, cmdRepair, cmdStatus, cmdClearGoals, cmdPlay, cmdShot, main,
   readJson, writeJson,
 });

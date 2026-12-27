@@ -1,12 +1,12 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**指由 Windows 计划任务每分钟触发的定时自动运行：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及启动或修改 guard 模式目标。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**是一套目标驱动的自动值守流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改 guard 目标。**没有 Windows 计划任务**；guard tick 的常驻节拍由 **Node.js 原生调度器** `scripts/scheduler.js` 用内置定时器每 60 秒驱动一次。另有 DSH 原生每 30 分钟只读巡检汇报任务。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 用 `curl`，失败回退 Node `fetch`。无构建步骤。
-- guard 模式主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `state/`；Windows 计划任务每分钟跑一次 `runner.js tick --quiet`（单个触发器的最小重复间隔为 1 分钟），每个 tick 最多 3 个动作。
+- guard 模式主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `state/`；常驻调度由 `node scripts/scheduler.js start` 启动，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。DSH 原生任务每 30 分钟只读巡检并保存汇报，不操作游戏。
 
 ## 硬约束
 
@@ -17,7 +17,7 @@
 - **进度查询**：先用 `node scripts/runner.js status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
 - **Ranged 弹药守卫**：箭袋低于 `ammo.min`（200）时，战斗中先 `flee_combat`；空闲时有铜箭就 `equip_ammo`，否则沿官网配方派生的依赖链生产；箭袋统计只含 `CopperArrows`+箭袋，不混入其他箭。
-- **运行态不手改**：`state/` 与生成的 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` 均为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore。
+- **运行态不手改**：`state/` 为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore；`state/scheduler.json` 记录 Node.js 原生调度器的 PID、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
 - 改决策/规则/playbook/脚本后先跑 `node tests/test_planner.js`；校准截图不入库。
@@ -29,12 +29,12 @@
 | 离线决策回归（必跑） | `node tests/test_planner.js` |
 | 只读判定预演 | `node scripts/runner.js tick --dry-run` |
 | 自动修复预检（不点击游戏） | `node scripts/runner.js repair` |
+| 启动 / 查看 / 停止 Node.js 原生调度器 | `node scripts/scheduler.js start` / `status` / `stop` |
 | 查看进度/当前动作（机器可读加 `--json`） | `node scripts/runner.js status` |
 | 单个 playbook 预演 | `node scripts/runner.js play <name> --dry-run` |
 | 同步官网游戏数据（`--force` 强制） | `node scripts/sync_game_data.js` |
 | 官网数据选怪评估 | `node scripts/recommend_monster.js Ranged -v` |
 | 设置目标（技能 + 目标等级 + 保底任务） | `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--interrupt]` |
-| 安装/删除计划任务 | `node scripts/runner.js install-scheduler` / `uninstall-scheduler` |
 
 `--then` 格式（可重复，按顺序组成保底链）：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。示例：
 
@@ -44,14 +44,15 @@ node scripts/runner.js set-goals Ranged --to 60 --then supply:Ranged:arrows
 node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:hunt_Feathers
 ```
 
-副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`install-scheduler` 创建/覆盖 Windows 计划任务并生成 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs`。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`。
+副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`scheduler.js start` 会启动常驻 Node.js 进程并立即执行第一轮 tick，之后每 60 秒自动执行。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`/`scheduler.js status`。所有调度都是 Node.js 进程内定时器，不使用也不创建 Windows 计划任务。
 
 ## 代码地图
 
 | 文件 | 职责 |
 |---|---|
-| `scripts/runner.js` | CLI、tick 循环与校验、失败计数、状态/摘要、计划任务管理 |
-| `scripts/self_repair.js` | 定时 tick 的日志预检、已知故障无截图切换与失败状态归档 |
+| `scripts/scheduler.js` | Node.js 原生每分钟调度器（内置定时器，PID/心跳/子进程管理） |
+| `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
+| `scripts/self_repair.js` | 按需 tick 的日志预检、已知故障无截图切换与失败状态归档 |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
 | `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图与后台输入 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | Ranged 动态选怪与 playbook 生成 |
@@ -77,7 +78,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询进度与状态 |
 | [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时巡检并保存汇报 |
 | [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改完整目标 |
-| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停计划任务、清理目标 |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停 Node.js 原生调度器、清理 guard 目标 |
 | [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时真实执行 tick/playbook/截图 |
 | [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |

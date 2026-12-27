@@ -1,6 +1,6 @@
 ---
 name: melvor-run
-description: 在用户明确要求时真实执行 Melvor Idle 2 guard 动作：立即跑一轮 tick、运行单个 playbook 或保存截图。会向游戏窗口发送输入，执行前先只读确认状态，执行后用 status 验证；未获用户明确要求时不得使用，不用于设置目标或管理计划任务。
+description: 在用户明确要求时真实执行 Melvor Idle 2 guard 动作：立即跑一轮 tick、运行单个 playbook 或保存截图。会向游戏窗口发送输入，执行前先只读确认状态，执行后用 status 验证；未获用户明确要求时不得使用，不用于设置目标。
 ---
 
 # 真实执行（会操作游戏）
@@ -21,4 +21,4 @@ node scripts/runner.js status
 - 保存截图（坐标校准/失败排查）：
   `node scripts/runner.js shot state/shot.png`
 
-执行后再次用 `node scripts/runner.js status` 核实结果。`tick`/`play` 不带 `--dry-run` 会实际点击游戏；只在用户明确要求时执行。绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；不改目标或计划任务（分别用 `melvor-goals`、`melvor-scheduler`）。完整边界见 [references/manual.md](../../../references/manual.md)。
+执行后再次用 `node scripts/runner.js status` 核实结果。`tick`/`play` 不带 `--dry-run` 会实际点击游戏；只在用户明确要求时执行。绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；不改目标（目标修改用 `melvor-goals`）。常驻自动节拍由 Node.js 原生调度器提供；本 skill 只做用户明确要求的单轮/单个动作，不会创建 Windows 计划任务。完整边界见 [references/manual.md](../../../references/manual.md)。
