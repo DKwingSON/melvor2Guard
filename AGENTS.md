@@ -74,4 +74,4 @@ python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --th
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制
-- [references/hourly-report.md](references/hourly-report.md)：DSH 每 5 分钟巡检与汇报记录
+- [references/hourly-report.md](references/hourly-report.md)：DSH 每 30 分钟巡检与汇报记录

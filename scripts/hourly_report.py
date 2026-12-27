@@ -3,7 +3,8 @@
 
 It never clicks, edits goals, runs tick, or installs schedulers. It reads the
 current save/status and appends agent-written reports to the gitignored
-state/hourly_reports.jsonl file.
+hourly_reports.jsonl file at the workspace root. The root location stays
+writable under the DSH workspace-write sandbox, unlike the state/ subdirectory.
 """
 import argparse
 import datetime as dt
@@ -16,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 STATE = os.path.join(ROOT, 'state')
-REPORTS = os.path.join(STATE, 'hourly_reports.jsonl')
+REPORTS = os.path.join(ROOT, 'hourly_reports.jsonl')
 GOALS = os.path.join(STATE, 'goals.json')
 STATUS = os.path.join(STATE, 'status.json')
 HISTORY = os.path.join(STATE, 'history.md')
@@ -194,7 +195,7 @@ def build_context():
 
     context = {
         'now': now.strftime(TS_FMT),
-        'report_file': 'state/hourly_reports.jsonl',
+        'report_file': 'hourly_reports.jsonl',
         'first_report': prev is None,
         'last_report_at': last_at,
         'elapsed_minutes_since_last_report': elapsed,
@@ -251,7 +252,7 @@ def main():
         return 0
     summary = args.summary if args.summary is not None else sys.stdin.read()
     record = save_report(summary)
-    print('已保存汇报：state/hourly_reports.jsonl @ %s' % record['reported_at'])
+    print('已保存汇报：hourly_reports.jsonl @ %s' % record['reported_at'])
     return 0
 
 

@@ -1,12 +1,12 @@
-# guard 模式每 5 分钟进度巡检
+# guard 模式每 30 分钟进度巡检
 
-guard 模式由 Windows 计划任务每 5 分钟执行 `tick` 并操作游戏；DSH 原生定时任务也每 5 分钟触发，但只做只读巡检和汇报，不点击游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
+guard 模式由 Windows 计划任务每 5 分钟执行 `tick` 操作游戏；DSH 原生定时任务每 30 分钟触发，只做只读巡检和汇报，不点击游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
-- 汇报记录：`state/hourly_reports.jsonl`（`state/` 已被 gitignore，不入库）。
+- 汇报记录：仓库根目录 `hourly_reports.jsonl`（已被 gitignore，不入库）。DSH 的 workspace-write 沙箱可能拒绝写入 `state/` 子目录，而工作区根目录可正常新建和追加，因此汇报记录放在根目录，避免每次巡检都请求授权。
 - 每行一条记录：`reported_at`（上次汇报时间）、`summary`（完整汇报）、`problems`、`snapshot`（目标技能等级/经验、当前动作、补给快照）。
-- “上一次”指上一条记录的 `reported_at`，不是固定的 5 分钟前。
+- “上一次”指上一条记录的 `reported_at`，不是固定的 30 分钟前。
 - 记录保存在本地仓库状态中，不依赖 GitHub Issue、网络或额外权限。
 
 ## 辅助命令（仓库根）
@@ -26,7 +26,7 @@ python scripts/hourly_report.py context
 ## DSH 原生定时任务
 
 - 目标会话：专用 `new_once` 会话。
-- 周期：每 5 分钟（`FREQ=MINUTELY;INTERVAL=5`）。
+- 周期：每 30 分钟（`FREQ=MINUTELY;INTERVAL=30`，在每小时 :00 与 :30 触发）。
 - 每次提示 agent：读取 `context`，先判断是否空闲/有问题，再按上次汇报时间总结进度（等级/经验、补给、主要动作/错误），用中文 Markdown 写清结论并通过 `hourly_report.py save` 保存；即使正常也要保存并更新汇报时间。
 - 该巡检脚本只读游戏状态，不运行 `tick`、不点击窗口、不改目标或计划任务。
 
