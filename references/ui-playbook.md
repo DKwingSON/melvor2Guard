@@ -1,5 +1,7 @@
 # UI 坐标与校准手册（Melvor Idle 2 v0.11.9-alpha.7，1920×1080 无边框窗口）
 
+> **Agent 操作入口已改为 MCP 工具。** 本文用于内部实现与坐标校准；文中的 `node scripts/...` 命令只是内部/人工应急用法，不应作为 Agent 的操作方式（预演用 MCP `melvor_preview`，真实单次执行用 `melvor_playbook_run`）。
+
 > 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（`cutting`/`mining`/`fishing`/`cooking`/`smithing`/`fletching`/`thieving`/`ranged`）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
 
 ## 1. 截屏与输入（锁屏可用，已实测）

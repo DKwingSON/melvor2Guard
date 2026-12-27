@@ -1,6 +1,8 @@
 # 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）
 
-Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行。**定时Agent汇报**由 DSH 原生任务每 30 分钟触发：检查并保存汇报（固定五字段，含必选“修复 MR”段；没有待修复问题时该段填“无”），正常时只读；发现异常时用 `melvor-troubleshoot` skill 排障，确认为系统设计问题后只在独立 Git worktree 中修复，并向 `main` 提交待人工评审的 MR（不自动合并）。不操作游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
+> **Agent 操作入口已改为 MCP 工具。** 定时任务使用 `melvor_guide(topic="report")`、`melvor_report_context` 与 `melvor_report_save`；下文的 `node scripts/...` 命令只作内部/人工应急说明，不应作为 Agent 的操作方式。
+
+Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行。**定时Agent汇报**由 DSH 原生任务每 30 分钟触发：检查并保存汇报（固定五字段，含必选“修复 MR”段；没有待修复问题时该段填“无”），正常时只读；发现异常时按 MCP `melvor_guide(topic="troubleshoot")` 排障，确认为系统设计问题后只在独立 Git worktree 中修复，并向 `main` 提交待人工评审的 MR（不自动合并）。不操作游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
@@ -32,14 +34,14 @@ node scripts/hourly_report.js save --summary $report
 
 定时任务在每次汇报时按需执行以下闭环；正常无异常时跳过。
 
-1. **检查问题**：出现 `status_stale`、长时间 `idle`、心跳不更新、`game_offline`、`blocked`、`failure`、`no_goal`、调度器状态异常，或系统疑似卡住时，额外加载 `melvor-troubleshoot` skill 做只读排障（`node scripts/scheduler.js status`、`node scripts/runner.js status`、`.runtime/` 日志、`--dry-run` 等），定位现象与根因。排障不真实点击、不改运行态；确认系统设计问题后按本流程在独立 worktree 修复、推送 `fix/*` 分支并提交待审 MR（不自动合并）。
+1. **检查问题**：出现 `status_stale`、长时间 `idle`、心跳不更新、`game_offline`、`blocked`、`failure`、`no_goal`、调度器状态异常，或系统疑似卡住时，按 `melvor_guide(topic="troubleshoot")`，使用只读 MCP 工具 `melvor_diagnose` / `melvor_status` / `melvor_preview` 与 `.runtime/` 日志做只读排障，定位现象与根因。排障不真实点击、不改运行态；确认系统设计问题后按本流程在独立 worktree 修复、推送 `fix/*` 分支并提交待审 MR（不自动合并）。
 2. **自动修复**：根因确认为系统设计问题（如脚本 bug、planner/配置/playbook 缺陷、测试缺失）时，自动在独立 worktree 中修复；运行环境、游戏状态、用户目标缺失等不属于系统设计问题，不自动改代码，按排障结论汇报或转交对应 skill。
 3. **提交 MR**：修复验证通过后，只推送修复分支并创建以 `main` 为目标分支的 MR（GitHub 上为 PR）；MR 只提交待人工评审，不自动合并（禁止启用 auto-merge 或绕过评审）。
 
 隔离与验证要求：
 
 - Worktree：`.worktrees/fix-<slug>`（已 gitignore），分支 `fix/<slug>`，`<slug>` 用简短英文 kebab-case。先 `git fetch origin`，再从最新 `origin/main` 创建（不可用时用本地 `main`）：`git worktree add .worktrees/fix-<slug> -b fix/<slug> origin/main`。已有同名分支/worktree/未合并 MR 时复用，不重复创建。
-- 只在 worktree 内修改；主工作区未提交的改动不 `stash`/`reset`，不带入修复分支；不改主工作区的 goals、配置、`.runtime/` 或调度器。修复遵循 `AGENTS.md` 与 `melvor-playbook` 的数据驱动约束；必要的话补充回归断言，在 worktree 内运行 `node tests/test_planner.js` 并确保通过。
+- 只在 worktree 内修改；主工作区未提交的改动不 `stash`/`reset`，不带入修复分支；不改主工作区的 goals、配置、`.runtime/` 或调度器。修复遵循 `AGENTS.md` 的数据驱动约束；必要的话补充回归断言，在 worktree 内运行 `node tests/test_planner.js` 并确保通过。
 - 提交：按语义精确暂存，`git commit -m "<type>: <简短描述>"`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字），不混入无关改动；每个问题一个分支/一个 MR。
 - MR：只推送 `fix/<slug>`（`git push -u origin fix/<slug>`），不得推送 `main`、force push、自动合并、自行合并或启用 auto-merge。优先 `gh pr create --base main --head fix/<slug> --title "<标题>" --body "<问题、根因、修复、验证>"`；没有 `gh`/未登录时，用已有 GitHub 凭据经 API 创建，或至少推送分支并输出 compare 链接（`https://github.com/<owner>/<repo>/compare/main...fix/<slug>?expand=1`，owner/repo 从 `git remote -v` 获取），在汇报中注明“分支已推送，MR 待创建”及原因。
 - 推送或建 MR 失败（无权限/网络/审批）时保留本地提交与 worktree，在汇报中写明阻塞与下一步。MR 合并前保留 worktree 以便追加提交；合并后可 `git worktree remove .worktrees/fix-<slug>` 清理。
@@ -58,4 +60,4 @@ node scripts/hourly_report.js save --summary $report
 
 - 仓库不注册任何 Windows 计划任务；**脚本值守**由 [scheduler.js](../scripts/scheduler.js) 使用 Node.js 内置定时器提供常驻节拍：默认每 60 秒串行启动一次 `runner.js tick --quiet`，PID、心跳、上次结果和下次运行时间写入 `.runtime/scheduler.json`。启停：`node scripts/scheduler.js start|stop|status`。
 - **定时Agent汇报**正常时只读：读取 `hourly_report.js context`（必要时 `runner.js status`）并保存固定五字段汇报（含必选“修复 MR”段，没有待修复问题时填“无”）；异常时先只读排障，确认为系统设计问题后只在独立 worktree 修复并提交面向 `main` 的待审 MR（不自动合并）。不运行 `tick` / `play`、不修改主工作区的 goals、配置、运行态或脚本值守调度器。
-- **定时Agent汇报**不控制脚本值守：若 `status_stale`、`idle` 或心跳不更新，用 `node scripts/scheduler.js status` 检查脚本值守是否运行，再按需用 `melvor-scheduler` 启停；定时Agent汇报本身不会启动或停止脚本值守。
+- **定时Agent汇报**不控制脚本值守：若 `status_stale`、`idle` 或心跳不更新，用 `melvor_status` 检查脚本值守是否运行，再按当前场景的授权处理；定时Agent汇报本身不会启动或停止脚本值守。
