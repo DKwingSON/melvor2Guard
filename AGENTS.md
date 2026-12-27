@@ -4,6 +4,8 @@
 
 **Agent 操作入口**：所有 Melvor 操作只通过 MCP 工具（裸名 `melvor_*`，DSH 中显示为 `mcp__melvor__melvor_*`）。流程或领域概念不确定时先调用 `melvor_guide`。仓库里的 CLI 仍保留，但只作内部实现与人工应急，不是 Agent 接口。
 
+MCP 服务启动时执行确定性前置校验（Windows、Node ≥ 20、交互会话、窗口站 `WinSta0`、当前用户 Melvor 存档可读；发现游戏窗口时要求其与服务同 Windows 会话），不满足直接拒绝启动；实现见 `scripts/mcp/preflight.js`。
+
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。

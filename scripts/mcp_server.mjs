@@ -19,6 +19,18 @@ console.log = toStderr;
 console.info = toStderr;
 console.debug = toStderr;
 
+const preflight = require('./mcp/preflight.js');
+let startup;
+try {
+  startup = preflight.requireStartup();
+} catch (e) {
+  process.stderr.write(`[melvor-mcp] ${e && e.message ? e.message : e}\n`);
+  process.exit(1);
+}
+for (const warning of startup.warnings || []) {
+  process.stderr.write(`[melvor-mcp] preflight warning: ${warning}\n`);
+}
+
 const service = require('./mcp/service.js');
 const guide = require('./mcp/guide.js');
 const planner = require('./planner.js');

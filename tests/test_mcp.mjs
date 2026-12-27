@@ -16,6 +16,17 @@ const EXPECTED_TOOLS = [
 ];
 const EXPECTED_TOPICS = ['overview', 'goals', 'report', 'troubleshoot'];
 
+const preflight = require('../scripts/mcp/preflight.js');
+const startup = preflight.verifyStartup();
+assert.equal(startup.ok, true, `preflight failed: ${JSON.stringify(startup, null, 2)}`);
+assert.equal(startup.checks.platform, 'win32');
+assert.ok(startup.checks.session_id > 0, 'MCP process is not in an interactive session');
+assert.equal(startup.checks.window_station, 'WinSta0');
+assert.ok(startup.checks.save, 'local Melvor save was not discovered');
+if (startup.checks.game_window_found) {
+  assert.equal(startup.checks.game_session_id, startup.checks.session_id);
+}
+
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [path.join(ROOT, 'scripts', 'mcp_server.mjs')],
