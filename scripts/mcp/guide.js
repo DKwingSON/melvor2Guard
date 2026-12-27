@@ -16,9 +16,9 @@ const TOPICS = {
     description: '设置/修改/清空目标的流程、三要素与保底链格式',
   },
   report: {
-    title: '定时汇报与自修复',
+    title: '定时汇报、值守恢复与自修复',
     file: 'report.md',
-    description: '五字段汇报、异常处理与本地修复 Commit 流程',
+    description: '五字段汇报、异常停止值守的授权恢复、异常处理与本地修复 Commit 流程',
   },
   troubleshoot: {
     title: '排障与预演',

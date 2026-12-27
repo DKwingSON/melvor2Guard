@@ -32,7 +32,7 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 
 - **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `.runtime/scheduler.json`，输出追加到 `.runtime/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - Agent 通过 MCP `melvor_scheduler_control` / `melvor_status` 启停与查询。调度器是独立 Node.js 进程，不会自动开机自启；MCP 服务或 host 关闭后它继续运行。`start` 会立即真实执行一轮，只在用户明确要求时使用。
-- **定时Agent汇报**（DSH 原生，每 30 分钟）已迁移到 MCP：读取 `melvor_report_context`（必要时只读 `melvor_status`），用 `melvor_report_save` 记录固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”），不点击游戏、不执行真实 tick/playbook。发现异常时按 `melvor_guide(topic="troubleshoot")` 排障；确认为系统设计问题后直接在本地 `main` 工作区修复并运行 `node tests/test_planner.js`，精确暂存后本地提交 Commit（不推送远端、不创建 MR），不改游戏内目标、运行态或脚本值守调度器。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
+- **定时Agent汇报**（DSH 原生，每 30 分钟）已迁移到 MCP：读取 `melvor_report_context` 并调用 `melvor_status`，用 `melvor_report_save` 记录固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”）。默认只读；按用户明确授权的值守恢复条件，在 `scheduler.running=false` 且目标存在、游戏在线、当前空闲或正在训练目标时调用 `melvor_scheduler_control(action="start", interval_sec=60)` 恢复值守（会立即运行一轮 tick）；当前是其他技能/校准任务、未设目标或游戏离线时不抢占并汇报原因。发现其他异常时按 `melvor_guide(topic="troubleshoot")` 排障；确认为系统设计问题后直接在本地 `main` 工作区修复并运行 `node tests/test_planner.js`，精确暂存后本地提交 Commit（不推送远端、不创建 MR）。除授权的值守恢复外，不改游戏内目标、运行态或脚本值守调度器。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
 
 ## 目录结构
 

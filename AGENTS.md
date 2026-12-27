@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；发现异常时按 MCP guide 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；按用户明确授权，在值守被异常停止且目标存在、游戏在线、当前空闲或正在训练目标时自动调用 `melvor_scheduler_control(action="start")` 恢复值守（会立即运行一轮 tick），其余时间只读。发现其他异常时按 MCP guide 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 **Agent 操作入口**：所有 Melvor 操作只通过 MCP 工具（裸名 `melvor_*`，DSH 中显示为 `mcp__melvor__melvor_*`）。流程或领域概念不确定时先调用 `melvor_guide`。仓库里的 CLI 仍保留，但只作内部实现与人工应急，不是 Agent 接口。
 
@@ -10,7 +10,7 @@ MCP 服务启动时执行确定性前置校验（Windows、Node ≥ 20、交互�
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
-- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由脚本值守进程提供（Agent 用 `melvor_scheduler_control` 启停），Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，不操作游戏；异常时按 MCP guide 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
+- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由脚本值守进程提供（Agent 用 `melvor_scheduler_control` 启停），Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，除按授权条件恢复被停止的值守外不执行真实游戏操作；异常时按 MCP guide 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
 
 ## 硬约束
 
@@ -29,7 +29,7 @@ MCP 服务启动时执行确定性前置校验（Windows、Node ≥ 20、交互�
 
 ## Agent 操作入口与开发命令
 
-Agent 操作 Melvor 只用 MCP 工具（裸名 `melvor_*`，DSH 中为 `mcp__melvor__melvor_*`）。流程说明由 `melvor_guide`（`overview` / `goals` / `report` / `troubleshoot`）与 MCP resources 提供。只读工具可随时调用；真实执行、改目标、启停调度、同步数据只在用户明确要求时调用。
+Agent 操作 Melvor 只用 MCP 工具（裸名 `melvor_*`，DSH 中为 `mcp__melvor__melvor_*`）。流程说明由 `melvor_guide`（`overview` / `goals` / `report` / `troubleshoot`）与 MCP resources 提供。只读工具可随时调用；真实执行、改目标、启停调度、同步数据只在用户明确要求时调用。已获用户明确授权的定时汇报值守恢复是启停调度的例外，按 `report` 指南的条件执行。
 
 CLI 仍保留在仓库中，但只是内部实现/人工应急，不是 Agent 接口；其用法见内部文档 [references/legacy-cli.md](references/legacy-cli.md)，不要写进 skill 或 Agent 流程。
 

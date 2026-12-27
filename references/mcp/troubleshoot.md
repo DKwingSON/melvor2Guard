@@ -10,6 +10,6 @@
    - 运行环境、游戏状态、用户目标缺失等非系统设计问题：不改代码，给出排障结论和需要人工处理的事项。
    - 确认是系统设计问题（脚本 bug、planner/配置/playbook 缺陷、测试缺失等）：按仓库维护流程修复。遵循 `AGENTS.md` 的数据驱动约束，补回归断言，运行 `node tests/test_planner.js`。定时汇报场景按 `melvor_guide(topic="report")` 在本地 `main` 工作区修复并提交 Commit（不推送、不创建 MR）；其他场景按当前授权与 `AGENTS.md` 执行，不要擅自推送远端或自动合并。
 
-边界：排障与预演阶段只读；不真实运行 `melvor_tick` / `melvor_playbook_run`，不改目标、运行态文件或脚本值守状态。若脚本值守未运行，“没动”可能只是没有自动调度；先用 `melvor_status` 查看 scheduler，再询问用户是否要启动，不要自行启动。
+边界：排障与预演阶段只读；不真实运行 `melvor_tick` / `melvor_playbook_run`，不改目标、运行态文件或脚本值守状态。若脚本值守未运行，“没动”可能只是没有自动调度；先用 `melvor_status` 查看 scheduler，再询问用户是否要启动。**唯一例外**是用户已授权的定时汇报流程：它按 `melvor_guide(topic="report")` 的条件在值守停止且安全时调用 `melvor_scheduler_control(action="start")` 自动恢复。
 
 相关问题：单纯查询进度用 `melvor_status`；设置目标见 `melvor_guide(topic="goals")`；定时汇报见 `melvor_guide(topic="report")`。

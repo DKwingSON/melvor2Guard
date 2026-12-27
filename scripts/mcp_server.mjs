@@ -199,7 +199,7 @@ server.registerTool('melvor_playbook_run', {
 
 server.registerTool('melvor_scheduler_control', {
   title: 'Melvor scheduler control',
-  description: '启动或停止脚本值守进程。start 会立即真实执行一轮 tick，之后按间隔自动检查；stop 只停止自动调度，不清目标。只在用户明确要求时使用；状态查询用 melvor_status。',
+  description: '启动或停止脚本值守进程。start 会立即真实执行一轮 tick，之后按间隔自动检查；stop 只停止自动调度，不清目标。只在用户明确要求时使用；用户已明确授权的定时汇报按 melvor_guide(topic="report") 的条件可在值守异常停止时自动恢复（start），状态查询用 melvor_status。',
   inputSchema: {
     action: z.enum(['start', 'stop']).describe('start 或 stop'),
     interval_sec: z.number().int().min(1).max(3600).optional().describe('start 后的检查间隔秒数，默认 60'),

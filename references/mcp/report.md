@@ -1,4 +1,4 @@
-# 定时汇报与自修复
+# 定时汇报、值守恢复与自修复
 
 MCP 服务不负责定时触发。每个 host 用自己的定时任务按约定周期触发本流程；同一时刻只在一台 host 上启用定时汇报/自修复，避免重复。
 
@@ -12,11 +12,12 @@ MCP 服务不负责定时触发。每个 host 用自己的定时任务按约定�
 
 ## 流程
 
-1. 调用 `melvor_report_context`，读取上次汇报时间、之后的历史动作与补给变化、当前状态和 `problems`。出现 `status_stale`、`idle`、`game_offline`、`blocked`、`failure`、`no_goal` 等异常，或需要最新动作时，再调用 `melvor_status` 核实。正常汇报与排障阶段只读。
-2. 有异常时按 `melvor_guide(topic="troubleshoot")` 排障，确认是运行环境/游戏状态问题还是系统设计问题。非系统设计问题不改代码，在汇报中写明结论。
-3. 确认是系统设计问题时：按仓库 `AGENTS.md` 的数据驱动约束修复并补充回归断言，运行 `node tests/test_planner.js` 通过后检查差异；只改与本问题相关的代码/配置/测试/文档，不混入无关改动，不覆盖他人未提交的改动。不改游戏内目标、运行态文件、`.runtime/`（保存汇报除外）或脚本值守调度器。
-4. 在主工作区精确暂存并本地提交到 `main`（`git commit -m "<type>: <简短描述>"`，整条 ≤30 字）；不推送任何分支，不创建或合并 MR，不启用 auto-merge。若因工作区冲突无法安全精确提交，不要混入无关改动，在汇报中写明阻塞与下一步。
-5. 无论是否正常，都必须保存：正文通过 `melvor_report_save(summary=...)` 传入。保存后确认命令结果。
-6. 最终回复只输出与已保存内容完全一致的五字段汇报正文；不要输出前言、过程说明、检查步骤、工具输出、标题或结尾总结。
+1. 调用 `melvor_report_context`，读取上次汇报时间、之后的历史动作与补给变化、当前状态和 `problems`。每次都必须再调用 `melvor_status` 核对当前动作与 `scheduler` 状态；出现 `status_stale`、`idle`、`game_offline`、`blocked`、`failure`、`no_goal` 等异常时按 `melvor_guide(topic="troubleshoot")` 排障。
+2. **值守恢复（用户已明确授权给定时汇报流程）**：若 `scheduler.running === false`，且目标存在、`game_alive === true`，并且 `active.action` 为空或当前状态明确正在训练该目标技能，则调用 `melvor_scheduler_control(action="start", interval_sec=60)` 并再次调用 `melvor_status` 确认。`start` 会立即真实执行一轮 tick；这是定时汇报流程唯一允许的真实操作。若目标是空的、游戏离线，或当前动作属于其他技能/校准任务，则不要抢占，在汇报第 4 段说明本轮未恢复及原因。不要调用 `stop`，不要调用 `melvor_tick` / `melvor_playbook_run`，不改目标或清空目标。
+3. 有异常时按 `melvor_guide(topic="troubleshoot")` 排障，确认是运行环境/游戏状态问题还是系统设计问题。非系统设计问题不改代码，在汇报中写明结论。
+4. 确认是系统设计问题时：按仓库 `AGENTS.md` 的数据驱动约束修复并补充回归断言，运行 `node tests/test_planner.js` 通过后检查差异；只改与本问题相关的代码/配置/测试/文档，不混入无关改动，不覆盖他人未提交的改动。除第 2 步的值守恢复外，不改游戏内目标、运行态文件、`.runtime/`（保存汇报除外）或脚本值守调度器。
+5. 在主工作区精确暂存并本地提交到 `main`（`git commit -m "<type>: <简短描述>"`，整条 ≤30 字）；不推送任何分支，不创建或合并 MR，不启用 auto-merge。若因工作区冲突无法安全精确提交，不要混入无关改动，在汇报中写明阻塞与下一步。
+6. 无论是否正常，都必须保存：正文通过 `melvor_report_save(summary=...)` 传入。保存后确认命令结果。
+7. 最终回复只输出与已保存内容完全一致的五字段汇报正文；不要输出前言、过程说明、检查步骤、工具输出、标题或结尾总结。
 
 保存位置为 `.runtime/hourly_reports.jsonl`（随 `.runtime/` 不纳入版本库）。完整流程和汇报模板见仓库的 `references/hourly-report.md` 与 `references/report-template.md`。

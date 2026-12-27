@@ -37,7 +37,7 @@
    - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `.runtime/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
 4. **启动/确认脚本值守**：用户明确要求启动自动运行时，通过 MCP `melvor_scheduler_control(action="start")` 启动（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）；内部等效命令为 `node scripts/scheduler.js start`。用 MCP `melvor_status`（内部等效：`node scripts/scheduler.js status`）查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行用 MCP `melvor_tick` / `melvor_playbook_run`。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行；默认不操作游戏，但已获用户明确授权在值守停止且目标存在、游戏在线、当前空闲或正在训练目标时调用 `melvor_scheduler_control(action="start")` 恢复值守（会立即运行一轮 tick），其他技能/校准占用游戏时不抢占并汇报原因。其他异常按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
 
 ## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 
