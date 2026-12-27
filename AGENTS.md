@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**指由 Windows 计划任务每 5 分钟触发的定时自动运行：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及启动或修改 guard 模式目标。完整使用手册见 [SKILL.md](SKILL.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**指由 Windows 计划任务每 5 分钟触发的定时自动运行：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及启动或修改 guard 模式目标。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 ## 速览
 
@@ -56,7 +56,7 @@ python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --th
 | `scripts/sync_game_data.py` | 同步官网游戏数据/配方；`scripts/game_data/` 为生成文件，不手改 |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |
 | `tests/test_planner.py` | 离线决策回归 |
-| `references/` | 数据结构、坐标校准、存档/机制笔记 |
+| `references/` | 完整手册、巡检模板、配置说明、坐标校准与存档/机制笔记 |
 
 ## 修改指引
 
@@ -71,7 +71,7 @@ python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --th
 ## 相关文档
 
 - [.agents/skills/melvor-guard/SKILL.md](.agents/skills/melvor-guard/SKILL.md)：本仓库专用 skill（进度查询 / guard 模式控制的交互入口，自动加载）
-- [SKILL.md](SKILL.md)：完整使用手册（流程、判定、补给树、排障）
+- [references/manual.md](references/manual.md)：完整使用手册（流程、判定、补给树、排障）
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制

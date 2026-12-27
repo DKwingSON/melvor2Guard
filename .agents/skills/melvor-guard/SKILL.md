@@ -5,7 +5,7 @@ description: 本仓库专用：查询 Melvor Idle 2 guard 模式进度，或按�
 
 # Melvor Guard（仅本仓库的 guard 交互入口）
 
-本 skill 只服务于本仓库的 Melvor Idle 2 **guard 模式**（Windows 计划任务每 5 分钟运行一次 `tick`）。完整判定、补给树、坐标校准和排障见仓库根 [SKILL.md](../../../SKILL.md) 与 [references/](../../../references/)；命令都在仓库根执行。
+本 skill 只服务于本仓库的 Melvor Idle 2 **guard 模式**（Windows 计划任务每 5 分钟运行一次 `tick`）。完整判定、补给树、坐标校准和排障见 [references/manual.md](../../../references/manual.md) 与 [references/](../../../references/)；命令都在仓库根执行。
 
 硬约束：只通过仓库脚本操作；绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；判定以存档为准，截图只用于坐标校准与失败排查；`state/` 与生成的 `scripts/run_tick.cmd` 等运行态文件不入库、不手改。
 
@@ -14,7 +14,7 @@ description: 本仓库专用：查询 Melvor Idle 2 guard 模式进度，或按�
 用户问“现在在干嘛 / 进度多少 / 目标到哪了 / guard 状态”时：
 
 1. 运行 `python scripts/runner.py status`（机器读取加 `--json`），获取实时目标、阶段、等级/XP、当前动作、补给与下一动作；再运行 `python scripts/hourly_report.py context`，获取上次汇报时间、自上次汇报以来的历史动作与补给增减。
-2. 回复严格按仓库根 [template.md](../../../template.md) 的四个字段，不增删字段、不写额外说明，整份越短越好：
+2. 回复严格按 [references/report-template.md](../../../references/report-template.md) 的四个字段，不增删字段、不写额外说明，整份越短越好：
    - **当前目标与进度**：主目标与保底、当前等级/目标等级与 XP 进度；旧目标如实写“未设目标等级与保底”。
    - **当前动作**：把 `active.entity / active.action` 用日常语言说清；空闲、阻塞、异常也如实写，不写 `busy_ok` 等状态码。
    - **过去一个时间周期的历史动作**：取 `context.history.recent_lines` 与补给增减（上次汇报至今），按动作归并成简单序列，每条一行、≤50 字；没有变化写“无”，无上次汇报时取可得历史。

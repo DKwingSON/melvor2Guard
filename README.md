@@ -16,7 +16,7 @@ python scripts/runner.py status         # 只读查看当前目标、动作与�
 python scripts/runner.py tick --dry-run # 只读预演一轮决策
 ```
 
-`tick`（不带 `--dry-run`）、`install-scheduler`、`set-goals` 都会产生副作用，只在用户明确要求并确认“主练技能 + 目标等级 + 保底任务”后执行。完整规则见 [SKILL.md](SKILL.md) 与 [AGENTS.md](AGENTS.md)。
+`tick`（不带 `--dry-run`）、`install-scheduler`、`set-goals` 都会产生副作用，只在用户明确要求并确认“主练技能 + 目标等级 + 保底任务”后执行。完整规则见 [references/manual.md](references/manual.md) 与 [AGENTS.md](AGENTS.md)。
 
 ## 目录结构
 
@@ -24,11 +24,11 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 |---|---|
 | `scripts/` | CLI、决策、补给推导、窗口操作与巡检汇报脚本；`scripts/game_data/` 为官网同步产物，不手改 |
 | `data/` | `plans.json`（方案与阈值）、`ui_map.json`（playbook 步骤）、`skills.json`（技能元数据） |
-| `references/` | 方案编写、UI 校准、存档机制与巡检流程说明 |
+| `references/` | 完整手册、巡检模板、方案编写、UI 校准、存档机制与巡检流程说明 |
 | `tests/` | 离线决策回归测试 |
 | `.agents/skills/` | 仓库专用 `melvor-guard` skill 与外部 skill；`skills-lock.json` 记录锁定来源 |
 | `state/` | 运行时生成的状态、日志、截图与临时目标（gitignore，不手改） |
-| `template.md` | 进度巡检汇报的固定四段模板；被定时任务与文档直接引用，保持在根目录 |
+| `references/report-template.md` | 进度巡检汇报的固定四段模板，被定时任务、脚本与文档直接引用 |
 | `hourly_reports.jsonl` | 进度巡检记录（gitignore，运行时生成）；为绕开 DSH 沙箱对 `state/` 的写入限制而放在根目录 |
 | `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` | 计划任务启动器（gitignore，由 `install-scheduler` 生成） |
 | `LICENSE`、`requirements.txt`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置 |
@@ -47,7 +47,8 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 ## 文档导航
 
 - [AGENTS.md](AGENTS.md)：开发与协作约束、常用命令、代码地图
-- [SKILL.md](SKILL.md)：完整使用手册（判定流程、补给树、排障）
+- [references/manual.md](references/manual.md)：完整使用手册（判定流程、补给树、排障）
+- [references/report-template.md](references/report-template.md)：进度巡检汇报模板
 - [.agents/skills/melvor-guard/SKILL.md](.agents/skills/melvor-guard/SKILL.md)：进度查询与 guard 模式控制的交互入口
 - [references/plan-authoring.md](references/plan-authoring.md)：方案与 playbook 配置
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标校准
