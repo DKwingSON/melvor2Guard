@@ -57,15 +57,20 @@
 
 **扒窃 Thieving**（侧栏 45,920）
 - 进入后顶部左侧「选择地点」框中心约 **(340,108)**，点击打开地点选择面板（4 列网格）。面板内绿色 `选择` 按钮：下城区约 (528,382)、海滨港约 (861,382)、**农贸集市 (1197,382)**、强盗营地约 (527,638)。进页默认显示海滨港；离开页面后再点侧栏会回到默认地点，所以训练/停止 playbook 每次都要重新选地点。
-- 农贸集市页：NPC 列 `农夫` 绿色「开始」中心 **(493,367)**，`草药师` 绿色「开始」中心 **(493,592)**（要求扒窃 38；单次 2.85s，成功 +26 XP 左右；失败掉血，最大伤害 100）；摊位列 集市种子摊 (912,367)；上锁宝箱列 (1330,367) 需要撬锁器/钥匙，未自动化。
+- 农贸集市页：NPC 列 `农夫` 绿色「开始」中心 **(494,368)**（要求扒窃 25；单次 2.85s；2026-12-28 用像素定位真实按钮 bbox x396–591/y350–385，成功 +19 XP、最大伤害 72），`草药师` 绿色「开始」中心 **(493,592)**（要求扒窃 38；单次 2.85s，成功 +25 XP，失败掉血，最大伤害 100）；摊位列 集市种子摊 (912,367)；上锁宝箱列 (1330,367) 需要撬锁器/钥匙，未自动化。
 - 顶部绿色 **进食** 按钮中心 **(1421,96)**（bbox 约 x1362–1481, y76–116），每次吃 1 个食物槽成品：实测 164/370 → 370/370 消耗 3 个 Perch；满血点击不消耗。
-- 点击 NPC「开始」后存档头为 `Thieving / Herbalist`（其他 NPC 同理，如 `Thieving / Craftsman`、`Thieving / Fisherman`）；当前卡片右侧变为「已启用」，原按钮位置变成红色 **停止**（草药师仍为 **(493,592)**）。`thieving --stop` 先侧栏 45,920 → 选择地点 → 农贸集市 (1197,382) → 停止 (493,592)，实测回到空闲。
-- Playbook：`thieving`（侧栏 → 连点 6 次 `进食` 补血 → 选地点 → 农贸集市 → 草药师开始；实测 `[OK] Thieving / Herbalist`）与 `thieving --stop`。训练方案按官网 `skill_actions.json` 的等级/经验数据选定草药师（当前仅校准该 NPC；其余 NPC/摊位未自动化）。
+- 点击 NPC「开始」后存档头为 `Thieving / Farmer` 或 `Thieving / Herbalist`（其他 NPC 同理，如 `Thieving / Craftsman`、`Thieving / Fisherman`）；当前卡片右侧变为「已启用」，原按钮位置变成红色 **停止**：农夫 **(494,368)**、草药师 **(493,592)**。`thieving --stop` 先侧栏 45,920 → 选择地点 → 农贸集市 (1197,382)，再由 `stop.buttons` 按当前存档动作选择对应停止按钮；未知动作明确拒绝，不盲点。
+- Playbook：`thieving`（侧栏 → 连点 6 次 `进食` 补血 → 选地点 → 农贸集市 → 当前计划动作开始）。默认自动训练现选 `Farmer`（`train.action_id=Farmer`），`Herbalist` 保留为显式动作但标 `train_exclude:true`，不参与自动选优。旧会话若仍在 `Herbalist`，planner 检测到显式动作不一致后先停止旧动作再切到农夫；其余 NPC/摊位未自动化。
 
 **生火 Firemaking**（侧栏 45,536）
 - 左侧类别图标：原木 **(214,144)**、提灯 **(214,192)**；原木类别下第一屏卡片（x≈400）：普通原木 y≈180、橡木 y≈272、柳木 y≈362、柚木 y≈450（已实测点击选卡，选中卡片变绿）。
 - 选卡后底部绿色 **开始燃烧** 按钮中心 **(1182,948)**（bbox 约 x1034–1330, y925–972）；开始后同位置变为 **停止燃烧**。存档动作 `Firemaking / Teak Log`，停止后空闲。
 - `firemaking` 技能级 playbook 已校准 `NormalLog`/`OakLog`/`WillowLog`/`TeakLog` 四个模板和 `stop`；`Firemaking` 主练方案按官网等级与 XP/h 自动选（当前 41 级选柚木）。更高阶原木在列表下方，待滚动校准。
+
+**星象学 Astrology**（侧栏 45,856）
+- 总览页第一排 5 个星座卡片的绿色 `选择` 按钮中心（y=646）：Deedree x=404、Terra x=712、Ameria x=1020、Ceedyr x=1328、Iridan x=1636。点击后进入星座详情页，再点底部中间 `研究` 按钮 **(1033,916)** 才开始研究（存档 `Astrology / Iridan`）。
+- 研究进行中同位置按钮变为黄色 `研究`；`astrology --stop` 先回星象学页再点 **(1033,916)** 停止，实测空闲。更下面一排星座需要滚动后补模板。
+- `astrology` 技能级 playbook 已校准第一排 5 个 action id 与 stop；`Astrology` 主练方案在 63 级按官网 XP 选 Iridan。
 
 **采矿 Mining**（侧栏 45,632）
 - 四列矿石卡片，绿色 `开始采矿` 按钮（真实中心）：第一行 石头 (387,539)、陶土 (642,539)、**铜矿石 (897,539)**、符文精华 (1152,539)；第二行 铁矿石 (387,971)、黄宝石矿脉 (642,971)、银矿石 (897,971)、煤炭 (1152,971)。
@@ -121,7 +126,7 @@
 - 有了自动存档校验后，`runner.js tick` 已实测跑通：`cooking:Perch`（Cooking/Perch）→ 达标 `cooking --stop` → 空闲；`fishing:RawPerch`（Fishing/Dock Waters）→ 生料达标 `fishing --stop` → 空闲。
 - **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`ranged --stop`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`ranged --equip` 整套实测（见上「仓库/银行」）；`smithing --stop`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `fletching --stop`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`fletching:HeadlessArrows` → `fletching --stop` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `fletching --stop` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `smithing --stop` / `fletching --stop`。
 - **本轮（去 blocked 改造）新实测**：`cutting:NormalLog`→`Woodcutting/Normal Tree`、`cutting:OakLog`→`Woodcutting/Oak Tree`、`cutting --stop`→空闲、`mining:CopperOre`→`Mining/Copper Ore`、`mining --stop`→空闲、`fletching:NormalBow`→`Fletching/Normal Bow`、`ranged:Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`fletching:CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`fletching:ArrowShaft`→`Fletching/Arrow Shaft`、`fletching:HeadlessArrows`→`Fletching/Headless Arrow`、`smithing:CopperArrowtips`→`Smithing/Copper Arrowtips`、`smithing:CopperBar`→`Smithing/Copper Bar`、`smithing --stop`/`fletching --stop`→空闲、`ranged --equip`→箭袋 ×128→×313。一次真实 `runner.js tick` 完整跑通 **fletching --stop → ranged --equip → 开战**（3 动作，全 OK；后升级为动态 `ranged`）。
-- **扒窃与枫树新实测（2026-12-28）**：`thieving` → `Thieving / Herbalist`（扒窃页默认海滨港；选农贸集市后点草药师开始；开始前连点进食把 164/370 补到 370/370）；`thieving --stop` → 空闲；`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
+- **扒窃与枫树实测（2026-12-28）**：历史实测 `thieving` → `Thieving / Herbalist`，`thieving --stop` → 空闲，`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。之后按真实期望收益把自动训练改为农夫：Lv42、隐匿约 82 时农夫成功率约 66.2%、约 12,837 XP/h，草药师约 53.85%、约 12,844 XP/h，经验基本持平但农夫失败率、最大伤害和食物消耗更低。农夫开始按钮由截图定位为 (494,368)；`Herbalist` 仍可显式选择。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
 - **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`fletching:NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
@@ -140,5 +145,5 @@
 - 配方网格位置固定，但新增/解锁分类可能改变列表高度；跨版本先截一张图确认。
 - 数量输入（一次做多少）和「设置停止条件」对话框未校准；当前靠库存水位 + `smithing --stop` / `fletching --stop` 控制产量。
 - 选怪已数据驱动：`ranged` 依据官网游戏数据算出的最优安全怪覆盖所有有怪战斗区域（由 `game_data_driver.LAYOUT` 映射 UI）；食物槽成品切换仍靠用户在战斗页弹窗选择。`ranged --stop` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
-- 采集/制造链已校准：伐木（普通树/橡树/枫树）、扒窃（农贸集市草药师）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方/NPC 未校准，需要时按上表方式截图补。
+- 采集/制造链已校准：伐木（普通树/橡树/枫树）、扒窃（农贸集市农夫/草药师）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方/NPC 未校准，需要时按上表方式截图补。
 - 战斗食物弹窗（本轮手动切到 Perch 用过）：点食物槽/底部食物区域弹出 `选择食物` 列表（鲤鱼 y≈735、鸡肉 y≈805、**鲈鱼 y≈885**、鲭鱼 y≈952、狗鱼 y≈1020，x≈900）；点 `鲈鱼` 后存档 `food.default` 变为 Perch（实测）。

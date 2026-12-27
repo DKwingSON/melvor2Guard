@@ -745,9 +745,99 @@
       "handler": "thieving",
       "_dynamic": true,
       "actions": {
+        "Farmer": {
+          "label": "农贸集市·农夫（稳挂机）",
+          "item": null,
+          "match": [
+            "Farmer"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1197,
+                382
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                494,
+                368
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
         "Herbalist": {
           "label": "农贸集市·草药师",
           "item": null,
+          "train_exclude": true,
           "match": [
             "Herbalist"
           ],
@@ -864,13 +954,23 @@
           {
             "op": "click",
             "xy": [
-              493,
-              592
+              494,
+              368
             ],
             "wait": 0.6
           }
         ],
-        "label": "扒窃页·农贸集市·草药师→停止（先切到该地点再点卡片停止）"
+        "buttons": {
+          "Farmer": [
+            494,
+            368
+          ],
+          "Herbalist": [
+            493,
+            592
+          ]
+        },
+        "label": "扒窃页·农贸集市·按当前动作停止（先切到该地点再点卡片停止）"
       }
     },
     "ranged": {
@@ -1290,6 +1390,200 @@
               948
             ],
             "wait": 0.4
+          }
+        ]
+      }
+    },
+    "astrology": {
+      "label": "星象学（技能级 playbook）",
+      "skill": "Astrology",
+      "expect_entity": "Astrology",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "Deedree": {
+          "label": "狄德利（Deedree）",
+          "item": null,
+          "match": [
+            "Deedree"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                856
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                404,
+                646
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1033,
+                916
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "Terra": {
+          "label": "泰拉（Terra）",
+          "item": null,
+          "match": [
+            "Terra"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                856
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                712,
+                646
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1033,
+                916
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "Ameria": {
+          "label": "艾美利亚（Ameria）",
+          "item": null,
+          "match": [
+            "Ameria"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                856
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1020,
+                646
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1033,
+                916
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "Ceedyr": {
+          "label": "塞迪尔（Ceedyr）",
+          "item": null,
+          "match": [
+            "Ceedyr"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                856
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1328,
+                646
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1033,
+                916
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "Iridan": {
+          "label": "艾丽丹（Iridan）",
+          "item": null,
+          "match": [
+            "Iridan"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                856
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1636,
+                646
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1033,
+                916
+              ],
+              "wait": 0.6
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              856
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1033,
+              916
+            ],
+            "wait": 0.5
           }
         ]
       }

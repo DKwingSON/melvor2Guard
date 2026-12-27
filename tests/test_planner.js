@@ -83,7 +83,7 @@ function legacyAction(a) {
   if (a.playbook === 'cooking') {
     return ({ Perch: 'cook_Perch', Mackerel: 'cook_Mackerel', Beef: 'cook_Beef' })[a.item] || 'cooking';
   }
-  if (a.playbook === 'thieving') return 'train_Thieving_Herbalist';
+  if (a.playbook === 'thieving') return 'train_Thieving_' + (a.action_id || 'Auto');
   return a.playbook;
 }
 
@@ -146,7 +146,7 @@ function test_plan_integrity() {
   assert.ok(!tr.tiers, 'hardcoded monster tiers must be removed');
   assert.ok(PBS[tr.playbook]);
   assert.deepEqual(Object.keys(PBS).sort(),
-    ['cooking', 'cutting', 'firemaking', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
+    ['astrology', 'cooking', 'cutting', 'firemaking', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
     'ui_map.playbooks must contain only skill-level playbooks');
   for (const [name, pb] of Object.entries(PBS)) {
     assert.ok(pb.handler && pb.skill, `skill playbook ${name} needs handler + skill`);
@@ -491,6 +491,13 @@ function test_supply_fallback() {
 }
 
 function test_thieving_plan_trains_and_falls_back_to_maple() {
+  assert.equal(PLANS.skills.Thieving.train.action_id, 'Farmer');
+  assert.ok(PBS.thieving.actions.Farmer, 'Farmer action must be calibrated');
+  assert.equal(PBS.thieving.actions.Farmer.train_exclude, undefined);
+  assert.equal(PBS.thieving.actions.Herbalist.train_exclude, true,
+    'Herbalist stays available but must not win automatic training selection');
+  assert.deepEqual(PBS.thieving.stop.buttons.Farmer, [494, 368]);
+  assert.deepEqual(PBS.thieving.stop.buttons.Herbalist, [493, 592]);
   const goals = {
     target: 'Thieving', target_level: 60, start_level: 41, start_xp: 41511.81,
     fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog', label: '砍枫树' },
@@ -499,12 +506,22 @@ function test_thieving_plan_trains_and_falls_back_to_maple() {
   let st = baseState();
   st.skills.Thieving = { level: 41, xp: 41511.81 };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_Herbalist',
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_Farmer',
     JSON.stringify(d));
+  assert.equal(d.action.action_id, 'Farmer');
   assert.equal(d.goal.target, 'Thieving');
   assert.equal(d.goal.target_level, 60);
 
+  // The old Herbalist action is still Thieving in the save, but the skill
+  // playbook now pins Farmer; stop the old action and queue Farmer instead.
   st.active = { entity: 'Thieving', action: 'Herbalist' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_thieving',
+    JSON.stringify(d));
+  assert.equal(legacyAction(d.pending), 'train_Thieving_Farmer');
+  assert.equal(d.pending.action_id, 'Farmer');
+
+  st.active = { entity: 'Thieving', action: 'Farmer' };
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'busy_ok' && d.message.includes('正在训练目标技能'), JSON.stringify(d));
 
@@ -645,8 +662,20 @@ function test_skill_playbook_resolution_engine() {
   st.skills.Thieving = { level: 42, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Thieving');
-  assert.deepEqual(pb.match, ['Herbalist']);
-  assert.equal(skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, st).expect_idle, true);
+  assert.deepEqual(pb.match, ['Farmer'], 'Herbalist is train_exclude; default train picks Farmer');
+  pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train', action_id: 'Herbalist' }, st);
+  assert.deepEqual(pb.match, ['Herbalist'], 'Herbalist remains available when explicitly requested');
+  const stopState = structuredClone(st);
+  stopState.active = { entity: 'Thieving', action: 'Herbalist' };
+  let stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
+  assert.equal(stopPb.expect_idle, true);
+  assert.deepEqual(stopPb.steps[stopPb.steps.length - 1].xy, [493, 592]);
+  stopState.active = { entity: 'Thieving', action: 'Farmer' };
+  stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
+  assert.deepEqual(stopPb.steps[stopPb.steps.length - 1].xy, [494, 368]);
+  stopState.active = { entity: 'Thieving', action: 'UnknownNpc' };
+  assert.throws(() => skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState),
+    /未配置当前动作 UnknownNpc 的停止按钮/);
 
   pb = skillPlaybooks.resolve(UI, 'cooking', { intent: 'produce', item: 'Beef' }, st);
   assert.deepEqual(pb.match, ['Beef']);
@@ -667,6 +696,12 @@ function test_skill_playbook_resolution_engine() {
   assert.equal(pb.expect_entity, 'Firemaking');
   assert.deepEqual(pb.match, ['Teak Log'], 'lv41 should pick Teak (highest calibrated XP/h)');
   assert.equal(skillPlaybooks.resolve(UI, 'firemaking', { intent: 'stop' }, st).expect_idle, true);
+
+  st.skills.Astrology = { level: 63, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'astrology', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Astrology');
+  assert.deepEqual(pb.match, ['Iridan']);
+  assert.equal(skillPlaybooks.resolve(UI, 'astrology', { intent: 'stop' }, st).expect_idle, true);
 
   const uiEquip = structuredClone(UI);
   uiEquip.consumableChoice = {
