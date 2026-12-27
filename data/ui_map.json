@@ -2951,6 +2951,106 @@
           ]
         }
       }
+    },
+    "attack": {
+      "label": "攻击（技能级 playbook：戳刺姿态）",
+      "skill": "Attack",
+      "expect_entity": "Combat",
+      "handler": "combat",
+      "_dynamic": true,
+      "recommend_skill": "Attack",
+      "require_weapon_kind": "melee",
+      "train_stance_xy": [
+        315,
+        755
+      ],
+      "train_stance_label": "戳刺姿态",
+      "stop": {
+        "label": "脱战（逃离战斗）",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              116
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.6
+          }
+        ]
+      }
+    },
+    "strength": {
+      "label": "力量（技能级 playbook：劈砍姿态）",
+      "skill": "Strength",
+      "expect_entity": "Combat",
+      "handler": "combat",
+      "_dynamic": true,
+      "recommend_skill": "Strength",
+      "require_weapon_kind": "melee",
+      "train_stance_xy": [
+        448,
+        755
+      ],
+      "train_stance_label": "劈砍姿态",
+      "stop": {
+        "label": "脱战（逃离战斗）",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              148
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.6
+          }
+        ]
+      }
+    },
+    "magic": {
+      "label": "魔法（技能级 playbook：法师武器与当前法术）",
+      "skill": "Magic",
+      "expect_entity": "Combat",
+      "handler": "combat",
+      "_dynamic": true,
+      "recommend_skill": "Magic",
+      "require_weapon_kind": "magic",
+      "stop": {
+        "label": "脱战（逃离战斗）",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              276
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.6
+          }
+        ]
+      }
     }
   }
 }

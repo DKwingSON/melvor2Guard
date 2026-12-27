@@ -14,6 +14,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const weaponTypes = require('./weapon_types');
 
 const SKILL_ACTIONS = path.join(__dirname, 'game_data', 'skill_actions.json');
 let skillActionsCache = null;
@@ -158,6 +159,18 @@ function selectTrainAction(meta, state) {
 function resolveCombat(uiMap, name, meta, request, st) {
   const intent = request.intent || 'run';
   if (intent === 'stop') return stopPlaybook(meta, name, st);
+  if (meta.require_weapon_kind) {
+    const weapon = String(((((st || {}).equipment || {}).Equipment || {}).Weapon) || '');
+    const type = weaponTypes.weaponTypeOf(weapon);
+    const ok = meta.require_weapon_kind === 'magic'
+      ? weaponTypes.isMagicWeapon(weapon)
+      : weaponTypes.isMeleeWeapon(weapon);
+    if (!ok) {
+      const need = meta.require_weapon_kind === 'magic' ? '法杖或魔杖（Staff/Wand）' : '近战武器';
+      throw new Error(`${name} 需要 ${need}；当前武器 ${weapon || '空'}（类型 ${type || '未知'}）。` +
+        '守卫不会自动切换非消耗装备，请先在游戏内手动切换到对应 Loadout。');
+    }
+  }
   if (intent === 'equip') {
     const gameDataDriver = require('./game_data_driver');
     const choice = uiMap.consumableChoice || null;
@@ -193,16 +206,29 @@ function resolveCombat(uiMap, name, meta, request, st) {
     return concreteFromEntry(meta, name, meta.train_fixed, meta.actions[meta.train_fixed]);
   }
   const gameDataDriver = require('./game_data_driver');
-  let out = uiMap.rangedRecommendation || null;
+  const recommendSkill = meta.recommend_skill || 'Ranged';
+  let out = recommendSkill === 'Ranged' ? (uiMap.rangedRecommendation || null) : null;
   if (!out) {
     try {
-      out = require('./recommend_monster').recommend('Ranged', st);
+      out = require('./recommend_monster').recommend(recommendSkill, st, false, {
+        area_categories: meta.area_categories || ['Combat Areas'],
+        area_ids: meta.area_ids || ['GolbinForest', 'CorruptedFarmlands'],
+      });
     } catch (e) {
-      throw new Error(`Ranged 推荐计算失败：${e.message || e}`);
+      throw new Error(`${recommendSkill} 推荐计算失败：${e.message || e}`);
     }
   }
-  if (!out || !out.best) throw new Error('官方模拟没有给出可用的 Ranged 训练目标');
+  if (out && out.best && out.best.area_category &&
+      !(meta.area_categories || ['Combat Areas']).includes(out.best.area_category)) {
+    throw new Error(`${recommendSkill} 推荐区域 ${out.best.area_name}（${out.best.area_category}）` +
+      '不在当前已校准的区域类别内');
+  }
+  if (!out || !out.best) throw new Error(`官方模拟没有给出可用的 ${recommendSkill} 训练目标`);
   const pb = gameDataDriver.buildTrainPlaybook(out.best, meta);
+  if (meta.skill && meta.skill !== 'Ranged') {
+    pb.label = pb.label.replace(/^远程/, meta.label || meta.skill);
+    pb.source = { ...(pb.source || {}), skill: meta.skill };
+  }
   let insertAt = 0;
   if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
     const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&

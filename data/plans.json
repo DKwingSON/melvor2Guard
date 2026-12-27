@@ -402,24 +402,28 @@
     "Attack": {
       "label": "攻击",
       "train": {
-        "label": "攻击（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "攻击",
+        "playbook": "attack",
+        "stop_playbook": "attack",
+        "manual": false,
         "actions": [
-          "Attack"
+          "Combat"
         ],
-        "hint": "攻击（Attack）需要近战武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout2 有 SteelSword 等近战装备，需用户在游戏内手动装备近战武器后才可按近战姿态训练；近战姿态/开战 playbook 尚未校准，保持 manual。"
+        "hint": "attack 按当前装备用官网 Attack 模拟动态选怪，并在开战后点「戳刺」姿态 (315,755)；实测戳刺只给 Attack/Hitpoints XP。需要当前 Weapon 为近战武器（运行时按官网武器类型校验，非近战会明确报错）；守卫不会自动切换非消耗装备，当前是弓时请先在游戏内手动切到近战 Loadout。"
       },
       "supplies": []
     },
     "Strength": {
       "label": "力量",
       "train": {
-        "label": "力量（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "力量",
+        "playbook": "strength",
+        "stop_playbook": "strength",
+        "manual": false,
         "actions": [
-          "Strength"
+          "Combat"
         ],
-        "hint": "力量（Strength）需要近战武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout2 有 SteelSword 等近战装备，需用户在游戏内手动装备近战武器后才可按近战姿态训练；近战姿态/开战 playbook 尚未校准，保持 manual。"
+        "hint": "strength 按当前装备用官网 Strength 模拟动态选怪，并在开战后点「劈砍」姿态 (448,755)；实测劈砍给 Strength（并附带部分 Attack）与 Hitpoints XP。需要当前 Weapon 为近战武器（运行时校验）；守卫不会自动切换非消耗装备，请先手动切到近战 Loadout。"
       },
       "supplies": []
     },
@@ -454,12 +458,14 @@
     "Magic": {
       "label": "魔法",
       "train": {
-        "label": "魔法（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "魔法",
+        "playbook": "magic",
+        "stop_playbook": "magic",
+        "manual": false,
         "actions": [
-          "Magic"
+          "Combat"
         ],
-        "hint": "魔法（Magic）需要魔法武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout1 有 WaterWand，需用户在游戏内手动装备魔法武器并选择法术后再训练；魔法战斗 playbook 尚未校准，保持 manual。"
+        "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。守卫不会自动切换非消耗装备，请先手动切到魔法 Loadout。"
       },
       "supplies": []
     },
@@ -511,7 +517,7 @@
         "actions": [
           "Ranching"
         ],
-        "hint": "畜牧（Ranching）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "畜牧为被动技能：动物每小时自动产出资源并给 Ranching XP（实测 03:20:48 被动 +105.41 XP 与 Wool/Milk/RawBeef/Cowhide/Fertiliser 入库），购买动物另有即时 XP；没有可循环的训练动作/停止按钮，因此保持 manual，由动物被动升级。"
       },
       "supplies": []
     },

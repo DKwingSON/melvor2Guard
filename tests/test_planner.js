@@ -806,6 +806,32 @@ function test_skill_playbook_resolution_engine() {
   assert.equal(PLANS.skills.Farming.train.manual, true,
     'Farming stays manual until the multi-hour growth cycle can be automated');
 
+  st.equipment.Equipment.Weapon = 'SteelSword';
+  pb = skillPlaybooks.resolve(UI, 'attack', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.ok(pb.label.includes('戳刺姿态'), pb.label);
+  assert.ok(pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 315 && s.xy[1] === 755), 'Attack must select the Stab stance');
+  pb = skillPlaybooks.resolve(UI, 'strength', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.ok(pb.label.includes('劈砍姿态'), pb.label);
+  assert.ok(pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 448 && s.xy[1] === 755), 'Strength must select the Slash stance');
+  st.equipment.Equipment.Weapon = 'WillowBow';
+  assert.throws(() => skillPlaybooks.resolve(UI, 'attack', { intent: 'train' }, st),
+    /需要 近战武器/, 'a bow must not silently "train Attack" as Ranged');
+  assert.equal(skillPlaybooks.resolve(UI, 'attack', { intent: 'stop' }, st).expect_idle, true,
+    'stop must still work with the wrong weapon');
+  st.equipment.Equipment.Weapon = 'WaterWand';
+  pb = skillPlaybooks.resolve(UI, 'magic', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.ok(pb.label.includes('魔法'), pb.label);
+  assert.equal(skillPlaybooks.resolve(UI, 'magic', { intent: 'stop' }, st).expect_idle, true);
+  st.equipment.Equipment.Weapon = 'SteelSword';
+  assert.throws(() => skillPlaybooks.resolve(UI, 'magic', { intent: 'train' }, st),
+    /需要 法杖或魔杖/, 'melee gear must not silently "train Magic"');
+  st.equipment.Equipment.Weapon = 'NormalBow';
+
   st.skills.Firemaking = { level: 41, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Firemaking');
@@ -1186,6 +1212,14 @@ function test_runner_verify_requires_exact_ammo_and_preserves_other_equipment() 
   assert.ok(xpCheck[1].includes('Farming XP +77.25'), xpCheck[1]);
   xpCheck = runner.verify({ expect_skill_xp: 'Farming' }, xpAfter, xpAfter);
   assert.equal(xpCheck[0], false, 'unchanged XP must not count as a successful instant action');
+
+  const wrongMonster = runner.verify(
+    { expect_entity: 'Combat', match: ['Scarecrow'] },
+    { active: { entity: 'Thieving', action: 'Herbalist' } },
+    { active: { entity: 'Combat', action: 'Giant Chicken' } });
+  assert.equal(wrongMonster[0], false,
+    'the right entity with the wrong action must not be accepted as a verified monster');
+  assert.ok(wrongMonster[1].includes('动作名不符'), wrongMonster[1]);
 }
 
 async function test_icon_templates_pick_only_the_identified_item() {
