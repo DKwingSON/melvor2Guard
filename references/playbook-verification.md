@@ -14,7 +14,7 @@
 | Hunting / `hunting` | ✅ 2/2 | 02:04:13 `WildChicken` → `Hunting / Wild Chicken` OK；02:04:30 stop → 空闲 OK | 02:04:39 `WildChicken` OK；02:04:49 stop → 空闲 OK | 灌木地·野鸡；消耗圈套陷阱（BasicSnare），缺补给链 |
 | Woodcutting / `cutting` | ✅ 2/2 | 02:10:22 `MapleLog` → `Woodcutting / Maple Tree` OK；02:10:30 stop → 空闲 OK | 02:10:40 `MapleLog` OK；02:10:51 stop → 空闲 OK | Normal/Oak/Maple 模板；本次用 MapleLog 验证 |
 | Mining / `mining` | ✅ 2/2 | 02:11:00 `CopperOre` → `Mining / Copper Ore` OK；02:11:10 stop → 空闲 OK | 02:11:20 `CopperOre` OK；02:11:30 stop → 空闲 OK | 仅 CopperOre |
-| Fishing / `fishing` | 待双轮复核 | 历史实测 | — | DockWaters / WindsweptShores |
+| Fishing / `fishing` | ❌ 需修复 | 02:12:09 `RawPerch` 实际启动 `Fishing / Sea Edge`（不是 Dock Waters），仅因实体正确被放过；`stop` → 空闲 OK | 未继续 | 新 Fishing 界面变成地点→当前钓点，旧 `(960,150)`+开始按钮会启动该地点当前子钓点；需要重新校准并选到 Dock Waters 后再双轮 |
 | Cooking / `cooking` | 待双轮复核 | 历史实测 | — | Perch / Mackerel / Beef |
 | Smithing / `smithing` | 待双轮复核 | 历史实测 | — | CopperBar / CopperArrowtips |
 | Fletching / `fletching` | 待双轮复核 | 历史实测 | — | ArrowShaft / HeadlessArrows / CopperArrows / NormalBow |
