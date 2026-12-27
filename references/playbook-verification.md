@@ -12,6 +12,7 @@
 | Herblore / `herblore` | ✅ 2/2 | 01:57:32 `MiningPotionP1A` → `Herblore / Mining Potion P1-A` OK；01:57:40 stop → 空闲 OK | 01:57:49 `MiningPotionP1A` OK；01:58:00 stop → 空闲 OK | 技能药水·采矿药水P1-A；缺原料补给链 |
 | Beastcrafting / `beastcrafting` | ✅ 2/2 | 02:01:02 `RabbitFootNecklace` → `Beastcrafting / Rabbit Foot Necklace` OK；02:01:09 stop → 空闲 OK | 02:01:19 `RabbitFootNecklace` OK；02:01:29 stop → 空闲 OK | 野兽配饰·兔脚项链；缺原料补给链 |
 | Hunting / `hunting` | ✅ 2/2 | 02:04:13 `WildChicken` → `Hunting / Wild Chicken` OK；02:04:30 stop → 空闲 OK | 02:04:39 `WildChicken` OK；02:04:49 stop → 空闲 OK | 灌木地·野鸡；消耗圈套陷阱（BasicSnare），缺补给链 |
+| Hitpoints / hitpoints | ✅ 2/2 | 02:08:00 Combat / Jack O Lantern OK；02:08:19 stop → 空闲 OK | 02:08:30 Combat / Jack O Lantern OK；02:08:49 stop → 空闲 OK | 复用远程战斗流程；不切换装备 |
 | Woodcutting / `cutting` | 待双轮复核 | 历史实测（迁移前） | — | 现有 Normal/Oak/Maple 模板，待 MCP 两轮复核 |
 | Mining / `mining` | 待双轮复核 | 历史实测 | — | 仅 CopperOre |
 | Fishing / `fishing` | 待双轮复核 | 历史实测 | — | DockWaters / WindsweptShores |
@@ -23,7 +24,6 @@
 | Attack | 未建 playbook | — | — | manual |
 | Strength | 未建 playbook | — | — | manual |
 | Defence | 未建 playbook | — | — | manual |
-| Hitpoints | 未建 playbook | — | — | manual |
 | Magic | 未建 playbook | — | — | manual |
 | Prayer | 未建 playbook | — | — | manual |
 | Slayer | 未建 playbook | — | — | manual |
