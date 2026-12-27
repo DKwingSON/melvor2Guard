@@ -68,9 +68,21 @@ python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --th
 - 摘要/状态在 `scripts/runner.py` 的 `build_summary`/`append_history`/`refresh_decision_view` 维护：`state/summary.md` 每轮覆盖，`state/history.md` 追加并保留最近 500 行。
 - Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。**
 
+## 仓库 skills（独立操作入口，自动加载）
+
+| Skill | 职责 |
+|---|---|
+| [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询进度与状态 |
+| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时巡检并保存汇报 |
+| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改完整目标 |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停计划任务、清理目标 |
+| [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时真实执行 tick/playbook/截图 |
+| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
+| [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |
+| [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网数据同步与 Ranged 选怪评估 |
+
 ## 相关文档
 
-- [.agents/skills/melvor-guard/SKILL.md](.agents/skills/melvor-guard/SKILL.md)：本仓库专用 skill（进度查询 / guard 模式控制的交互入口，自动加载）
 - [references/manual.md](references/manual.md)：完整使用手册（流程、判定、补给树、排障）
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准

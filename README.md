@@ -26,7 +26,7 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 | `data/` | `plans.json`（方案与阈值）、`ui_map.json`（playbook 步骤）、`skills.json`（技能元数据） |
 | `references/` | 完整手册、巡检模板、方案编写、UI 校准、存档机制与巡检流程说明 |
 | `tests/` | 离线决策回归测试 |
-| `.agents/skills/` | 仓库专用 `melvor-guard` skill 与外部 skill；`skills-lock.json` 记录锁定来源 |
+| `.agents/skills/` | 仓库专用操作 skills（见下方列表）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `state/` | 运行时生成的状态、日志、截图、临时目标与巡检记录（gitignore，不手改） |
 | `references/report-template.md` | 进度巡检汇报的固定四段模板，被定时任务、脚本与文档直接引用 |
 | `state/hourly_reports.jsonl` | 进度巡检记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.py` 自动追加） |
@@ -44,12 +44,24 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 - **坐标脆弱**：点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`，分辨率、UI 或游戏版本变化后需重新校准。
 - **推送需确认**：可本地提交，但所有 `git push` 必须由用户手动确认。
 
+## 仓库 skills
+
+| Skill | 职责 |
+|---|---|
+| [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询进度与状态 |
+| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时巡检并保存汇报 |
+| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改完整目标 |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停计划任务、清理目标 |
+| [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时真实执行 tick/playbook/截图 |
+| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
+| [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |
+| [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网数据同步与 Ranged 选怪评估 |
+
 ## 文档导航
 
 - [AGENTS.md](AGENTS.md)：开发与协作约束、常用命令、代码地图
 - [references/manual.md](references/manual.md)：完整使用手册（判定流程、补给树、排障）
 - [references/report-template.md](references/report-template.md)：进度巡检汇报模板
-- [.agents/skills/melvor-guard/SKILL.md](.agents/skills/melvor-guard/SKILL.md)：进度查询与 guard 模式控制的交互入口
 - [references/plan-authoring.md](references/plan-authoring.md)：方案与 playbook 配置
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制

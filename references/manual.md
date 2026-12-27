@@ -1,9 +1,3 @@
----
-name: melvor-idle-trainer
-description: 为 Melvor Idle 2（梅尔沃放置 2）查询进度并运行“目标等级 + 保底任务”的 guard 模式。用户问进度时用 runner.py status 读存档报告当前动作、当前阶段/目标等级/XP 进度、技能总等级进度与补给水位；用户要求练某技能时，必须先确认主练技能、目标等级、达标后的保底任务（持续执行某个 playbook / 维持某条补料规则 / 再练另一个技能直到最终保底），用 runner.py set-goals <技能> --to <等级> --then ... 写入，缺任一项会拒绝写入。之后 Windows 计划任务每 5 分钟触发一次 tick（install-scheduler，独立运行），读本地存档判断当前在干嘛（不靠截图），空闲时按官网配方自动补齐耗材再练目标技能（远程按 melvor2.com 官网游戏数据 + 存档实时算最优可挂机怪物并自动开战、战前自动进食；没食物自动烹饪/钓鱼）；达到目标等级后自动停掉旧训练并进入保底任务。每轮摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。缺料全链自愈：缺箭→造箭；缺无头箭→缺箭杆→缺原木自动伐木；缺铜制箭头→缺铜锭→缺铜矿石自动采矿；缺羽毛自动打巨型鸡；缺弓自动做普通弓。用于用户问"现在在干嘛 / 进度多少"、说"我要练远程到 60 级然后……"、启动/修改/停止 guard 模式或询问 guard 模式状态时。
-agent_created: true
----
-
 # Melvor Idle 2 guard 模式（目标等级 + 保底任务）
 
 guard 模式目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标并启动 guard 模式；之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
@@ -171,7 +165,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 ## 六、版本管理
 
-- 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
+- 本仓库即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
 - **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。所有 `git commit` 必须按语义整理并拆分：同一语义的改动（同一功能、修复或文档主题）合并为一个完整提交，不同语义的改动拆成多个提交，不混入无关改动；暂存时精确选择对应文件或片段（如 `git add <path>`），不要无差别 `git add -A`。
 - 跟踪：`scripts/*.py`、`data/*.json`、`references/*.md`、`tests/*.py`、`AGENTS.md`、`README.md`、`.gitignore`、`.gitattributes`（统一 LF）。
 - 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd` 与 `scripts/run_tick_hidden.vbs`（`install-scheduler` 生成，运行时自定位仓库根，不含本机绝对路径）、`__pycache__/`。
