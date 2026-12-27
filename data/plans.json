@@ -525,12 +525,15 @@
     "Crafting": {
       "label": "制造",
       "train": {
-        "label": "制造（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "制造（技能级 playbook：当前训练硬质皮革长裤）",
+        "playbook": "crafting",
+        "stop_playbook": "crafting",
+        "manual": false,
+        "item": "HardLeatherChaps",
         "actions": [
           "Crafting"
         ],
-        "hint": "制造（Crafting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "crafting 已校准皮革盔甲类别下的 HardLeatherChaps（硬质皮革长裤，皮革×6）与停止；其他配方类别/卡片需补 actions 模板；训练消耗皮革，缺料补给链尚未接入。"
       },
       "supplies": []
     },

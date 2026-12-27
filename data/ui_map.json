@@ -1666,6 +1666,76 @@
           }
         ]
       }
+    },
+    "crafting": {
+      "label": "制造（技能级 playbook）",
+      "skill": "Crafting",
+      "expect_entity": "Crafting",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "HardLeatherChaps": {
+          "label": "硬质皮革长裤（HardLeatherChaps）",
+          "item": "HardLeatherChaps",
+          "match": [
+            "Hard Leather Chaps"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                728
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                330,
+                259
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                638,
+                726
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1313,
+                988
+              ],
+              "wait": 0.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              728
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1661,
+              731
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
     }
   }
 }
