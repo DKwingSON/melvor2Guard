@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -17,6 +18,36 @@ sys.path.insert(0, HERE)
 import core
 
 DATA_DIR = os.path.join(HERE, 'game_data')
+
+
+def find_node():
+    """Locate the Node.js runtime without relying solely on PATH.
+
+    Scheduled tasks may start with a stale or minimal PATH, so also check an
+    explicit override, a repo-local runtime, and the standard Windows install
+    locations before giving up.
+    """
+    cands = []
+    override = os.environ.get('MELVOR_NODE')
+    if override:
+        cands.append(override)
+    root = os.path.dirname(HERE)
+    cands += [os.path.join(root, 'node', 'node.exe'),
+              os.path.join(root, 'tools', 'node', 'node.exe')]
+    which = shutil.which('node')
+    if which:
+        cands.append(which)
+    for env_name in ('ProgramFiles', 'ProgramFiles(x86)'):
+        base = os.environ.get(env_name)
+        if base:
+            cands.append(os.path.join(base, 'nodejs', 'node.exe'))
+    local = os.environ.get('LOCALAPPDATA')
+    if local:
+        cands.append(os.path.join(local, 'Programs', 'nodejs', 'node.exe'))
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    return None
 
 
 def official_tables():
@@ -54,7 +85,10 @@ def recommend(target='Ranged', state=None, verbose=False):
         'food': (st.get('food') or {}).get('default'),
         'known_monsters': read_known_monsters(d, monster_ids, area_ids),
     }
-    r = subprocess.run(['node', os.path.join(HERE, 'choose_monster.mjs')],
+    node = find_node()
+    if not node:
+        raise RuntimeError('未找到 Node.js 运行时：请安装 Node.js LTS，或设置 MELVOR_NODE 指向 node.exe')
+    r = subprocess.run([node, os.path.join(HERE, 'choose_monster.mjs')],
                        input=json.dumps(inp), capture_output=True, text=True, encoding='utf-8')
     if r.returncode != 0:
         raise RuntimeError('choose_monster.mjs failed: ' + r.stderr[:500])
