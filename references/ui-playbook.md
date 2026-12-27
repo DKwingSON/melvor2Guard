@@ -2,14 +2,14 @@
 
 > **Agent 操作入口已改为 MCP 工具。** 本文用于内部实现与坐标校准；文中的 `node scripts/...` 命令只是内部/人工应急用法，不应作为 Agent 的操作方式（预演用 MCP `melvor_preview`，真实单次执行用 `melvor_playbook_run`）。
 
-> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（当前 18 个，以 `data/ui_map.json` 为准）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
+> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（当前列表以 `data/ui_map.json` 为准）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
 
 ## 1. 截屏与输入（锁屏可用，已实测）
 
 - 窗口：标题含 `Melvor`，矩形 `(0,0,1920,1080)`；`scripts/winio.js` 已封装。
 - 截屏：`PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)`。**锁屏/被 LogonUI 遮挡时可能抓到画面**（实测 `LogonUI.exe` 存在时可用），但游戏窗口被其他窗口遮挡时可能整张返回黑色，不能把截屏可用当作必然条件；普通 `ImageGrab` 只会抓到前景/锁屏壁纸。自动流程不得仅靠截屏像素执行关键动作。
 - 输入：`PostMessage` 的 `WM_MOUSEMOVE / WM_LBUTTONDOWN / WM_LBUTTONUP / WM_MOUSEWHEEL / WM_CHAR`，**锁屏时游戏照常处理**，不移动真实鼠标、不抢焦点。
-- `winio` 额外的 op：`type`（`winio.typeText(text)` 逐字 WM_CHAR 到当前聚焦输入框）、`longpress`（按住 1s 打开物品卡片）、`pick_icon`（官方图标模板匹配后点击目标候选格；需 `item` 与 `boxes`，失败即抛错且不点击）、`pick_blue`（旧版颜色启发式，仅作遗留能力，默认 playbook 不再使用）。
+- `winio` 额外的 op：`type`（`winio.typeText(text)` 逐字 WM_CHAR 到当前聚焦输入框）、`longpress`（按住 1s 打开物品卡片）、`rclick`（右键，PostMessage WM_RBUTTONDOWN/WM_RBUTTONUP；实测可打开畜牧动物的右键菜单）、`pick_icon`（官方图标模板匹配后点击目标候选格；需 `item` 与 `boxes`，失败即抛错且不点击）、`pick_blue`（旧版颜色启发式，仅作遗留能力，默认 playbook 不再使用）。
 - 坐标是窗口内像素；`click(x, y)`；滚轮 `wheel(x, y, n)`，`n>0` 向上、`n<0` 向下，每格 -120；`runSteps` 会把多格拆成单格消息逐条发。
   - 滚轮前先 `move` 到列表区域上方（如 `(800,600)`），否则可能滚到别的面板。
 - 查看截图：`node scripts/winio.js shot out.png`，或 `node scripts/runner.js shot`。
@@ -80,7 +80,8 @@
 - 顶部标签可直接点击切换；点地块下的 `自动化` 条会弹出说明（提示购买农场帮工I），再点一次同位置关闭；弹窗打开时不要点地里的 `种植`（会被弹窗遮挡）。
 
 **畜牧 Ranching（勘查中，尚未自动化）**（侧栏 45,438）
-- 围栏视图显示动物与总幸福度/饱食度/舒适度/满足度。点击绵羊（约 **(1580,480)**）打开详情面板，底部 `抚摸` 约 **(1702,789)**（实测不增加 Ranching XP）；右键（`winio` 新增 `rclick` 步骤）弹出菜单只有 `长按赶走动物`，未发现手动收集产物按钮。动物产出基础间隔 3600s（官网数据），观察约 16 分钟 Ranching XP 未变；`围栏管理` 等顶部按钮本次点击未切换视图，需继续校准其坐标或收集机制。当前保持 manual。
+- 顶部子页签按钮中心 y≈90（约 78–118 高）：`围栏管理` **(420,90)**、`购买动物` **(680,90)**、`围栏添加设施` **(890,90)**、`食物、零食和产出` **(1210,90)**、`围栏修正值` **(1460,90)**。`围栏添加设施` 会打开「可用围栏附加设施」弹层（灰烬/钢铁/龙符文支架、夜芦垫料，均需长按购买），再点同一标签关闭；弹层打开时点其他标签只会改变高亮、不会切换内容。`围栏管理` 与 `食物、零食和产出` 都显示同一围栏视图（动物 + 幸福度/饱食度/舒适度/满足度）；右上 `切换围栏` 箭头 (1835,138) 点击未见可见变化（可能只有一个围栏）。
+- 点击绵羊（约 **(1580,480)**）打开详情面板，底部 `抚摸` 约 **(1702,789)**（实测不增加 Ranching XP）；右键（`winio` 的 `rclick` 步骤）弹出菜单只有 `长按赶走动物`，未发现手动收集产物按钮。动物夜晚睡觉（显示 ZZZ），白天可见 3 只（1 羊 2 牛，容量 3/5）。官网数据产出基础间隔 3600s；从 02:33 观察到 03:01（跨整点 03:00）Ranching XP 17728.47 与 Wool 1441 / Milk 263 均未变化，收集触发方式仍未确定。当前保持 manual。
 
 **灵巧 Agility**（侧栏 45,952）
 - 跳跃1 卡片两张路线按钮：简单路径中心 **(834,597)**、高级路径中心 **(1177,597)**（预览区卡片按钮，点击即开始路线）；存档 `Agility / Jump 1`。
