@@ -1,6 +1,6 @@
 ---
 name: melvor-troubleshoot
-description: 只读预演和排查 Melvor Idle 2 guard 的异常与下一步动作。用户问“为什么没动/为什么阻塞/失败原因/下一步会做什么/预演 tick 或某个 playbook/调度器状态是否正常”时使用；运行 status、tick --dry-run、play <name> --dry-run，读取 state/ 日志与 last_fail.png。只读：不真实点击、不改目标/配置/调度器；单纯查询进度用 melvor-status，改方案用 melvor-playbook，启停调度器用 melvor-scheduler，真实执行用 melvor-run。
+description: 只读预演和排查 Melvor Idle 2 guard 的异常与下一步动作。用户问“为什么没动/为什么阻塞/失败原因/下一步会做什么/预演 tick 或某个 playbook”时使用；运行 status、tick --dry-run、play <name> --dry-run，读取 state/ 日志与 last_fail.png。只读：不真实点击、不改目标/配置/调度器；单纯查询进度用 melvor-status，查看调度器状态或启停调度器用 melvor-scheduler，改方案用 melvor-playbook，真实执行用 melvor-run。
 ---
 
 # guard 只读预演与排障
