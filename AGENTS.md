@@ -8,12 +8,12 @@
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）。下文路径均相对仓库根目录。
 - 主循环：`core.read_state()` 只读解析最新 `.sav`（Brotli）→ `planner.decide()` 依据 `data/plans.json` 与 `data/ui_map.json` 决定下一步 → `winio` 用 `PrintWindow` 截图 / `PostMessage` 后台点击游戏窗口 → 等待自动存档刷新并校验结果（每个 tick 最多 3 个动作）→ 写 `state/` 下的状态与摘要。Windows 计划任务每 5 分钟触发一次 `runner.py tick --quiet`。
 - 当前 `data/plans.json` 只包含 `Ranged`、`Fletching`、`Smithing` 三个技能的方案；其中 Ranged 训练由官网同步的游戏数据动态选怪开战（`train_Ranged_auto`）。
-- 文档与代码中的路径均相对仓库根目录；运行态生成的本机绝对路径只出现在被忽略的 `state/` 与 `scripts/run_tick.cmd` 中。
+- 文档、代码与生成的计划任务脚本均使用相对仓库根的路径或运行时自定位；不依赖任何外部 agent 宿主。Windows 计划任务在系统注册信息中保存的启动路径由 Windows 管理，不写入仓库文件。
 
 ## 环境与依赖
 
 - 仅支持 Windows（依赖 `ctypes` 调 `user32`/`gdi32`、`schtasks` 等）。
-- Python 3（本机为 3.13），需要 `brotli`、`Pillow`；`recommend_monster.py` 会调用 PATH 上的 `node` 运行 `choose_monster.mjs`；`sync_game_data.py` 用 `curl` 下载。仓库没有根级 `requirements.txt` / `package.json`，没有构建步骤。
+- Python 3（本机为 3.13），依赖见 `requirements.txt`（`brotli`、`Pillow`）；`recommend_monster.py` 会调用 PATH 上的 `node` 运行 `choose_monster.mjs`；`sync_game_data.py` 优先用 `curl` 下载，失败时回退 `urllib`。可直接使用系统 Python，或在仓库根创建 `.venv` 并安装 `requirements.txt`（生成的计划任务脚本会优先使用仓库内 `.venv`）。没有构建步骤。
 
 ## 常用命令
 
@@ -60,7 +60,7 @@
 - **补料依赖不手写**：`data/plans.json` 里禁止出现 `needs`（或食物 `raw`）；依赖由 `recipe_data.derive_supply_needs()` 从 `scripts/game_data/recipes.json` 的官网配方自动推导（例如 CopperArrows→CopperArrowtips×4 + HeadlessArrows×4；HeadlessArrows→ArrowShaft + Feathers；CopperArrowtips→CopperBar→CopperOre；NormalBow→NormalLog×2 + Bowstring×1）。没有对应 supply 规则的原料（如 Bowstring）视为外部库存；没有配方的产物（Feathers/NormalLog/CopperOre）是叶子。注意：战斗模块里那块 500 条 `costItems`/`provides` JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`），不是制作配方，不能用它推导依赖。
 - **缺料全自动**：所有补给规则都配 playbook，生产依赖由官网配方自动派生；空闲且方案已配置时不应出现 `blocked`（由 `tests/test_planner.py` 保证）。`blocked` 仅剩异常兜底（`no_plan`、`train_manual`、`repeated_failure`、`food_config`、`no_food_route` 等）。
 - **弹药守卫**（Ranged）：箭袋 `Equipment.Ammo` 数量低于 `ammo.min`（200）时，战斗中先 `flee_combat` 再补箭/重装/续练；空闲时有铜箭就 `equip_ammo`，没有就沿 `arrows` 由官网配方派生的依赖链生产。`arrows` 规则只统计 `CopperArrows` + 箭袋，不要混入 Iron/Steel 箭。
-- **运行态不手改**：`state/` 下除校准用的 `state/ui_map.json` 外都是运行时生成物；`scripts/run_tick.cmd` 也是生成的（含本机绝对路径），两者都被 gitignore。
+- **运行态不手改**：`state/` 下除校准用的 `state/ui_map.json` 外都是运行时生成物；`scripts/run_tick.cmd` 也是生成的（运行时自定位仓库根，不含本机绝对路径），两者都被 gitignore。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/游戏版本变化需重新校准（见 `references/ui-playbook.md`）。
 - **动作校验**：点击后 0.8s 内写入的存档可能仍是旧状态，`run_playbook` 会继续等下一次自动存档再判定，不要把它改成"首帧即失败"。
 - 改 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`，通过后再按仓库约定提交（仓库级身份 `bmx18 <bmx18@localhost>`，`main` 分支，`.gitattributes` 统一 LF）。校准截图留在工作区，不进仓库。

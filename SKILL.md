@@ -1,14 +1,14 @@
 ---
 name: melvor-idle-trainer
-description: 为 Melvor Idle 2（梅尔沃放置 2）建立并运行"练单个技能"的自动值守：每次只接收一个目标技能，用 Windows 计划任务每 5 分钟触发一次（install-scheduler，不依赖 WorkBuddy 宿主），读本地存档判断当前在干嘛（不靠截图/图像），空闲时按计划自动补齐耗材（战斗食物、箭矢、熔铜锭、做箭头等）再自动开始练目标技能（远程按 melvor2.com 官网游戏数据 + 存档实时计算最优可挂机怪物并自动开战、战前自动进食；没食物自动烹饪/钓鱼），并把每轮现状摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。**缺料全链自愈、永不自锁**：任一耗材不足都会沿官网配方自动派生的补料链补齐——缺箭→造箭；缺无头箭→缺箭杆→缺原木就自动伐木；缺铜制箭头→缺铜锭→缺铜矿石就自动采矿；缺羽毛就自动去打巨型鸡；缺弓就自动做普通弓。用于用户说"我要练远程 / 帮我挂机练某个技能 / 自动值守补材料 / 起个定时任务盯着游戏"或询问值守状态、停止值守时。
+description: 为 Melvor Idle 2（梅尔沃放置 2）建立并运行"练单个技能"的自动值守：每次只接收一个目标技能，用 Windows 计划任务每 5 分钟触发一次（install-scheduler，独立运行），读本地存档判断当前在干嘛（不靠截图/图像），空闲时按计划自动补齐耗材（战斗食物、箭矢、熔铜锭、做箭头等）再自动开始练目标技能（远程按 melvor2.com 官网游戏数据 + 存档实时计算最优可挂机怪物并自动开战、战前自动进食；没食物自动烹饪/钓鱼），并把每轮现状摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。**缺料全链自愈、永不自锁**：任一耗材不足都会沿官网配方自动派生的补料链补齐——缺箭→造箭；缺无头箭→缺箭杆→缺原木就自动伐木；缺铜制箭头→缺铜锭→缺铜矿石就自动采矿；缺羽毛就自动去打巨型鸡；缺弓就自动做普通弓。用于用户说"我要练远程 / 帮我挂机练某个技能 / 自动值守补材料 / 起个定时任务盯着游戏"或询问值守状态、停止值守时。
 agent_created: true
 ---
 
 # Melvor Idle 2 自动值守（每次只练一个技能）
 
-输入是用户指定的**一个目标技能**（说两个就先问：一次只练一个，先练哪个？）。收到后：写单一目标 → 用脚本安装**每 5 分钟的 Windows 计划任务**（`runner.py install-scheduler`，交互式运行，不依赖 WorkBuddy 宿主）→ 立即预演并汇报。之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
+输入是用户指定的**一个目标技能**（说两个就先问：一次只练一个，先练哪个？）。收到后：写单一目标 → 用脚本安装**每 5 分钟的 Windows 计划任务**（`runner.py install-scheduler`，交互式运行，独立于任何外部 agent 宿主）→ 立即预演并汇报。之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
-所有命令用 `python`（带 `brotli`、`Pillow`）。以下示例默认在仓库的 `scripts/` 目录执行（`python runner.py ...`）；也可在仓库根目录执行（`python scripts/runner.py ...`）。
+所有命令用 `python`（带 `brotli`、`Pillow`；依赖见 `requirements.txt`，可装在仓库根的 `.venv`）。以下示例默认在仓库的 `scripts/` 目录执行（`python runner.py ...`）；也可在仓库根目录执行（`python scripts/runner.py ...`）。
 
 ## 一、用户报出目标技能时的流程
 
@@ -21,8 +21,8 @@ agent_created: true
    - 脚本**不会**安装任何系统计划任务。
 3. **安装/确认 5 分钟 Windows 计划任务**（关键步骤，脚本自己装）：
    `python runner.py install-scheduler`（默认 `--minutes 5 --name MelvorIdleTrainer`；重复执行会覆盖同名任务）
-   - 实际执行：生成 `scripts/run_tick.cmd`（调用当前 Python 跑 `runner.py tick --quiet`，输出追加到 `state/tick.log`），再用 `schtasks /Create /TN MelvorIdleTrainer /SC MINUTE /MO 5` 注册；任务信息记在 `state/scheduler.json`。
-   - 不经过 WorkBuddy Agent Host 自动化（旧 `automation_update` 方案已弃用，最小只能到 1 小时）。
+   - 实际执行：生成自定位的 `scripts/run_tick.cmd`（通过 `%~dp0` 定位仓库根，优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`，跑 `runner.py tick --quiet`，输出追加到 `state/tick.log`），再用 `schtasks /Create /TN MelvorIdleTrainer /SC MINUTE /MO 5` 注册；任务信息以相对路径记在 `state/scheduler.json`。
+   - 直接由 Windows 计划任务触发，不依赖任何外部 agent 宿主或额外的自动化平台。
    - 任务以当前用户交互式运行（锁屏可用；要求用户已登录且未睡眠/关机）。
    - 停用：`python runner.py uninstall-scheduler`；只停操作不清目标：`clear-goals`（任务继续每 5 分钟空跑，只写“未设置目标”摘要）。
 4. **先只读预演**：`python runner.py tick --dry-run`（不点任何东西，只看判定）。
@@ -118,7 +118,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 状态文件都在 `state/`：`goals.json`（单一 `target`）、`scheduler.json`（Windows 计划任务名/分钟数/命令）、`status.json`、`log.jsonl`、`summary.md`（每轮现状摘要，最新一份）、`history.md`（每轮一行历史）、`tick.log`（任务输出日志）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、可选的 `ui_map.json`（校准覆盖）。
 
-计划任务由 `install-scheduler` / `uninstall-scheduler` 通过 `schtasks` 管理；触发后只跑 `runner.py tick --quiet`，不经过 WorkBuddy 宿主，也不依赖 WorkBuddy 是否在运行。
+计划任务由 `install-scheduler` / `uninstall-scheduler` 通过 `schtasks` 管理；触发后只跑 `runner.py tick --quiet`，不依赖任何外部 agent 宿主是否在运行。
 
 ## 四、排障
 
@@ -151,5 +151,5 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
 - **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。所有 `git commit` 必须按语义整理并拆分：同一语义的改动（同一功能、修复或文档主题）合并为一个完整提交，不同语义的改动拆成多个提交，不混入无关改动；暂存时精确选择对应文件或片段（如 `git add <path>`），不要无差别 `git add -A`。
 - 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`tests/*.py`、`.gitignore`、`.gitattributes`（统一 LF）。
-- 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，含本机绝对路径）、`__pycache__/`。
+- 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，运行时自定位仓库根，不含本机绝对路径）、`__pycache__/`。
 - 改动 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`（离线决策回归，5 组断言），再 `git add <相关文件> && git commit -m "<type>: <描述>"`（按上面的语义拆分规则分次提交）；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。`scripts/game_data/` 保存从 melvor2.com 同步的官方游戏数据模块（由 `python scripts/sync_game_data.py` 刷新，随构建号更新，不手写怪物/配方表）。

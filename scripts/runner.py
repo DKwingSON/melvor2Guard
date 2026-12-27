@@ -50,6 +50,8 @@ SUMMARY = os.path.join(STATE, 'summary.md')
 HISTORY = os.path.join(STATE, 'history.md')
 LOCK = os.path.join(STATE, 'tick.lock')
 DEFAULT_TASK = 'MelvorIdleTrainer'
+SUMMARY_REL = 'state/summary.md'
+HISTORY_REL = 'state/history.md'
 
 
 def now():
@@ -432,8 +434,8 @@ def _tick(dry=False, quiet=False):
     prev = read_json(STATUS, {}) or {}
     status['last_result'] = last_result or prev.get('last_result')
     status['last_result_this_run'] = last_result is not None
-    status['summary_file'] = SUMMARY
-    status['history_file'] = HISTORY
+    status['summary_file'] = SUMMARY_REL
+    status['history_file'] = HISTORY_REL
     write_json(STATUS, status)
     blocked = status.get('blocked')
     try:
@@ -500,6 +502,20 @@ def _run_schtasks(*args):
         return 1, str(e)
 
 
+def build_scheduler_wrapper():
+    """Self-locating cmd wrapper with no machine-specific absolute paths."""
+    return '\r\n'.join([
+        '@echo off',
+        'setlocal',
+        'for %%I in ("%~dp0..") do set "ROOT=%%~fI"',
+        'cd /d "%ROOT%"',
+        'set "PY=python"',
+        'if exist "%ROOT%\\.venv\\Scripts\\python.exe" set "PY=%ROOT%\\.venv\\Scripts\\python.exe"',
+        '"%PY%" "%ROOT%\\scripts\\runner.py" tick --quiet >> "%ROOT%\\state\\tick.log" 2>&1',
+        '',
+    ])
+
+
 def cmd_install_scheduler(args):
     """Install/replace a Windows Task Scheduler task running `tick --quiet` every N minutes."""
     minutes = int(args.minutes)
@@ -508,26 +524,21 @@ def cmd_install_scheduler(args):
         return 2
     name = args.name
     cmd_path = os.path.join(HERE, 'run_tick.cmd')
-    log_path = os.path.join(STATE, 'tick.log')
-    py = sys.executable
-    wrapper = ('@echo off\r\n'
-               'cd /d "%s"\r\n'
-               '"%s" "%s" tick --quiet >> "%s" 2>&1\r\n') % (
-        HERE, py, os.path.join(HERE, 'runner.py'), log_path)
     with open(cmd_path, 'w', encoding='ascii', newline='') as f:
-        f.write(wrapper)
+        f.write(build_scheduler_wrapper())
     code, out = _run_schtasks('/Create', '/TN', name, '/TR', '"%s"' % cmd_path,
                               '/SC', 'MINUTE', '/MO', str(minutes), '/F')
     if code != 0:
         print('安装 Windows 计划任务失败（schtasks exit=%s）：%s' % (code, out))
         return 1
     info = {'type': 'windows-schtasks', 'name': name, 'minutes': minutes,
-            'command': cmd_path, 'python': py, 'log': log_path, 'created': now()}
+            'command': 'scripts/run_tick.cmd', 'python': 'python',
+            'log': 'state/tick.log', 'created': now()}
     write_json(SCHED, info)
     log_event('install_scheduler', **info)
-    print('已安装 Windows 计划任务：%s（每 %s 分钟执行 %s）' % (name, minutes, cmd_path))
-    print('  命令：%s runner.py tick --quiet（输出追加到 %s）' % (py, log_path))
-    print('  每轮摘要：%s（最新）+ %s（历史）' % (SUMMARY, HISTORY))
+    print('已安装 Windows 计划任务：%s（每 %s 分钟执行 %s）' % (name, minutes, 'scripts/run_tick.cmd'))
+    print('  命令：python scripts/runner.py tick --quiet（输出追加到 state/tick.log）')
+    print('  每轮摘要：%s（最新）+ %s（历史）' % (SUMMARY_REL, HISTORY_REL))
     print('  立即跑一次：schtasks /Run /TN %s' % name)
     return 0
 
@@ -541,8 +552,8 @@ def cmd_uninstall_scheduler(args):
         return 1
     if os.path.exists(SCHED):
         os.remove(SCHED)
-    cmd_path = sched.get('command') or os.path.join(HERE, 'run_tick.cmd')
-    if cmd_path and os.path.exists(cmd_path) and os.path.dirname(cmd_path) == HERE:
+    cmd_path = os.path.join(HERE, 'run_tick.cmd')
+    if os.path.exists(cmd_path):
         try:
             os.remove(cmd_path)
         except OSError:
@@ -590,7 +601,7 @@ def print_status(data=None):
     sched = read_json(SCHED, {}) or {}
     if sched.get('name'):
         print('定时任务   : Windows 计划任务 %s（每 %s 分钟）→ 摘要 %s' % (
-            sched['name'], sched.get('minutes', 5), SUMMARY))
+            sched['name'], sched.get('minutes', 5), SUMMARY_REL))
     else:
         print('定时任务   : 未安装（python runner.py install-scheduler）')
     lr = (data or {}).get('last_result')
@@ -625,7 +636,7 @@ def cmd_status(args):
                'action': dec.get('action'), 'blocked': dec.get('blocked'),
                'status_file': read_json(STATUS, {}), 'fail': read_json(FAIL),
                'scheduler': read_json(SCHED, {}),
-               'summary_file': SUMMARY, 'history_file': HISTORY}
+               'summary_file': SUMMARY_REL, 'history_file': HISTORY_REL}
         t = dec.get('target')
         if t:
             out['target_level'] = (st.get('skills', {}).get(t) or {}).get('level')

@@ -32,9 +32,9 @@
  "created": "2026-12-27 14:21:17"}
 ```
 
-- 以上路径为相对仓库根的示意；`runner.py install-scheduler` 写入 `state/scheduler.json` 时会按本机环境解析为绝对路径（仅用于本机计划任务，文件被 gitignore，不入库）。它调用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务），生成 `scripts/run_tick.cmd`（`python runner.py tick --quiet >> state/tick.log 2>&1`）。`uninstall-scheduler` 删除任务并清理记录。
-- 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；WorkBuddy 不必运行。
-- 改节拍：`install-scheduler --minutes N`（重装覆盖）。旧的 WorkBuddy Agent Host 自动化（`automation.json`）已弃用。
+- 以上路径均相对仓库根。`runner.py install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`），并调用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录。
+- 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；不依赖任何外部 agent 宿主运行。
+- 改节拍：`install-scheduler --minutes N`（重装覆盖）。
 
 ## plans.json：`skills.<SkillName>`
 
