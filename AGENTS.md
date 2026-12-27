@@ -34,6 +34,7 @@
 | 单个 playbook 预演 | `node scripts/runner.js play <name> --dry-run` |
 | 同步官网游戏数据（`--force` 强制） | `node scripts/sync_game_data.js` |
 | 官网数据选怪评估 | `node scripts/recommend_monster.js Ranged -v` |
+| 某技能当前最有效率 + 下一个进阶阈值（只读） | `node scripts/advisor.mjs <Skill> --json` |
 | 设置目标（技能 + 目标等级 + 保底任务） | `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--interrupt]` |
 
 `--then` 格式（可重复，按顺序组成保底链）：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。示例：
@@ -56,7 +57,8 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
 | `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图与后台输入 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | Ranged 动态选怪与 playbook 生成 |
-| `scripts/sync_game_data.js` | 同步官网游戏数据/配方；`scripts/game_data/` 为生成文件，不手改 |
+| `scripts/sync_game_data.js` | 同步官网游戏数据/配方/技能计算器动作表（`skill_actions.json`）；`scripts/game_data/` 为生成文件，不手改 |
+| `scripts/advisor.mjs` | 只读计算某技能当前最优动作/怪物与唯一的下一个进阶阈值（战斗走官方模拟器，其余走官网技能动作表） |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |
 | `tests/test_planner.js` | 离线决策回归 |
 | `references/` | 完整手册、巡检模板、配置说明、坐标校准与存档/机制笔记 |
@@ -83,6 +85,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网数据同步与 Ranged 选怪评估 |
+| [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定训练目标，只读计算当前最优动作/怪物与下一个进阶阈值 |
 
 ## 相关文档
 

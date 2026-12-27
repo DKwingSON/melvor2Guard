@@ -67,6 +67,7 @@ node scripts/scheduler.js start       # 启动每 60 秒自动 tick 的后台调
 | [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网数据同步与 Ranged 选怪评估 |
+| [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定训练目标，只读计算当前最优动作/怪物与下一个进阶阈值 |
 
 ## 文档导航
 

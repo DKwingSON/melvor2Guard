@@ -11,6 +11,12 @@ guard 模式目标由**一个主练技能 + 目标等级 + 保底任务链**组�
 - 用户问“现在在干嘛 / 进度多少 / 目标到哪了”时，先运行 `node scripts/runner.js status`（机器可读加 `--json`），用真实输出回答：当前动作（entity / action）、当前阶段（主练 / 保底 / 旧目标）、目标等级与 XP 进度、已完成阶段、技能总等级进度、判定与补给水位。不要靠猜，也不要只读可能过期的摘要。
 - `target_progress`（`goal.percent`）是当前练级节点从设置目标时的 XP 快照到目标等级所需 XP 的进度；`save_progress` 是技能总等级 / (技能数×99)，只对应官方六项完成度的 Skills 项，**不是**六项总完成度。用户要完整六项总完成度时，先说明当前未解析，不要编造。
 
+### 查询某个训练目标“现在什么最有效率”
+
+- 用户给出一个技能目标（如远程、农务、畜牧、伐木、锻造）并问“现在打什么/做什么最有效率、练到几级再换什么更好”时，运行 `node scripts/advisor.mjs <Skill>`（机器可读加 `--json`）。这是只读计算，不点击游戏、不改目标/配置/调度。
+- 战斗技能（远程/攻击/力量/防御/生命值/魔法）由官网战斗模拟器给出当前最佳安全怪与 XP/h；非战斗技能用官网技能计算器动作表：有固定动作时长（`data-action-ms`）按 XP/h 排序，没有动作时长（农务、畜牧、采矿、烹饪等）只能按 XP/次 排序，回答时必须说明无法换算 XP/小时。
+- 输出只给**唯一一个**下一个进阶阈值：练到哪个等级、切换到什么怪物/动作、效率提升多少；无更优目标时明确说没有。
+
 ### 设置 / 修改目标（必须完整）
 
 1. **先确认三件事**：主练技能（一次只练一个）、目标等级（必须高于当前等级）、达标后的保底任务。缺任一项就先向用户提问补齐，**不要写入半截目标**，也不要替用户随意指定保底：
@@ -127,6 +133,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 只读预演一次判定 | `node scripts/runner.js tick --dry-run` |
 | 手动真实执行一次 | `node scripts/runner.js tick` |
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
+| 某技能当前最有效率 + 下一个进阶阈值（只读） | `node scripts/advisor.mjs <Skill> --json` |
 | 单独测试一个 playbook | `node scripts/runner.js play craft_CopperArrows [--dry-run]`（另有 `equip_ammo` / `flee_combat`） |
 | 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot state/shot.png`（或 `winio.js shot`） |
 | 清理目标与失败/状态记录 | `node scripts/runner.js clear-goals` |
