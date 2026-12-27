@@ -1,6 +1,6 @@
-# Melvor Idle 2 guard 模式（目标等级 + 保底任务）
+# Melvor Idle 2 脚本值守（目标等级 + 保底任务）
 
-guard 模式目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；guard tick 由 Node.js 原生调度器每 60 秒自动驱动**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
+**脚本值守**目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动驱动**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
 所有命令用 `node`（Node.js LTS ≥20；依赖 `koffi` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。
 
@@ -30,14 +30,14 @@ guard 模式目标由**一个主练技能 + 目标等级 + 保底任务链**组�
    - 缺 `--to` 或 `--then`、目标等级不高于当前等级、playbook/规则/技能方案不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
    - 重复调用覆盖旧目标（换目标即此命令）；用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
    - 旧格式 `state/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
-   - 脚本**不会**安装 Windows 计划任务，也不会自动启动调度器；`set-goals` 只写入 `state/goals.json`。
+   - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `state/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
-4. **启动/确认 Node.js 原生调度器**：用户明确要求启动 guard 自动运行时执行 `node scripts/scheduler.js start`（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看 PID、心跳、上次结果与下次运行。单次真实执行仍可用 `melvor-run` 流程。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `state/summary.md` 与 `state/history.md`；同时汇报 Node.js 原生调度器是否运行、PID 与周期。DSH 原生每 30 分钟只读巡检汇报独立运行，不操作游戏。
+4. **启动/确认脚本值守**：用户明确要求启动自动运行时执行 `node scripts/scheduler.js start`（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行仍可用 `melvor-run` 流程。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `state/summary.md` 与 `state/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）；汇报固定包含必选的“修复 MR”段，没有内容时留空。
 
-## 二、guard 模式的 tick 行为（Node.js 原生调度器每 60 秒触发）
+## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 
-`tick` = 读 `state/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `state/status.json`、`state/log.jsonl`，并把现状摘要写入 `state/summary.md`（覆盖）与 `state/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`state/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。`scripts/scheduler.js start` 启动独立 Node.js 进程，用内置 `setTimeout` 每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `state/tick.log`；一个 tick 完成后才排下一次，不重叠。调度器 PID、心跳、上次结果、下次运行时间写在 `state/scheduler.json`。可用 `node scripts/scheduler.js run` 前台运行、`status` 查看、`stop` 停止；它是普通 Node.js 进程，重启电脑/关闭进程后需重新 `start`。
+`tick` = 读 `state/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `state/status.json`、`state/log.jsonl`，并把现状摘要写入 `state/summary.md`（覆盖）与 `state/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`state/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。**脚本值守**由 `scripts/scheduler.js start` 启动独立 Node.js 进程，用内置 `setTimeout` 每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `state/tick.log`；一个 tick 完成后才排下一次，不重叠。脚本值守的 PID、心跳、上次结果、下次运行时间写在 `state/scheduler.json`。可用 `node scripts/scheduler.js run` 前台运行、`status` 查看、`stop` 停止；它是普通 Node.js 进程，重启电脑/关闭进程后需重新 `start`。
 
 ### 自动修复（`scripts/self_repair.js`）
 
@@ -129,7 +129,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 目的 | 命令 |
 |---|---|
 | 设完整目标（技能 + 等级 + 保底链） | `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--then ...] [--interrupt] [--note TEXT]` |
-| 启动 / 前台运行 / 查看 / 停止 Node.js 原生调度器 | `node scripts/scheduler.js start` / `run` / `status` / `stop` |
+| 启动 / 前台运行 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `run` / `status` / `stop` |
 | 只读预演一次判定 | `node scripts/runner.js tick --dry-run` |
 | 手动真实执行一次 | `node scripts/runner.js tick` |
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
@@ -138,9 +138,9 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot state/shot.png`（或 `winio.js shot`） |
 | 清理目标与失败/状态记录 | `node scripts/runner.js clear-goals` |
 
-状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（Node.js 原生调度器的 `type`、`pid`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（调度器子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（DSH 每 30 分钟巡检记录）、可选的 `ui_map.json`（校准覆盖）。
+状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（脚本值守状态：`type`、`pid`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（脚本值守子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（定时Agent汇报记录）、可选的 `ui_map.json`（校准覆盖）。
 
-调度器由 `scripts/scheduler.js` 的 Node.js 原生 `setTimeout` 驱动：`start` 后立即执行第一轮 tick，随后每 60 秒串行运行；已运行则幂等不重复启动。它不使用也不创建 Windows 计划任务、`schtasks`、CMD 或 VBS。调度器是普通 Node.js 进程，重启电脑/关闭进程后需要重新 `start`。
+**脚本值守**由 `scripts/scheduler.js` 的 Node.js 原生 `setTimeout` 驱动：`start` 后立即执行第一轮 tick，随后每 60 秒串行运行；已运行则幂等不重复启动。它不使用也不创建 Windows 计划任务、`schtasks`、CMD 或 VBS。脚本值守是普通 Node.js 进程，重启电脑/关闭进程后需要重新 `start`。
 
 ## 四、排障
 
@@ -154,7 +154,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **自动开战没生效 / 选错怪**：先看 `state/recommendation.json` 的 `best` 是否为预期怪（来源 `https://melvor2.com/zh/` + 存档）；再核对 `runner.js play train_Ranged_auto --dry-run` 打印的动态坐标。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`。
 - **测试开战/补料流程**：`node scripts/runner.js play train_Ranged_auto`（或 `craft_CopperArrows` / `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
 - **`blocked/repeated_failure`**：看 `state/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `state/fail.json`，再 `runner.js play <name>` 验证。
- - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看 Node.js 原生调度器是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `state/tick.log`（Node 路径、`node_modules` 等错误）、`state/summary.md` 的生成时间和 `state/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
+ - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `state/tick.log`（Node 路径、`node_modules` 等错误）、`state/summary.md` 的生成时间和 `state/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
 - **自动修复与残留问题**：看 `state/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_blue_cell` 抓图失败会自动切到无截图装弹并解除旧失败计数；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。

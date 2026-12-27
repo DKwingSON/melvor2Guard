@@ -1,12 +1,12 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**是一套目标驱动的自动值守流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改 guard 目标。**没有 Windows 计划任务**；guard tick 的常驻节拍由 **Node.js 原生调度器** `scripts/scheduler.js` 用内置定时器每 60 秒驱动一次。另有 DSH 原生每 30 分钟只读巡检汇报任务。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；发现异常时用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 用 `curl`，失败回退 Node `fetch`。无构建步骤。
-- guard 模式主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `state/`；常驻调度由 `node scripts/scheduler.js start` 启动，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。DSH 原生任务每 30 分钟只读巡检并保存汇报，不操作游戏。
+- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `state/`；常驻运行由 `node scripts/scheduler.js start` 启动，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，不操作游戏；异常时按 [references/hourly-report.md](references/hourly-report.md) 排障、在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）。
 
 ## 硬约束
 
@@ -17,7 +17,7 @@
 - **进度查询**：先用 `node scripts/runner.js status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
 - **Ranged 弹药守卫**：箭袋低于 `ammo.min`（200）时，战斗中先 `flee_combat`；空闲时有铜箭就 `equip_ammo`，否则沿官网配方派生的依赖链生产；箭袋统计只含 `CopperArrows`+箭袋，不混入其他箭。
-- **运行态不手改**：`state/` 为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore；`state/scheduler.json` 记录 Node.js 原生调度器的 PID、心跳、上次结果与下次运行时间。
+- **运行态不手改**：`state/` 为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore；`state/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
 - 改决策/规则/playbook/脚本后先跑 `node tests/test_planner.js`；校准截图不入库。
@@ -29,7 +29,7 @@
 | 离线决策回归（必跑） | `node tests/test_planner.js` |
 | 只读判定预演 | `node scripts/runner.js tick --dry-run` |
 | 自动修复预检（不点击游戏） | `node scripts/runner.js repair` |
-| 启动 / 查看 / 停止 Node.js 原生调度器 | `node scripts/scheduler.js start` / `status` / `stop` |
+| 启动 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `status` / `stop` |
 | 查看进度/当前动作（机器可读加 `--json`） | `node scripts/runner.js status` |
 | 单个 playbook 预演 | `node scripts/runner.js play <name> --dry-run` |
 | 同步官网游戏数据（`--force` 强制） | `node scripts/sync_game_data.js` |
@@ -51,7 +51,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 
 | 文件 | 职责 |
 |---|---|
-| `scripts/scheduler.js` | Node.js 原生每分钟调度器（内置定时器，PID/心跳/子进程管理） |
+| `scripts/scheduler.js` | 脚本值守进程（Node.js 原生每分钟定时，PID/心跳/子进程管理） |
 | `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
 | `scripts/self_repair.js` | 按需 tick 的日志预检、已知故障无截图切换与失败状态归档 |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
@@ -61,7 +61,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/advisor.mjs` | 只读计算某技能当前最优动作/怪物与唯一的下一个进阶阈值（战斗走官方模拟器，其余走官网技能动作表） |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |
 | `tests/test_planner.js` | 离线决策回归 |
-| `references/` | 完整手册、巡检模板、配置说明、坐标校准与存档/机制笔记 |
+| `references/` | 完整手册、定时Agent汇报模板、配置说明、坐标校准与存档/机制笔记 |
 
 ## 修改指引
 
@@ -71,23 +71,23 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。
 - 官网数据用 `node scripts/sync_game_data.js` 更新，不手写怪物/配方/经验表。
 - 摘要/状态在 `scripts/runner.js` 的 `buildSummary`/`appendHistory`/`refreshDecisionView` 维护：`state/summary.md` 每轮覆盖，`state/history.md` 追加并保留最近 500 行。
-- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。**
+- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。** 例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 修复分支并创建面向 `main` 的 MR（见 [references/hourly-report.md](references/hourly-report.md)）；MR 仅提交待人工评审，不得直接推送 `main`、force push、自动合并或启用 auto-merge。
 
 ## 仓库 skills（独立操作入口，自动加载）
 
 | Skill | 职责 |
 |---|---|
 | [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询当前状态与进度（不保存汇报） |
-| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 巡检并按四字段模板保存汇报 |
-| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空 guard 目标（不启停调度器） |
-| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看 Node.js 原生调度器 |
+| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时Agent汇报、异常排障、独立 worktree 修复与 MR |
+| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空脚本值守目标（不启停脚本值守） |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看脚本值守 |
 | [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时执行单轮真实 tick/playbook/截图 |
 | [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与异常排障 |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/配置/代码维护与离线回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网游戏数据、配方与技能动作表同步 |
 | [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定目标计算当前最优动作/怪物与唯一的下一个进阶阈值 |
 
-分工边界：status 只做实时状态问答；report 只做巡检并保存汇报；troubleshoot 只做只读排障与预演；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理 Node.js 调度器进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
+分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、独立 worktree 修复与 MR；troubleshoot 只做只读排障与预演；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
 
 ## 相关文档
 
@@ -95,5 +95,5 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制
-- [references/hourly-report.md](references/hourly-report.md)：DSH 每 30 分钟巡检与汇报记录
-- [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)：DSH 每 30 分钟巡检提示词与摘要流程（Node.js）
+- [references/hourly-report.md](references/hourly-report.md)：定时Agent汇报、异常排障、worktree 修复与 MR 流程（DSH 原生每 30 分钟）
+- [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)：定时Agent汇报与异常自修复提示词副本
