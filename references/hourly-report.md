@@ -1,12 +1,12 @@
-# 每小时进度巡检
+# 每 5 分钟进度巡检
 
-Windows 计划任务负责每 5 分钟执行 `tick` 并操作游戏；DSH 原生定时任务每小时只做只读巡检和汇报，不点击游戏。
+Windows 计划任务负责每 5 分钟执行 `tick` 并操作游戏；DSH 原生定时任务也每 5 分钟触发，但只做只读巡检和汇报，不点击游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
 - 汇报记录：`state/hourly_reports.jsonl`（`state/` 已被 gitignore，不入库）。
 - 每行一条记录：`reported_at`（上次汇报时间）、`summary`（完整汇报）、`problems`、`snapshot`（目标技能等级/经验、当前动作、补给快照）。
-- “上一次”指上一条记录的 `reported_at`，不是固定的一小时前。
+- “上一次”指上一条记录的 `reported_at`，不是固定的 5 分钟前。
 - 记录保存在本地仓库状态中，不依赖 GitHub Issue、网络或额外权限。
 
 ## 辅助命令（仓库根）
@@ -26,10 +26,10 @@ python scripts/hourly_report.py context
 ## DSH 原生定时任务
 
 - 目标会话：专用 `new_once` 会话。
-- 周期：每小时（`FREQ=HOURLY;INTERVAL=1`）。
+- 周期：每 5 分钟（`FREQ=MINUTELY;INTERVAL=5`）。
 - 每次提示 agent：读取 `context`，先判断是否空闲/有问题，再按上次汇报时间总结进度（等级/经验、补给、主要动作/错误），用中文 Markdown 写清结论并通过 `hourly_report.py save` 保存；即使正常也要保存并更新汇报时间。
 - 该巡检脚本只读游戏状态，不运行 `tick`、不点击窗口、不改目标或计划任务。
 
 ## 与 Windows 计划的关系
 
-核心自动循环仍完全由 Windows 计划任务和本地确定性脚本运行；DSH 定时任务只是可选的只读观察者，停掉它不影响每 5 分钟的执行。
+核心自动循环仍完全由 Windows 计划任务和本地确定性脚本运行；DSH 定时任务只是可选的只读观察者，停掉它不影响 Windows 每 5 分钟的执行。

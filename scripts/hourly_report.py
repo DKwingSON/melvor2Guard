@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only helper for the DSH hourly progress check.
+"""Read-only helper for the periodic DSH progress check.
 
 It never clicks, edits goals, runs tick, or installs schedulers. It reads the
 current save/status and appends agent-written reports to the gitignored
@@ -240,7 +240,7 @@ def save_report(summary):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='DSH hourly progress-check helper')
+    parser = argparse.ArgumentParser(description='DSH periodic progress-check helper')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('context', help='print JSON: last report, current state, deltas, problems')
     save = sub.add_parser('save', help='append a report; defaults to reading summary from stdin')
