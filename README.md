@@ -26,7 +26,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 ## 当前运行方式
 
-- **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `state/scheduler.json`，输出追加到 `state/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
+- **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `.runtime/scheduler.json`，输出追加到 `.runtime/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - 脚本值守命令：`node scripts/scheduler.js start`（后台启动，立即执行第一轮，之后每分钟）、`run`（前台运行，便于观察）、`stop`（停止后台）、`status`（查看是否运行、PID、上次结果与下次运行时间）。`start` 可重复执行，已在运行时不会重复启动。它是普通 Node.js 进程，不会自动开机自启；重启后需要再次执行 `start`。
 - **定时Agent汇报**（DSH 原生，每 30 分钟）独立保留：读取 `hourly_report.js context`（必要时只读 `runner.js status`），通过 `hourly_report.js save` 记录汇报（固定五字段，含必选“修复 MR”段，没有待修复问题时填“无”），不点击游戏、不执行 `tick`/`play`、不改主工作区的目标/配置/调度器。发现异常时用 `melvor-troubleshoot` skill 排障；确认为系统设计问题后，在独立 Git worktree（`.worktrees/fix-<slug>`）修复并运行 `node tests/test_planner.js`，只推送 `fix/*` 分支并向 `main` 提交待人工评审的 MR（不自动合并）。提示词与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
 
@@ -40,10 +40,10 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 | `references/` | 完整手册、定时Agent汇报模板、方案编写、UI 校准、存档机制与汇报流程说明 |
 | `tests/` | 离线决策回归测试 |
 | `.agents/skills/` | 仓库专用操作 skills（见下方列表）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
-| `state/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
+| `.runtime/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
 | `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 MR”段，没有待修复问题时填“无”），被汇报流程、脚本与文档直接引用 |
 | `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
-| `state/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.js` 追加） |
+| `.runtime/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `.runtime/` 被 gitignore；由 `hourly_report.js` 追加） |
 | `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`，`node_modules/` 不入库） |
 
 本地工具目录 `.worktrees/` 与 `.acl-recovery/` 已加入 `.gitignore`：前者是临时 Git worktree，后者是文件权限修复的可回滚备份，确认无需回滚后再删除。
@@ -52,7 +52,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 - **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只向游戏窗口发送后台输入。最终动作校验基于存档；截图仅用于按官方图标定位候选物品格与失败排查。
 - **目标完整**：主练技能、目标等级（`--to`）与达标后的保底任务（`--then`）缺一不可，不写入半截目标。
-- **运行态不入库**：`state/` 与定时Agent汇报记录均为本地运行时文件。
+- **运行态不入库**：`.runtime/` 与定时Agent汇报记录均为本地运行时文件。
 - **不依赖外部宿主**：代码与文档只使用相对仓库根的路径或运行时自定位。
 - **坐标脆弱**：点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`，分辨率、UI 或游戏版本变化后需重新校准。
 - **推送需确认**：可本地提交，但所有 `git push` 必须由用户手动确认。例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 分支并创建面向 `main` 的 MR；MR 仅提交待人工评审，不得直接推送 `main`、自动合并或启用 auto-merge。

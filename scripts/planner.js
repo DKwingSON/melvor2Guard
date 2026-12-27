@@ -2,7 +2,7 @@
 /**
  * Decision logic: goals + current state -> next action. Node.js port of
  * scripts/planner.py. One goal = one primary skill + an explicit target level
- * + a guaranteed fallback task once that level is reached (state/goals.json).
+ * + a guaranteed fallback task once that level is reached (.runtime/goals.json).
  * Legacy goals without a level / fallback are still read (train the skill, as
  * before) but new goals must be set through
  * `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback>`.
@@ -14,7 +14,7 @@ const recipeData = require('./recipe_data');
 const HERE = __dirname;
 const SKILL_DIR = path.dirname(HERE);
 const DATA_DIR = path.join(SKILL_DIR, 'data');
-const STATE_DIR = path.join(SKILL_DIR, 'state');
+const STATE_DIR = path.join(SKILL_DIR, '.runtime');
 const SKILL_LEVEL_CAP = 99; // melvor2.com meta: levelCap 99 (xpTableMaxLevel 120)
 
 function loadFile(file, def) {
@@ -521,7 +521,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   res.goal = goalView(state, resolved, plans, uiMap);
   if (resolved.error === 'no_goal') {
     res.mode = 'no_goals';
-    res.message = '未设置目标技能（state/goals.json 缺少 target）';
+    res.message = '未设置目标技能（.runtime/goals.json 缺少 target）';
     return res;
   }
   if (!state.alive) {

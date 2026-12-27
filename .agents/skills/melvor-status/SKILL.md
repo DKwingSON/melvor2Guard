@@ -19,6 +19,6 @@ description: 只读查询 Melvor Idle 2 脚本值守的当前状态与进度。�
 口径：
 
 - `save_progress` 是技能总等级 /（技能数×99），只对应官方六项完成度的 **Skills 项**，不要称为游戏总完成度；官方六项总完成度当前未解析，用户问起要如实说明。
-- 不确定时重跑 `status`，不要只读可能过期的 `state/summary.md`。
+- 不确定时重跑 `status`，不要只读可能过期的 `.runtime/summary.md`。
 
 边界：只做实时状态查询与回答；不要运行真实 `tick`/`play`、不要点击游戏、不要改目标/配置/脚本值守，也不要保存汇报。需要保存定时Agent汇报用 `melvor-report`；排查异常或预演下一步用 `melvor-troubleshoot`；设置/清空目标用 `melvor-goals`；真实执行用 `melvor-run`；启停脚本值守用 `melvor-scheduler`。完整判定见 [references/manual.md](../../../references/manual.md)。

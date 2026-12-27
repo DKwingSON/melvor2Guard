@@ -8,7 +8,7 @@
 - 会话：专用巡检会话（`new_once` 创建）。
 - 工具入口：`node scripts/hourly_report.js`（读取上下文、保存汇报）与 `node scripts/runner.js status`（异常或需要最新动作时核实脚本值守状态）；异常排障用 `melvor-troubleshoot` skill；修复按 [hourly-report.md](hourly-report.md) 的 worktree 与 MR 流程。
 - 读写边界：
-  - 主工作区、游戏与脚本值守状态只读：不运行 `tick` / `play`，不点击或修改游戏，不改 goals、主工作区配置、运行态 `state/` 或脚本值守调度器。主工作区唯一允许的写入是用 `hourly_report.js save` 追加 `state/hourly_reports.jsonl`。
+  - 主工作区、游戏与脚本值守状态只读：不运行 `tick` / `play`，不点击或修改游戏，不改 goals、主工作区配置、运行态 `.runtime/` 或脚本值守调度器。主工作区唯一允许的写入是用 `hourly_report.js save` 追加 `.runtime/hourly_reports.jsonl`。
   - 仅系统设计问题（脚本 bug、planner/配置/playbook 缺陷、测试缺失等）才自动修复；修复只在独立 worktree（`.worktrees/fix-<slug>`，分支 `fix/<slug>`）内进行，不触碰主工作区。
   - 只允许推送 `fix/*` 修复分支并创建以 `main` 为目标分支的 MR（GitHub 上为 PR）；MR 仅提交待人工评审，不自动合并（不得启用 auto-merge、不得自行合并或绕过评审）；不得直接推送 `main`、不得 force push。这是用户对定时任务的预先明确授权。
 - 汇报格式：严格使用 [report-template.md](report-template.md) 的五个字段，全部必选、不增删、不写额外说明；“修复 MR”段始终保留，本轮创建或更新了修复 MR 时写明 MR 编号/链接、目标分支 `main` 和“待人工评审，未自动合并”，没有发现可疑问题或没有 MR 时内容填“无”。最终回复只输出这份五字段汇报正文，不添加任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。
@@ -42,5 +42,5 @@ $report = @'
 '@
 node scripts/hourly_report.js save --summary $report
 
-7. 保存后确认输出（应显示“已保存汇报：state/hourly_reports.jsonl @ ...”）。最终回复只输出与已保存内容完全一致的五字段汇报正文（含“修复 MR”段）；不要输出任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。不要省略保存步骤。
+7. 保存后确认输出（应显示“已保存汇报：.runtime/hourly_reports.jsonl @ ...”）。最终回复只输出与已保存内容完全一致的五字段汇报正文（含“修复 MR”段）；不要输出任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。不要省略保存步骤。
 ```

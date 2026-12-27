@@ -267,7 +267,7 @@ function pickBlueCell(boxes, minPixels = 12, ratio = 2.0) {
 
 function writeIconMatch(record, image, options) {
   if (options.record === false) return;
-  const dir = options.record_dir || path.join(__dirname, '..', 'state');
+  const dir = options.record_dir || path.join(__dirname, '..', '.runtime');
   try {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'icon_match.json'), JSON.stringify(record, null, 2), 'utf8');

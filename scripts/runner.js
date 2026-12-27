@@ -5,7 +5,7 @@
  * One goal = exactly one target skill. The resident every-minute schedule is
  * provided by the Node.js-native scheduler in scripts/scheduler.js (built-in
  * timers, no Windows Task Scheduler). Each tick writes a human-readable summary
- * to state/summary.md and appends one line to state/history.md.
+ * to .runtime/summary.md and appends one line to .runtime/history.md.
  *
  * Commands (run with Node.js LTS, `npm ci` installed):
  *   set-goals <skill> [--to N] [--then FALLBACK]... [--interrupt] [--note TEXT]
@@ -30,7 +30,7 @@ const R = module.exports = {};
 
 R.HERE = __dirname;
 R.ROOT = path.dirname(R.HERE);
-R.STATE = path.join(R.ROOT, 'state');
+R.STATE = path.join(R.ROOT, '.runtime');
 fs.mkdirSync(R.STATE, { recursive: true });
 R.GOALS = path.join(R.STATE, 'goals.json');
 R.STATUS = path.join(R.STATE, 'status.json');
@@ -39,8 +39,8 @@ R.LOG = path.join(R.STATE, 'log.jsonl');
 R.SUMMARY = path.join(R.STATE, 'summary.md');
 R.HISTORY = path.join(R.STATE, 'history.md');
 R.LOCK = path.join(R.STATE, 'tick.lock');
-R.SUMMARY_REL = 'state/summary.md';
-R.HISTORY_REL = 'state/history.md';
+R.SUMMARY_REL = '.runtime/summary.md';
+R.HISTORY_REL = '.runtime/history.md';
 
 // Exposed module objects so callers/tests can substitute behaviour (CJS exports are mutable).
 R.core = core;
@@ -283,7 +283,7 @@ function ammoBrief(st) {
   return '箭袋空';
 }
 
-/** Human-readable snapshot for state/summary.md (overwritten every tick). */
+/** Human-readable snapshot for .runtime/summary.md (overwritten every tick). */
 function buildSummary(st, goals, dec, actions, blocked, lastResult) {
   const act = st.active || {};
   const lines = ['# Melvor Idle guard 模式摘要', ''];
@@ -334,7 +334,7 @@ function buildSummary(st, goals, dec, actions, blocked, lastResult) {
   return lines.join('\n');
 }
 
-/** One compact line per tick in state/history.md (keeps the latest ~500). */
+/** One compact line per tick in .runtime/history.md (keeps the latest ~500). */
 function appendHistory(st, dec, actions, blocked) {
   try {
     if (!fs.existsSync(R.HISTORY)) {
@@ -360,7 +360,7 @@ function appendHistory(st, dec, actions, blocked) {
   }
 }
 
-/** Best monster computed from official game data (state/recommendation.json). */
+/** Best monster computed from official game data (.runtime/recommendation.json). */
 function preferredMonster(target = null) {
   const rec = readJson(path.join(R.STATE, 'recommendation.json')) || {};
   if (target && rec.target !== target) return null;
@@ -516,7 +516,7 @@ function _tick(dry = false, quiet = false) {
   if (!hasGoal(goals)) {
     const st = core.readState();
     const dec = {
-      mode: 'no_goals', message: '未设置目标技能（state/goals.json 缺少 target）',
+      mode: 'no_goals', message: '未设置目标技能（.runtime/goals.json 缺少 target）',
       supplies: [], action: null, blocked: null, target: '',
     };
     try {
@@ -525,7 +525,7 @@ function _tick(dry = false, quiet = false) {
     } catch (e) {
       // best effort
     }
-    say('未设置目标技能，跳过（state/goals.json 缺少 target）', quiet);
+    say('未设置目标技能，跳过（.runtime/goals.json 缺少 target）', quiet);
     return 0;
   }
   let st = core.readState();

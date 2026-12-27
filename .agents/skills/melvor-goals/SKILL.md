@@ -7,7 +7,7 @@ description: 设置、修改或清空 Melvor Idle 2 脚本值守的目标。目�
 
 本 skill 处理“练 X 到 N 级，然后做 Y”“修改脚本值守目标”或“清空脚本值守目标”。命令在仓库根执行。
 
-硬约束：只通过仓库脚本操作；绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；`state/` 为运行态目录，不手改。没有 Windows 计划任务，自动节拍由脚本值守提供。
+硬约束：只通过仓库脚本操作；绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；`.runtime/` 为运行态目录，不手改。没有 Windows 计划任务，自动节拍由脚本值守提供。
 
 ## 1. 先确认三要素（缺一项只提问、不写入）
 
@@ -42,7 +42,7 @@ node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--then 
 
 ## 5. 清空目标（用户明确要求时）
 
-- `node scripts/runner.js clear-goals`：删除 `state/goals.json`、`status.json`、`fail.json` 并刷新摘要（脚本值守若仍在运行会空跑，只写“未设置目标”摘要）。
+- `node scripts/runner.js clear-goals`：删除 `.runtime/goals.json`、`status.json`、`fail.json` 并刷新摘要（脚本值守若仍在运行会空跑，只写“未设置目标”摘要）。
 - 清空目标不会停止脚本值守；要彻底停止自动运行，用 `melvor-scheduler` 的 `stop`。
 
 边界：目标生命周期（设置/修改/清空）属于本 skill；脚本值守启停与状态属于 `melvor-scheduler`；方案/playbook 不存在时用 `melvor-playbook`；目标效率建议用 `melvor-advisor`；真实执行用 `melvor-run`。

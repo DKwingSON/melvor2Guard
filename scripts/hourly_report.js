@@ -5,7 +5,7 @@
  *
  * It never clicks, edits goals, runs tick, or installs schedulers. It reads the
  * current save/status and appends agent-written reports to the gitignored
- * state/hourly_reports.jsonl runtime file.
+ * .runtime/hourly_reports.jsonl runtime file.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,7 +15,7 @@ const { nowStr, round } = require('./util');
 const H = module.exports = {};
 H.HERE = __dirname;
 H.ROOT = path.dirname(H.HERE);
-H.STATE = path.join(H.ROOT, 'state');
+H.STATE = path.join(H.ROOT, '.runtime');
 H.REPORTS = path.join(H.STATE, 'hourly_reports.jsonl');
 H.GOALS = path.join(H.STATE, 'goals.json');
 H.STATUS = path.join(H.STATE, 'status.json');
@@ -139,7 +139,7 @@ function buildContext() {
   const problems = [];
   const problem = (code, detail) => problems.push({ code, detail });
 
-  if (!target) problem('no_goal', '未设置目标技能（state/goals.json 缺少 target）');
+  if (!target) problem('no_goal', '未设置目标技能（.runtime/goals.json 缺少 target）');
   if (!st.alive) {
     let detail;
     if (st.error) detail = `游戏存档不可用：${st.error}`;
@@ -158,7 +158,7 @@ function buildContext() {
     problem('failure', `存在失败记录：${fail.playbook} x${fail.count}（${fail.reason}）`);
   }
   if (statusAge === null) {
-    problem('status_missing', '找不到 state/status.json 或缺少 updated 时间，脚本值守可能未运行或最近没有检查');
+    problem('status_missing', '找不到 .runtime/status.json 或缺少 updated 时间，脚本值守可能未运行或最近没有检查');
   } else if (statusAge > H.STATUS_STALE_MINUTES) {
     problem('status_stale', `最近一次 tick 状态更新于 ${statusUpdated}，距今 ${statusAge} 分钟` +
       `（>${H.STATUS_STALE_MINUTES}），脚本值守可能未运行或最近没有检查`);
@@ -184,7 +184,7 @@ function buildContext() {
 
   return {
     now: nowStr(now),
-    report_file: 'state/hourly_reports.jsonl',
+    report_file: '.runtime/hourly_reports.jsonl',
     first_report: prev === null,
     last_report_at: lastAt,
     elapsed_minutes_since_last_report: elapsed,
@@ -247,7 +247,7 @@ async function main(argv = process.argv.slice(2)) {
     if (summary === null) summary = await readStdin();
     try {
       const record = saveReport(summary);
-      console.log(`已保存汇报：state/hourly_reports.jsonl @ ${record.reported_at}`);
+      console.log(`已保存汇报：.runtime/hourly_reports.jsonl @ ${record.reported_at}`);
       return 0;
     } catch (e) {
       console.error(e.message || String(e));

@@ -6,7 +6,7 @@
  * No Windows Task Scheduler and no schtasks/CMD/VBS wrapper: a Node.js process
  * uses built-in timers (setTimeout) to run `runner.js tick --quiet` every
  * interval (default 60 seconds), sequentially and without overlap. Each tick
- * is a child Node.js process whose stdout/stderr appends to state/tick.log.
+ * is a child Node.js process whose stdout/stderr appends to .runtime/tick.log.
  *
  * Commands:
  *   node scripts/scheduler.js start [--interval-sec 60]  start detached scheduler
@@ -21,7 +21,7 @@ const { nowStr, readJson, writeJson } = require('./util');
 
 const HERE = __dirname;
 const ROOT = path.dirname(HERE);
-const STATE = path.join(ROOT, 'state');
+const STATE = path.join(ROOT, '.runtime');
 const STATE_FILE = path.join(STATE, 'scheduler.json');
 const TICK_LOG = path.join(STATE, 'tick.log');
 const RUNNER = path.join(HERE, 'runner.js');
@@ -202,7 +202,7 @@ function createScheduler(options = {}) {
       last_run: null,
       launcher: 'node:timers/setTimeout',
       runner: 'scripts/runner.js tick --quiet',
-      log: 'state/tick.log',
+      log: '.runtime/tick.log',
     };
     persist();
     await loop();
@@ -342,7 +342,7 @@ function printStatus(options = {}) {
         `（${st.last_run.duration_ms} ms，exit=${st.last_run.exit_code}，${st.last_run.ok ? 'OK' : 'FAIL'}）` +
         `${st.last_run.error ? ' ' + st.last_run.error : ''}`);
     }
-    console.log(`触发方式：Node.js ${st.launcher || 'setTimeout'}；子进程：${st.runner || 'scripts/runner.js tick --quiet'}；日志：${st.log || 'state/tick.log'}`);
+    console.log(`触发方式：Node.js ${st.launcher || 'setTimeout'}；子进程：${st.runner || 'scripts/runner.js tick --quiet'}；日志：${st.log || '.runtime/tick.log'}`);
     return 0;
   }
   if (st.legacy_type) {

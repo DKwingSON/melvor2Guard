@@ -3,7 +3,7 @@
  * Official item icons: download/cache + synchronous template matching.
  *
  * Icons come from melvor2.com/media/items/<itemId>.webp (the same ids used by
- * the official game data). The cache lives under state/icon_cache (gitignored)
+ * the official game data). The cache lives under .runtime/icon_cache (gitignored)
  * and stores resized RGBA templates for several display sizes. Matching is
  * colour-aware, uses the transparent alpha channel as a mask, ignores the
  * item-count overlays in the icon corners, and never decides by a single
@@ -19,7 +19,7 @@ const S = module.exports = {};
 S.HERE = __dirname;
 S.ROOT = path.dirname(S.HERE);
 S.DATA_DIR = path.join(S.HERE, 'game_data');
-S.CACHE_DIR = path.join(S.ROOT, 'state', 'icon_cache');
+S.CACHE_DIR = path.join(S.ROOT, '.runtime', 'icon_cache');
 S.CACHE_VERSION = 1;
 S.TTL_MS = 7 * 24 * 60 * 60 * 1000;
 S.DEFAULT_MIN_SCORE = 0.75;

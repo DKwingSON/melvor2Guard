@@ -116,6 +116,37 @@ function test_plan_integrity() {
   }
 }
 
+function test_runtime_files_use_gitignored_runtime_dir() {
+  const { execFileSync } = require('node:child_process');
+  const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  const ignored = gitignore.split(/\r?\n/).map(s => s.trim());
+  assert.ok(ignored.includes('.runtime/'), '.runtime/ must be in .gitignore');
+  assert.ok(!ignored.includes('state/'), 'the obsolete state/ entry must be removed');
+  const check = execFileSync('git', ['check-ignore', '.runtime/probe.png'], {
+    cwd: ROOT, encoding: 'utf8',
+  }).trim();
+  assert.equal(check, '.runtime/probe.png');
+  const tracked = execFileSync('git', ['ls-files', '.runtime'], {
+    cwd: ROOT, encoding: 'utf8',
+  }).trim();
+  assert.equal(tracked, '', 'runtime artifacts must never be tracked');
+
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const scheduler = require(path.join(ROOT, 'scripts', 'scheduler'));
+  const itemIcons = require(path.join(ROOT, 'scripts', 'item_icons'));
+  const hourlyReport = require(path.join(ROOT, 'scripts', 'hourly_report'));
+  const selfRepair = require(path.join(ROOT, 'scripts', 'self_repair'));
+  const runtime = path.join(ROOT, '.runtime');
+  assert.equal(runner.STATE, runtime);
+  assert.equal(runner.SUMMARY_REL, '.runtime/summary.md');
+  assert.equal(runner.HISTORY_REL, '.runtime/history.md');
+  assert.equal(scheduler.STATE_FILE, path.join(runtime, 'scheduler.json'));
+  assert.equal(scheduler.TICK_LOG, path.join(runtime, 'tick.log'));
+  assert.equal(itemIcons.CACHE_DIR, path.join(runtime, 'icon_cache'));
+  assert.equal(hourlyReport.REPORTS, path.join(runtime, 'hourly_reports.jsonl'));
+  assert.equal(selfRepair.STATE, runtime);
+}
+
 function test_idle_chain_never_blocked() {
   // Each deficiency must map to a concrete playbook (never blocked).
   const cases = [
@@ -1129,6 +1160,7 @@ const TESTS = {
   test_official_recipe_dependencies,
   test_plan_integrity,
   test_preferred_monster_switch,
+  test_runtime_files_use_gitignored_runtime_dir,
   test_runner_verify_requires_exact_ammo_and_preserves_other_equipment,
   test_self_repair_archives_one_time_legacy_equip_failure,
   test_self_repair_records_unknown_error_without_blind_reset,

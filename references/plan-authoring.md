@@ -4,12 +4,12 @@
 
 | 文件 | 作用 | 谁写 |
 |---|---|---|
-| `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
-| `state/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
+| `.runtime/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
+| `.runtime/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
-| `data/ui_map.json` + `state/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
+| `data/ui_map.json` + `.runtime/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
-`tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行）；脚本值守启动 tick 子进程，子进程标准输出/错误追加到 `state/tick.log`。
+`tick` 每轮还会写 `.runtime/summary.md`（现状摘要，覆盖）与 `.runtime/history.md`（一行/轮，保留最近 500 行）；脚本值守启动 tick 子进程，子进程标准输出/错误追加到 `.runtime/tick.log`。
 
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 
@@ -50,7 +50,7 @@
               "duration_ms": 2000, "ok": true, "exit_code": 0},
  "launcher": "node:timers/setTimeout",
  "runner": "scripts/runner.js tick --quiet",
- "log": "state/tick.log"
+ "log": ".runtime/tick.log"
 }
 ```
 
@@ -149,9 +149,9 @@
 }
 ```
 
-- `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon` / `bank_equip_all`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `state/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。`bank_equip_all` 在 `region` 指定的右侧按钮列定位亮色两字“全部”标签（按钮可能是灰色或绿色，不靠填充颜色识别），点击后按 `equip_dx`/`equip_dy`（当前 -311/+58）派生装备按钮坐标；标签位置随物品详情高度变化，禁止再用固定 y 坐标。
+- `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon` / `bank_equip_all`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `.runtime/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。`bank_equip_all` 在 `region` 指定的右侧按钮列定位亮色两字“全部”标签（按钮可能是灰色或绿色，不靠填充颜色识别），点击后按 `equip_dx`/`equip_dy`（当前 -311/+58）派生装备按钮坐标；标签位置随物品详情高度变化，禁止再用固定 y 坐标。
 - 停止类 playbook 用 `"expect_idle": true`（成功后要求 `ActiveActionName` 为空）。
-- `state/ui_map.json` 只需写要新增/覆盖的 playbook，会覆盖合并 `data/ui_map.json`。
+- `.runtime/ui_map.json` 只需写要新增/覆盖的 playbook，会覆盖合并 `data/ui_map.json`。
 
 ## 已实测/观察到的配方（实测点选过卡片确认；数值以游戏内面板为准，版本更新可能变）
 
@@ -179,7 +179,7 @@
 
 1. 在 `data/plans.json → skills` 加条目（名字用存档/英文技能名，中文只作别名）。
 2. 写 `supplies`：只写库存水位（`items`/`min`）和补料 playbook，**不要写 `needs`**——生产输入由官网配方自动推导。给要自动补的原料建规则并写 playbook，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）；没有对应规则的原料视为外部库存。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
-3. 给每条规则写 playbook：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `state/ui_map.json` → `node scripts/runner.js play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
+3. 给每条规则写 playbook：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `.runtime/ui_map.json` → `node scripts/runner.js play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
 4. 采集类资源同样用 playbook 自动补（缺木头→`cut_NormalLog`，缺矿→`mine_CopperOre`，缺羽毛→`hunt_Feathers`）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
 5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_auto` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。
 6. 改完跑 `node tests/test_planner.js`（离线决策回归）：会校验 plans 无手写 `needs`、官网配方派生的依赖有效、playbook 完整性、各缺口映射、以及“全链无 blocked”。
@@ -197,11 +197,11 @@
 }
 ```
 
-- 统一贪心规则由 `choose_monster.mjs::evaluateConsumables()` 实现：只用当前装备武器要求的弹药类型；候选必须银行/箭袋有库存且满足官网等级要求；按目标技能 XP/h 取最高，平局比更低 ammo/h；只有“银行有库存或当前已装备且数量 ≥ min”的候选才会被 `selected`。结果写入 `run.consumable_choice`（完整候选、`preferred`、`selected`）及 `state/recommendation.json`。
+- 统一贪心规则由 `choose_monster.mjs::evaluateConsumables()` 实现：只用当前装备武器要求的弹药类型；候选必须银行/箭袋有库存且满足官网等级要求；按目标技能 XP/h 取最高，平局比更低 ammo/h；只有“银行有库存或当前已装备且数量 ≥ min”的候选才会被 `selected`。结果写入 `run.consumable_choice`（完整候选、`preferred`、`selected`）及 `.runtime/recommendation.json`。
 - 当 `selected.item != 当前弹药` 且银行有 `selected`：即使箭袋高于 min，也先脱离战斗并执行动态 `equip_ammo`；当箭袋 < min 且当前候选无法续装时，使用按 XP/h 排序的下一个可装候选。
 - 动态 `equip_ammo` 由 `game_data_driver.buildEquipPlaybook()` 从基础 playbook 复制，保留点击坐标与装备至弹药的操作，只替换搜索词、`pick_icon.item`、`expect_item`。必须用 `pick_icon.item` 对应的官方图标模板；不得点击第一个结果、不得按颜色猜。装后 `runner.verify()` 要求精确物品 ID、数量增加、其他装备槽不变。
 - 当没有可装备的动态候选时，才回退到 `ammo.equip_item` + `equip_playbook` / `supplies` 的原补给链；已选中其他更优弹药时，旧弹药补给规则（items 包含回退物品且不含选中物品）不会抢占训练。
-- 图标下载与缓存：`node scripts/item_icons.js fetch <物品ID...>`；缓存位于 gitignored 的 `state/icon_cache/`，按官网构建号和 7 天 TTL 刷新，下载失败使用上次有效缓存。未缓存/匹配分数低于阈值/并列差距不足都会安全失败，不点击。
+- 图标下载与缓存：`node scripts/item_icons.js fetch <物品ID...>`；缓存位于 gitignored 的 `.runtime/icon_cache/`，按官网构建号和 7 天 TTL 刷新，下载失败使用上次有效缓存。未缓存/匹配分数低于阈值/并列差距不足都会安全失败，不点击。
 - 非消耗槽位（武器/工具/护甲等）没有任何自动替换入口；不要为贪心消耗品去扩展 `expect_keep` 之外的装备槽。
 - 其他技能/其他消耗品槽位要接入这套规则时，必须提供对应槽位已校准的 `ammo`-like 配置与装备 playbook（或先扩展 evaluator 的槽位描述），并确保 `pick_icon` 的候选格与存档校验对应；不能直接复用 Ranged 的坐标假设。
 - 正在练该目标且箭袋 < min：先执行 `flee_playbook`，同一 tick 继续补箭/装弹/续练。

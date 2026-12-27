@@ -18,4 +18,4 @@ description: 启停或查看 Melvor Idle 2 的脚本值守（Node.js 原生每�
 
 脚本值守是普通 Node.js 进程：关闭终端/注销/重启后不保证存活，重启后按需再次执行 `start`。`start` 会立即真实执行一轮，因此只在用户明确要求启动脚本值守后使用。需要单轮真实执行用 `melvor-run`；设置/修改/清空目标用 `melvor-goals`；查询进度用 `melvor-status`；排障与预演用 `melvor-troubleshoot`。不要把 DSH 的**定时Agent汇报**叫做脚本值守：它只读检查并写汇报，不操作游戏。
 
-边界：只负责脚本值守进程生命周期（启动/前台运行/停止/查看状态）；不设置、修改或清空目标（用 `melvor-goals`），不执行单轮 playbook（用 `melvor-run`）；只通过仓库脚本操作；不改游戏文件、存档或内存；运行态文件 `state/scheduler.json`、`state/tick.log` 不手改、不入库。说明见 [references/manual.md](../../../references/manual.md)。
+边界：只负责脚本值守进程生命周期（启动/前台运行/停止/查看状态）；不设置、修改或清空目标（用 `melvor-goals`），不执行单轮 playbook（用 `melvor-run`）；只通过仓库脚本操作；不改游戏文件、存档或内存；运行态文件 `.runtime/scheduler.json`、`.runtime/tick.log` 不手改、不入库。说明见 [references/manual.md](../../../references/manual.md)。

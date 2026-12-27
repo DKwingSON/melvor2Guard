@@ -21,7 +21,7 @@ node scripts/advisor.mjs <Skill> --json
 ```
 
 - 人读版：`node scripts/advisor.mjs <Skill>`（不带 `--json`）。
-- 脚本只读本地存档、`scripts/game_data/skill_actions.json` 与官方战斗数据，不联网、不写 `state/`、不点击游戏。
+- 脚本只读本地存档、`scripts/game_data/skill_actions.json` 与官方战斗数据，不联网、不写 `.runtime/`、不点击游戏。
 - 主要输出字段：`supported`、`category`（`combat` / `skilling` / `unknown`）、`level`、`metric`（`xp_per_hour` 或 `xp_per_action`）、`current_best`、`best_affordable`（非战斗）、`next_threshold`、`notes`。
 
 ## 回答格式（中文、简短，直接给数字）

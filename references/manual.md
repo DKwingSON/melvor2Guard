@@ -1,6 +1,6 @@
 # Melvor Idle 2 脚本值守（目标等级 + 保底任务）
 
-**脚本值守**目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动驱动**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
+**脚本值守**目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动驱动**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `.runtime/summary.md`（最新覆盖）并追加一行到 `.runtime/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
 所有命令用 `node`（Node.js LTS ≥20；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。
 
@@ -29,21 +29,21 @@
    - `--then` 可重复，按顺序组成保底链：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练另一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。
    - 缺 `--to` 或 `--then`、目标等级不高于当前等级、playbook/规则/技能方案不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
    - 重复调用覆盖旧目标（换目标即此命令）；用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
-   - 旧格式 `state/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
-   - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `state/goals.json`。
+   - 旧格式 `.runtime/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
+   - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `.runtime/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
 4. **启动/确认脚本值守**：用户明确要求启动自动运行时执行 `node scripts/scheduler.js start`（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行仍可用 `melvor-run` 流程。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `state/summary.md` 与 `state/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）；汇报固定包含必选的“修复 MR”段，没有待修复问题时填“无”。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行，不操作游戏；异常时按 [hourly-report.md](hourly-report.md) 用排障 skill 检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）；汇报固定包含必选的“修复 MR”段，没有待修复问题时填“无”。
 
 ## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 
-`tick` = 读 `state/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `state/status.json`、`state/log.jsonl`，并把现状摘要写入 `state/summary.md`（覆盖）与 `state/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`state/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。**脚本值守**由 `scripts/scheduler.js start` 启动独立 Node.js 进程，用内置 `setTimeout` 每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `state/tick.log`；一个 tick 完成后才排下一次，不重叠。脚本值守的 PID、心跳、上次结果、下次运行时间写在 `state/scheduler.json`。可用 `node scripts/scheduler.js run` 前台运行、`status` 查看、`stop` 停止；它是普通 Node.js 进程，重启电脑/关闭进程后需重新 `start`。
+`tick` = 读 `.runtime/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `.runtime/status.json`、`.runtime/log.jsonl`，并把现状摘要写入 `.runtime/summary.md`（覆盖）与 `.runtime/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`.runtime/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。**脚本值守**由 `scripts/scheduler.js start` 启动独立 Node.js 进程，用内置 `setTimeout` 每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `.runtime/tick.log`；一个 tick 完成后才排下一次，不重叠。脚本值守的 PID、心跳、上次结果、下次运行时间写在 `.runtime/scheduler.json`。可用 `node scripts/scheduler.js run` 前台运行、`status` 查看、`stop` 停止；它是普通 Node.js 进程，重启电脑/关闭进程后需重新 `start`。
 
 ### 自动修复（`scripts/self_repair.js`）
 
-- 每次调用 `runner.js tick` 在执行动作前自动预检：读取 `state/tick.log` 上次游标之后的新异常（游标保存在 `state/auto_repair.json`），不会重复处理旧日志。
-- **方案自愈**：若本地 `state/ui_map.json` 留有旧的固定首格盲选覆盖或蓝格启发式，tick 只在内存中恢复默认的 `equip_ammo`：搜索目标物品并用官方图标模板匹配物品格，绝不盲点第一个结果。每轮还会为贪心选中的消耗品动态生成带 `pick_icon` 的装弹步骤。
-- **识别失败**：`pick_icon_cell` 的抓图、模板缺失、低分或区分度不足都会记录在 `state/auto_repair.json` 并等待下一轮重试或人工排查；旧的 `pick_blue_cell` 也仅记录。两者都不会自动降级为颜色猜测或固定首格盲选，也不会仅因识别失败自动清除失败计数。
+- 每次调用 `runner.js tick` 在执行动作前自动预检：读取 `.runtime/tick.log` 上次游标之后的新异常（游标保存在 `.runtime/auto_repair.json`），不会重复处理旧日志。
+- **方案自愈**：若本地 `.runtime/ui_map.json` 留有旧的固定首格盲选覆盖或蓝格启发式，tick 只在内存中恢复默认的 `equip_ammo`：搜索目标物品并用官方图标模板匹配物品格，绝不盲点第一个结果。每轮还会为贪心选中的消耗品动态生成带 `pick_icon` 的装弹步骤。
+- **识别失败**：`pick_icon_cell` 的抓图、模板缺失、低分或区分度不足都会记录在 `.runtime/auto_repair.json` 并等待下一轮重试或人工排查；旧的 `pick_blue_cell` 也仅记录。两者都不会自动降级为颜色猜测或固定首格盲选，也不会仅因识别失败自动清除失败计数。
 - **异常兜底**：动作抛异常时不再让整轮退出，会记录 `action_error`、失败计数、摘要和状态；连续两次同状态失败后按既有规则暂停自动点击。未预期异常会记录 `tick_error` 并刷新 `status.json` / `summary.md` / `history.md`，下一轮自动重试；未知异常只记录在 `auto_repair.json`，不会盲目重置游戏 UI、目标或补给配置。
 - 可单独运行只读预检：`node scripts/runner.js repair`（不点击游戏）；`runner.js status` 会显示最近一次自动修复，`status --json` 的 `auto_repair` 字段包含检测计数、最近错误与修复结果。修复能力有边界：游戏离线、配置缺失、UI 改版等未知/永久故障仍需人工处理，不会无限重试。
 
@@ -71,7 +71,7 @@
 | 正在做与目标无关的事 | `busy_other` | 不干预；仅 `goals.interrupt_unrelated=true` 时接管 |
 | `kind=food` 没食物（熟食<min）：有生料 | `idle_action` | 执行 `cook_*` 烹饪 |
 | `kind=food` 没食物且没生料，或生料<raw_min | `idle_action` | 执行 `fish_*` 去钓鱼 |
-| 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手排查，留 `state/last_fail.png`（异常兜底，不是补给策略） |
+| 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手排查，留 `.runtime/last_fail.png`（异常兜底，不是补给策略） |
 
 > 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`food_config`/`no_food_route`（食物槽成品未配置，属配置错误）。
 
@@ -98,8 +98,8 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: CopperArrows, equip_playbook: equip_ammo, flee_playbook: flee_combat}`；`equip_item`/`equip_playbook` 现在是动态推荐不可用时的安全回退，不再决定正常情况用哪种箭。
 - **统一贪心规则**：`choose_monster.mjs` 按当前装备的武器所需弹药类型（弓→Arrows、弩→Bolts）枚举**银行+当前箭袋中实际拥有**、且满足官网等级要求的同类型弹药；对每种候选分别用官网模拟器算最优安全怪与目标 XP/h，按 XP/h 降序、平局按更低弹药/小时排序。只有能立即使用的候选才可被选中：银行有库存，或当前已装备且箭袋 ≥ `ammo.min`。因此箭袋还有 200+ 支铜箭但银行有 668 支铁箭时，会选更高 XP/h 的铁箭（当前存档实测 IronArrows 9768 XP/h > CopperArrows 9311 > StoneArrows 8945）。库存为 0 或等级不够的候选自动剔除。
 - **不消耗装备不动**：模拟只替换副本中的 `Ammo`；计划器和动态 playbook 只生成弹药槽装弹步骤；`runner.verify()` 还要求装弹前后除 `Ammo` 外的所有 `Equipment` 槽一致。武器、工具、护甲永远不会因为“贪心”被自动替换。
-- **装弹选择与精确校验**：`game_data_driver.js` 为目标物品生成动态 `equip_ammo`，搜索词来自官网技能动作表的官方中文名（例如 IronArrows→「铁制箭」），`pick_icon` 用 `state/icon_cache/<物品ID>.json` 的官方图标模板匹配候选格；按钮区高度随物品详情变化且按钮颜色会随数量变灰/变绿，`bank_equip_all` 从当前截图定位两字“全部”标签，再按相对偏移点击装备按钮，不使用固定 y，也不靠按钮填充颜色。点击后必须从存档读到 `Equipment.Ammo == expect_item` 且该物品数量增加、其他装备槽不变，否则本轮失败，不会把“装进另一种箭”当成功。
-- **图标模板**：从 `https://melvor2.com/media/items/<物品ID>.webp` 下载；缓存按官网 `manifest.build` 和 7 天有效期刷新，刷新失败时使用上次有效缓存。模板保留 RGBA 颜色与透明通道，忽略右上/右下数量文字区域，在 24–80px 多个尺度匹配；默认要求最高分 ≥0.75 且领先第二名 ≥0.08，分数不足或区分度不足就报错并保存 `state/icon_match.json`、`state/icon_match_fail.png`，**不会盲点**。真实银行截图校准：选中高亮的 IronArrows 得分 0.8165，同屏 IronArrowtips 误配 0.6360（分差 0.1805）。手动预热：`node scripts/item_icons.js fetch IronArrows`。
+- **装弹选择与精确校验**：`game_data_driver.js` 为目标物品生成动态 `equip_ammo`，搜索词来自官网技能动作表的官方中文名（例如 IronArrows→「铁制箭」），`pick_icon` 用 `.runtime/icon_cache/<物品ID>.json` 的官方图标模板匹配候选格；按钮区高度随物品详情变化且按钮颜色会随数量变灰/变绿，`bank_equip_all` 从当前截图定位两字“全部”标签，再按相对偏移点击装备按钮，不使用固定 y，也不靠按钮填充颜色。点击后必须从存档读到 `Equipment.Ammo == expect_item` 且该物品数量增加、其他装备槽不变，否则本轮失败，不会把“装进另一种箭”当成功。
+- **图标模板**：从 `https://melvor2.com/media/items/<物品ID>.webp` 下载；缓存按官网 `manifest.build` 和 7 天有效期刷新，刷新失败时使用上次有效缓存。模板保留 RGBA 颜色与透明通道，忽略右上/右下数量文字区域，在 24–80px 多个尺度匹配；默认要求最高分 ≥0.75 且领先第二名 ≥0.08，分数不足或区分度不足就报错并保存 `.runtime/icon_match.json`、`.runtime/icon_match_fail.png`，**不会盲点**。真实银行截图校准：选中高亮的 IronArrows 得分 0.8165，同屏 IronArrowtips 误配 0.6360（分差 0.1805）。手动预热：`node scripts/item_icons.js fetch IronArrows`。
 - **战斗中**：如果箭袋低于 `ammo.min`，或官方模拟选出更优且银行有库存的其他弹药，立刻 `flee_combat`，同 tick 继续装弹/续练（一次 tick 最多 3 动作）。
 - **补给回退**：没有可装备的动态候选时，仍走 `arrows` 铜箭规则及其官网配方依赖造箭。`arrows` 统计只含 `CopperArrows` + 箭袋（`include_equipment: true`），不混入其他箭种冒充目标物品；已经实际选中其他更好弹药时，旧铜箭规则不会被用来抢占训练，只有当铜箭重新成为选中/回退目标时才恢复。
 - **适用范围**：贪心选择、官方图标选择器、精确存档校验是通用机制；当前已校准并接入自动流程的只有 Ranged 的弹药槽。其他技能/药水/符文等若要自动切换，必须为对应槽位提供已校准的装备 playbook 并接入同一候选评估入口，不能直接复用 Ranged 的坐标或食物/符文库存假设。
@@ -108,7 +108,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 `plans.json` 的 `skills.Ranged.train.playbook = "train_Ranged_auto"`，**没有 `tiers`、没有怪物名/等级阈值**。每轮按以下真实数据计算下一步该打什么：
 1. `node scripts/sync_game_data.js` 从 `https://melvor2.com/zh/` 同步官网基于游戏文件（build 27559172）编译的数据模块到 `scripts/game_data/`（含 192 怪物、78 区域、741 装备、57 食物、9 姿态及完整战斗公式），同时把 9 个技能计算器页的配方数据抓成 `scripts/game_data/recipes.json`（1000+ 条 `data-ingredients` 配方）。监测到上游构建号变化（或 `recipes.json` 缺失）时自动更新。
-2. `scripts/recommend_monster.js` 从本地 `.sav` 读角色等级、当前装备（含武器/箭袋）、战斗食物、银行库存与已击杀怪物证据，调用 `scripts/choose_monster.mjs`（同一 Node 运行时）执行官网模拟器 `Ue()` 逐一评估所有已解锁区域的怪物：按官方姿态经验系数选最优姿态（Ranged = Accurate），算目标技能 XP/小时、击杀时间、敌人 DPS、食物/小时、弹药/小时，并取官网 `canIdle === true` 的安全怪按 XP/h 排序。随后对每个已拥有且等级达标的同类型弹药重复官方评估，输出 `consumable_choice.candidates/preferred/selected`。结果写入 `state/recommendation.json`。
+2. `scripts/recommend_monster.js` 从本地 `.sav` 读角色等级、当前装备（含武器/箭袋）、战斗食物、银行库存与已击杀怪物证据，调用 `scripts/choose_monster.mjs`（同一 Node 运行时）执行官网模拟器 `Ue()` 逐一评估所有已解锁区域的怪物：按官方姿态经验系数选最优姿态（Ranged = Accurate），算目标技能 XP/小时、击杀时间、敌人 DPS、食物/小时、弹药/小时，并取官网 `canIdle === true` 的安全怪按 XP/h 排序。随后对每个已拥有且等级达标的同类型弹药重复官方评估，输出 `consumable_choice.candidates/preferred/selected`。结果写入 `.runtime/recommendation.json`。
 3. `scripts/game_data_driver.js` 按推荐怪的官方 `area_id`/`area_index` 与实测 UI 布局公式（区域列表 `y = 372 + 43*位置`；怪物列表滚到顶首行 `y=328`、行距 208、下滚 6 格位移 374、战斗按钮 `x=1701`）动态生成 `train_Ranged_auto` 步骤；同时为贪心选中的消耗品生成动态 `equip_ammo`（官方图标 `pick_icon`、预期物品 ID、精确校验），两者都不落盘覆盖 ui_map。
 4. 开战步骤：侧栏 远程 → 连点 6 次 `进食` 补满血 → 未选择区域 → 战斗区域页签 → 对应区域 → 滚轮归一化 → 点对应怪物绿色 `战斗`，以存档 `Combat / <官方怪名或 ID>` 校验成功。
 5. 若当前战斗的怪不是官网数据算出的最优目标，`planner.decide(..., preferred_monster=...)` 会先 `flee_combat` 脱战再按动态 playbook 切换；若发现更优可用弹药或箭袋低于 `ammo.min`，优先切弹药，再切推荐怪。目标技能正常训练时判 `busy_ok` 不重复点击。
@@ -140,10 +140,10 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
 | 某技能当前最有效率 + 下一个进阶阈值（只读） | `node scripts/advisor.mjs <Skill> --json` |
 | 单独测试一个 playbook | `node scripts/runner.js play craft_CopperArrows [--dry-run]`（另有 `equip_ammo` / `flee_combat`） |
-| 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot state/shot.png`（或 `winio.js shot`） |
+| 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot .runtime/shot.png`（或 `winio.js shot`） |
 | 清理目标与失败/状态记录 | `node scripts/runner.js clear-goals` |
 
-状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（脚本值守状态：`type`、`pid`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（脚本值守子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（定时Agent汇报记录）、可选的 `ui_map.json`（校准覆盖）。
+状态文件都在 `.runtime/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（脚本值守状态：`type`、`pid`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（脚本值守子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（定时Agent汇报记录）、可选的 `ui_map.json`（校准覆盖）。
 
 **脚本值守**由 `scripts/scheduler.js` 的 Node.js 原生 `setTimeout` 驱动：`start` 后立即执行第一轮 tick，随后每 60 秒串行运行；已运行则幂等不重复启动。它不使用也不创建 Windows 计划任务、`schtasks`、CMD 或 VBS。脚本值守是普通 Node.js 进程，重启电脑/关闭进程后需要重新 `start`。
 
@@ -154,15 +154,15 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为官网数据动态选怪自动开战（不再是 manual）。
 - **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
 - **`maintenance_ok`**：不是错误。表示 `supply` 保底任务的目标规则已达标，当前待命；缺料时会自动沿补料链补齐。
-- **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.js status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是当前武器所需弹药时角色会站着挨打。状态还会显示官方模拟的贪心选择与 XP/h；若当前选择不是想要的，看 `state/recommendation.json` 的 `consumable_choice.candidates`（候选库存、等级、XP/h、ammo/h）。银行有更优可用弹药时会自动 `equip_ammo`；没有可立即装备的候选才按 `arrows` 铜箭链补齐。战斗中箭袋<200 或发现更优弹药会先 `flee_combat`。若装弹失败看 `state/last_fail.png`、`state/icon_match.json`、`state/icon_match_fail.png`：图标下载失败/模板缺失/分数低只记录并重试，不会盲点；搜索框要先点进输入框再用 `winio.typeText` 输入中文，且只在当前页签 面板1 内过滤。
+- **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.js status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是当前武器所需弹药时角色会站着挨打。状态还会显示官方模拟的贪心选择与 XP/h；若当前选择不是想要的，看 `.runtime/recommendation.json` 的 `consumable_choice.candidates`（候选库存、等级、XP/h、ammo/h）。银行有更优可用弹药时会自动 `equip_ammo`；没有可立即装备的候选才按 `arrows` 铜箭链补齐。战斗中箭袋<200 或发现更优弹药会先 `flee_combat`。若装弹失败看 `.runtime/last_fail.png`、`.runtime/icon_match.json`、`.runtime/icon_match_fail.png`：图标下载失败/模板缺失/分数低只记录并重试，不会盲点；搜索框要先点进输入框再用 `winio.typeText` 输入中文，且只在当前页签 面板1 内过滤。
 - **自动伐木 / 采矿 / 打巨型鸡未生效**：`cut_NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mine_CopperOre`（(45,632) → 铜矿石 (897,539)）、`hunt_Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `stop_woodcutting` (1700,928)、`stop_mining` (1695,882)、`flee_combat` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
-- **自动开战没生效 / 选错怪 / 不切弹药**：先看 `state/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play train_Ranged_auto --dry-run` 与 `runner.js play equip_ammo --dry-run` 打印的动态步骤。`equip_ammo` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `state/tick.log` 的 `[WARN] dynamic train recommendation failed`。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
+- **自动开战没生效 / 选错怪 / 不切弹药**：先看 `.runtime/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play train_Ranged_auto --dry-run` 与 `runner.js play equip_ammo --dry-run` 打印的动态步骤。`equip_ammo` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `.runtime/tick.log` 的 `[WARN] dynamic train recommendation failed`。若 UI 改版或弹窗没滚到顶，看 `.runtime/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
 - **测试开战/补料流程**：`node scripts/runner.js play train_Ranged_auto`（或 `craft_CopperArrows` / `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
-- **`blocked/repeated_failure`**：看 `state/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `state/fail.json`，再 `runner.js play <name>` 验证。
- - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `state/tick.log`（Node 路径、`node_modules` 等错误）、`state/summary.md` 的生成时间和 `state/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
+- **`blocked/repeated_failure`**：看 `.runtime/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `.runtime/fail.json`，再 `runner.js play <name>` 验证。
+ - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `.runtime/tick.log`（Node 路径、`node_modules` 等错误）、`.runtime/summary.md` 的生成时间和 `.runtime/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
-- **自动修复与残留问题**：看 `state/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_icon_cell`（及旧 `pick_blue_cell`）抓图/匹配失败只记录并等待下一轮重试或人工排查，不会切到颜色猜测或固定首格盲选；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
+- **自动修复与残留问题**：看 `.runtime/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_icon_cell`（及旧 `pick_blue_cell`）抓图/匹配失败只记录并等待下一轮重试或人工排查，不会切到颜色猜测或固定首格盲选；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
 - **坐标依赖**：所有坐标基于 1920×1080 无边框窗口与 v0.11.9-alpha.7，换分辨率/改 UI 要重校准（`references/ui-playbook.md`）。
 - **动作校验**：`runPlaybook` 以存档刷新为准；点击后 0.8s 内写入的存档可能还是旧状态，会继续等下一次存档再判，避免把已生效的点击误报失败。
 
@@ -181,5 +181,5 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 本仓库即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
 - **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。所有 `git commit` 必须按语义整理并拆分：同一语义的改动（同一功能、修复或文档主题）合并为一个完整提交，不同语义的改动拆成多个提交，不混入无关改动；暂存时精确选择对应文件或片段（如 `git add <path>`），不要无差别 `git add -A`。
 - 跟踪：`scripts/*.js`、`data/*.json`、`references/*.md`、`tests/*.js`、`AGENTS.md`、`README.md`、`.gitignore`、`.gitattributes`（统一 LF）。
-- 忽略：`state/`（运行时状态：logs/status/summary/history/last_fail.png/icon_cache）、`node_modules/`（`npm ci` 安装的 `koffi`、`sharp` 等依赖）；历史生成的 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` 也已忽略，但不再参与当前流程。
+- 忽略：`.runtime/`（运行时状态：logs/status/summary/history/last_fail.png/icon_cache）、`node_modules/`（`npm ci` 安装的 `koffi`、`sharp` 等依赖）；历史生成的 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` 也已忽略，但不再参与当前流程。
 - 改动 playbook / 规则 / 脚本后先跑 `node tests/test_planner.js`（离线决策回归，20 项断言），再 `git add <相关文件> && git commit -m "<type>: <描述>"`（按上面的语义拆分规则分次提交）；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。`scripts/game_data/` 保存从 melvor2.com 同步的官方游戏数据模块（由 `node scripts/sync_game_data.js` 刷新，随构建号更新，不手写怪物/配方表）。

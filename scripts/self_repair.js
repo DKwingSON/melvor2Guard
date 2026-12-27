@@ -4,7 +4,7 @@
  * scripts/self_repair.py.
  *
  * The Node.js script guard invokes `tick` every 60 seconds. Before planning,
- * this module scans newly appended errors in `state/tick.log` and applies only
+ * this module scans newly appended errors in `.runtime/tick.log` and applies only
  * known-safe repairs:
  *
  * * a stale/non-canonical `equip_ammo` override: restore the canonical
@@ -24,7 +24,7 @@ const { nowStr, deepCopy } = require('./util');
 const S = module.exports = {};
 S.HERE = __dirname;
 S.ROOT = path.dirname(S.HERE);
-S.STATE = path.join(S.ROOT, 'state');
+S.STATE = path.join(S.ROOT, '.runtime');
 S.TICK_LOG = path.join(S.STATE, 'tick.log');
 S.REPAIR_STATE = path.join(S.STATE, 'auto_repair.json');
 S.FAIL = path.join(S.STATE, 'fail.json');

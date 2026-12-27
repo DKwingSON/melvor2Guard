@@ -15,7 +15,7 @@ const { nowStr, deepCopy } = require('./util');
 
 const HERE = __dirname;
 const ROOT = path.dirname(HERE);
-const STATE = path.join(ROOT, 'state');
+const STATE = path.join(ROOT, '.runtime');
 const PLANS = path.join(ROOT, 'data', 'plans.json');
 const SKILL_ACTIONS = path.join(HERE, 'game_data', 'skill_actions.json');
 
@@ -176,7 +176,7 @@ function buildEquipPlaybook(selected, base, searchText) {
   return pb;
 }
 
-/** Populate `train_Ranged_auto` (and write state/recommendation.json). */
+/** Populate `train_Ranged_auto` (and write .runtime/recommendation.json). */
 function injectDynamicTrain(uiMap, st, target = null) {
   const pbs = (uiMap || {}).playbooks || {};
   if (uiMap) uiMap.consumableChoice = null;
