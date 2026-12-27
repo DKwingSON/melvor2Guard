@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const require = createRequire(import.meta.url);
+const EXPECTED_TOOLS = [
+  'melvor_status', 'melvor_preview', 'melvor_advise', 'melvor_report_context',
+  'melvor_guide', 'melvor_diagnose', 'melvor_job_status', 'melvor_job_wait',
+  'melvor_goals_set', 'melvor_goals_clear', 'melvor_tick', 'melvor_playbook_run',
+  'melvor_scheduler_control', 'melvor_game_data_sync', 'melvor_report_save',
+  'melvor_repair', 'melvor_shot',
+];
+const EXPECTED_TOPICS = ['overview', 'goals', 'report', 'troubleshoot'];
+
+const transport = new StdioClientTransport({
+  command: process.execPath,
+  args: [path.join(ROOT, 'scripts', 'mcp_server.mjs')],
+  cwd: ROOT,
+  env: { ...process.env },
+  stderr: 'pipe',
+});
+const client = new Client({ name: 'melvor-contract-test', version: '1.0.0' });
+
+try {
+  await client.connect(transport);
+
+  const listed = await client.listTools();
+  const tools = new Map(listed.tools.map((tool) => [tool.name, tool]));
+  for (const name of EXPECTED_TOOLS) {
+    assert.ok(tools.has(name), `missing tool ${name}`);
+  }
+  assert.equal(tools.get('melvor_status').annotations?.readOnlyHint, true);
+  assert.equal(tools.get('melvor_preview').annotations?.readOnlyHint, true);
+  assert.equal(tools.get('melvor_guide').annotations?.readOnlyHint, true);
+  assert.equal(tools.get('melvor_tick').annotations?.readOnlyHint, false);
+  assert.equal(tools.get('melvor_goals_set').annotations?.readOnlyHint, false);
+  assert.ok(tools.get('melvor_goals_set').inputSchema.required.includes('fallback'));
+  assert.ok(tools.get('melvor_goals_set').inputSchema.required.includes('target_level'));
+  assert.ok(tools.get('melvor_goals_set').inputSchema.required.includes('skill'));
+
+  const resources = await client.listResources();
+  const uris = new Set(resources.resources.map((resource) => resource.uri));
+  for (const topic of EXPECTED_TOPICS) {
+    assert.ok(uris.has(`melvor://guide/${topic}`), `missing resource melvor://guide/${topic}`);
+  }
+
+  const prompts = await client.listPrompts();
+  const promptNames = new Set(prompts.prompts.map((prompt) => prompt.name));
+  for (const name of ['melvor_operate', 'melvor_set_goals', 'melvor_report', 'melvor_troubleshoot']) {
+    assert.ok(promptNames.has(name), `missing prompt ${name}`);
+  }
+
+  const guideResult = await client.callTool({ name: 'melvor_guide', arguments: { topic: 'overview' } });
+  assert.notEqual(guideResult.isError, true);
+  const guideText = guideResult.content?.[0]?.text || '';
+  assert.ok(guideText.includes('# Melvor MCP 总览'));
+  assert.ok(guideResult.structuredContent?.topic === 'overview');
+
+  for (const topic of EXPECTED_TOPICS) {
+    const result = await client.callTool({ name: 'melvor_guide', arguments: { topic } });
+    assert.notEqual(result.isError, true, `guide topic ${topic} failed`);
+    assert.ok((result.content?.[0]?.text || '').length > 50, `guide topic ${topic} is too short`);
+  }
+
+  const missingJob = await client.callTool({ name: 'melvor_job_status', arguments: { job_id: 'does-not-exist' } });
+  assert.equal(missingJob.isError, true);
+
+  const jobs = require('../scripts/mcp/job_store.js');
+  const started = jobs.startJob('selftest', {});
+  assert.equal(started.ok, true, 'selftest job failed to start');
+  let finished = null;
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    finished = jobs.getJob(started.job_id);
+    if (finished && (finished.status === 'succeeded' || finished.status === 'failed')) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(finished?.status, 'succeeded', `selftest job did not succeed: ${JSON.stringify(finished)}`);
+  assert.ok(String(finished.result?.output || '').includes('selftest ok'));
+
+  console.log(`MCP contract OK: ${tools.size} tools, ${resources.resources.length} resources, ${prompts.prompts.length} prompts`);
+} finally {
+  await client.close();
+}
