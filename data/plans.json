@@ -407,7 +407,7 @@
         "actions": [
           "Attack"
         ],
-        "hint": "攻击（Attack）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "攻击（Attack）需要近战武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout2 有 SteelSword 等近战装备，需用户在游戏内手动装备近战武器后才可按近战姿态训练；近战姿态/开战 playbook 尚未校准，保持 manual。"
       },
       "supplies": []
     },
@@ -419,7 +419,7 @@
         "actions": [
           "Strength"
         ],
-        "hint": "力量（Strength）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "力量（Strength）需要近战武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout2 有 SteelSword 等近战装备，需用户在游戏内手动装备近战武器后才可按近战姿态训练；近战姿态/开战 playbook 尚未校准，保持 manual。"
       },
       "supplies": []
     },
@@ -459,7 +459,7 @@
         "actions": [
           "Magic"
         ],
-        "hint": "魔法（Magic）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "魔法（Magic）需要魔法武器才能获得 XP；当前主装备是 WillowBow（远程），按规则不自动切换武器/护甲。存档 Loadout1 有 WaterWand，需用户在游戏内手动装备魔法武器并选择法术后再训练；魔法战斗 playbook 尚未校准，保持 manual。"
       },
       "supplies": []
     },
