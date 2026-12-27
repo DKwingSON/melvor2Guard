@@ -189,6 +189,9 @@ function resolveCombat(uiMap, name, meta, request, st) {
     if (!found) throw new Error(`${name} 未校准训练动作 ${request.action_id || request.item}`);
     return concreteFromEntry(meta, name, found[0], found[1]);
   }
+  if (meta.train_fixed && meta.actions && meta.actions[meta.train_fixed]) {
+    return concreteFromEntry(meta, name, meta.train_fixed, meta.actions[meta.train_fixed]);
+  }
   const gameDataDriver = require('./game_data_driver');
   let out = uiMap.rangedRecommendation || null;
   if (!out) {

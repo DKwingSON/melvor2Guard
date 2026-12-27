@@ -480,12 +480,14 @@
     "Slayer": {
       "label": "屠杀者",
       "train": {
-        "label": "屠杀者（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "屠杀者（技能级 playbook：跳转至任务敌人）",
+        "playbook": "slayer",
+        "stop_playbook": "slayer",
+        "manual": false,
         "actions": [
-          "Slayer"
+          "Combat"
         ],
-        "hint": "屠杀者（Slayer）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "slayer 打开战斗页后点击任务卡上的「跳转至敌人」(751,893)，游戏会自动与当前屠杀者任务怪开战；任务计数达到后会自动接取新任务并继续打新任务怪。不切换装备。"
       },
       "supplies": []
     },

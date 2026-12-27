@@ -2791,6 +2791,58 @@
           "wait": 0.5
         }
       ]
+    },
+    "slayer": {
+      "label": "屠杀者（技能级 playbook：跳转至当前任务敌人）",
+      "skill": "Slayer",
+      "expect_entity": "Combat",
+      "handler": "combat",
+      "train_fixed": "SlayerTask",
+      "actions": {
+        "SlayerTask": {
+          "label": "当前屠杀者任务敌人",
+          "match": [],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                340
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                751,
+                893
+              ],
+              "wait": 1.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "label": "脱战（逃离战斗）",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              340
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.6
+          }
+        ]
+      }
     }
   }
 }

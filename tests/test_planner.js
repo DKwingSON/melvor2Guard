@@ -779,6 +779,18 @@ function test_skill_playbook_resolution_engine() {
     [[346, 850], [551, 846], [1100, 300]],
     'prayer stop must clear the quick prayer selection');
 
+  st.skills.Slayer = { level: 27, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'slayer', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.deepEqual(pb.match, [], 'Slayer accepts whatever task monster the game assigns');
+  assert.equal(pb.source.action, 'SlayerTask');
+  assert.deepEqual(pb.steps.map(s => s.xy), [[45, 340], [751, 893]],
+    'Slayer must open the combat page and click Jump to Enemy');
+  const slayerStop = skillPlaybooks.resolve(UI, 'slayer', { intent: 'stop' }, st);
+  assert.equal(slayerStop.expect_idle, true);
+  assert.deepEqual(slayerStop.steps.map(s => s.xy), [[45, 340], [1513, 983]],
+    'Slayer stop must leave combat');
+
   st.skills.Firemaking = { level: 41, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Firemaking');
