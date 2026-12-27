@@ -22,10 +22,10 @@
 | Ranged / `ranged` | ✅ 2/2（训练/停止） | 02:20:00 动态选怪→`Combat / Jack O Lantern` OK；02:20:21 stop → 空闲 OK | 02:20:30 动态选怪→`Combat / Jack O Lantern` OK；02:20:49 stop → 空闲 OK | 训练+脱战已两轮复核；`Feathers` 产出与 `equip` 装弹模板未在本轮单独实跑 |
 | Hitpoints / `hitpoints` | ✅ 2/2 | 02:08:00 `Combat / Jack O Lantern` OK；02:08:19 stop → 空闲 OK | 02:08:30 `Combat / Jack O Lantern` OK；02:08:49 stop → 空闲 OK | 复用远程战斗流程；不切换装备（恢复此前误删的记录，权威证据见提交 `14b355b`） |
 | Defence / `defence` | ✅ 2/2 | 02:30:40 `defence` → `Combat / Jack O Lantern` OK（步骤含长距姿态 `[447,756]`）；期间 Defence XP 22925 → 22934.96；02:31:14 stop → 空闲 OK | 02:31:20 `defence` → `Combat / Jack O Lantern` OK；02:31:41 stop → 空闲 OK | 复用 `ranged` 动态选怪，开战前点角色面板「长距」姿态；不切换装备，长距姿态同时给 Defence/Ranged XP |
+| Prayer / `prayer` | ✅ 2/2 | 02:37:15 `prayer` → `Combat / Jack O Lantern` OK（先取消旧祝祭→选 `守卫`→关弹窗）；Prayer XP 14266.92 → 14291.21（30s），Ranged 也在涨；02:38:11 stop → 脱战并清空祝祭，空闲 OK | 02:38:22 `prayer` → `Combat / Jack O Lantern` OK；Prayer XP 14293.05 → 14313.47（30s）；02:39:12 stop → 空闲 OK | 复用 `ranged` 动态选怪；Guard 在战斗中自动生效并消耗祝祭点（63→53→36）；`prayer` 启动前先 `取消选择` 保证重复运行不反向切换。不切换装备 |
 | Attack | 未建 playbook | — | — | manual |
 | Strength | 未建 playbook | — | — | manual |
 | Magic | 未建 playbook | — | — | manual |
-| Prayer | 未建 playbook | — | — | manual |
 | Slayer | 未建 playbook | — | — | manual |
 | Farming | 未建 playbook | — | — | manual |
 | Ranching | 未建 playbook | — | — | manual |

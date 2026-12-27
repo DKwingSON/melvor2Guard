@@ -18,7 +18,7 @@
 - 运行时由 `scripts/skill_playbook_driver.js` 解析：planner 只产出高层动作请求 `{playbook:'cutting', intent:'produce', item:'MapleLog'}` / `{playbook:'thieving', intent:'train'}` / `{intent:'stop'}` / `{playbook:'ranged', intent:'equip', item:'IronArrows'}`。driver 再根据 `skill_actions.json` 的官网动作表与存档等级/目标物品选择具体模板并生成点击步骤。
 - `intent:'train'` 且 plan 未指定 `item`/`action_id` 时，driver 从该技能**已校准的 actions** 中按官网等级门槛与数据自动选最优。普通技能按 `skill_actions.json` 的 XP/h（无 `action_ms` 时按 XP/次）；Thieving 使用 `scripts/game_data/thieving.json` 的目标感知/间隔/XP/阶段数/眩晕，结合当前存档等级 + 盗窃工具带加成（`scripts/thieving_policy.js`）计算期望 XP/h。**没有 `train_exclude`，也没有固定 NPC**；`actions` 只是能力清单（已校准可点击的 UI 模板），不参与“谁最优”的配置。`intent:'produce'` 则按 `item` 精确匹配模板。未校准的动作目标会明确失败，不会盲点。
 - 保底语法：`--then playbook:<name>` 或带目标 `--then playbook:<name>:<item>`，例如 `playbook:cutting:MapleLog`（写入 goals 的 `playbook:"cutting", item:"MapleLog"`）。
-- 覆盖现状：`plans.json` 覆盖全部 25 个技能；自动主练 18 个（`Ranged`/`Defence`/`Hitpoints`/`Fletching`/`Smithing`/`Thieving`/`Woodcutting`/`Mining`/`Fishing`/`Cooking`/`Firemaking`/`Astrology`/`Agility`/`Crafting`/`Runecrafting`/`Herblore`/`Beastcrafting`/`Hunting`），其余 7 个（Attack、Strength、Magic、Prayer、Slayer、Farming、Ranching）标 `manual: true` 并带 `hint`，在空闲时明确返回 `blocked/train_manual`，不会假装自动。补齐对应技能页的 `actions`/`stop` 模板后即可把该技能改为自动。
+- 覆盖现状：`plans.json` 覆盖全部 25 个技能；自动主练 19 个（`Ranged`/`Defence`/`Hitpoints`/`Prayer`/`Fletching`/`Smithing`/`Thieving`/`Woodcutting`/`Mining`/`Fishing`/`Cooking`/`Firemaking`/`Astrology`/`Agility`/`Crafting`/`Runecrafting`/`Herblore`/`Beastcrafting`/`Hunting`），其余 6 个（Attack、Strength、Magic、Slayer、Farming、Ranching）标 `manual: true` 并带 `hint`，在空闲时明确返回 `blocked/train_manual`，不会假装自动。补齐对应技能页的 `actions`/`stop` 模板后即可把该技能改为自动。
 
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 

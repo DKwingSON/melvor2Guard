@@ -2504,6 +2504,293 @@
         756
       ],
       "train_stance_label": "长距姿态"
+    },
+    "prayer": {
+      "label": "祝祭（技能级 playbook：战斗前自动选择守卫祝祭）",
+      "skill": "Ranged",
+      "expect_entity": "Combat",
+      "handler": "combat",
+      "_dynamic": true,
+      "actions": {
+        "GiantChicken": {
+          "label": "腐化农田·巨型鸡（掉羽毛）",
+          "item": "Feathers",
+          "match": [
+            "Chicken"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                244
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.4
+            },
+            {
+              "op": "click",
+              "xy": [
+                1160,
+                995
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                915,
+                148
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                480,
+                415
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1702,
+                536
+              ],
+              "wait": 0.4
+            }
+          ]
+        }
+      },
+      "stop": {
+        "label": "脱战并清除祝祭选择",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.5
+          },
+          {
+            "op": "click",
+            "xy": [
+              346,
+              850
+            ],
+            "wait": 0.7
+          },
+          {
+            "op": "click",
+            "xy": [
+              551,
+              846
+            ],
+            "wait": 0.5
+          },
+          {
+            "op": "click",
+            "xy": [
+              1100,
+              300
+            ],
+            "wait": 0.5
+          }
+        ]
+      },
+      "equip": {
+        "label": "银行搜索铜制箭→官方图标识别 CopperArrows→全部→装备至：弹药（装入箭袋）",
+        "expect_ammo": true,
+        "expect_item": "CopperArrows",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 1
+          },
+          {
+            "op": "click",
+            "xy": [
+              497,
+              40
+            ],
+            "wait": 1.2
+          },
+          {
+            "op": "click",
+            "xy": [
+              255,
+              160
+            ],
+            "wait": 0.7
+          },
+          {
+            "op": "click",
+            "xy": [
+              1295,
+              99
+            ],
+            "wait": 0.3
+          },
+          {
+            "op": "click",
+            "xy": [
+              1170,
+              100
+            ],
+            "wait": 0.5
+          },
+          {
+            "op": "type",
+            "text": "铜制箭",
+            "gap": 0.1,
+            "wait": 1.2
+          },
+          {
+            "op": "pick_icon",
+            "item": "CopperArrows",
+            "boxes": [
+              [
+                222,
+                225,
+                308,
+                295
+              ],
+              [
+                308,
+                225,
+                388,
+                295
+              ]
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "bank_equip_all",
+            "region": [
+              1835,
+              300,
+              1890,
+              760
+            ],
+            "equip_dx": -311,
+            "equip_dy": 58,
+            "button_wait": 0.4,
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1295,
+              99
+            ],
+            "wait": 0.4
+          },
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 1
+          }
+        ]
+      },
+      "train_pre_steps_label": "选择守卫祝祭",
+      "train_pre_steps": [
+        {
+          "op": "click",
+          "xy": [
+            346,
+            850
+          ],
+          "wait": 0.8
+        },
+        {
+          "op": "click",
+          "xy": [
+            551,
+            846
+          ],
+          "wait": 0.5
+        },
+        {
+          "op": "click",
+          "xy": [
+            480,
+            536
+          ],
+          "wait": 0.5
+        },
+        {
+          "op": "click",
+          "xy": [
+            1100,
+            300
+          ],
+          "wait": 0.5
+        }
+      ]
     }
   }
 }

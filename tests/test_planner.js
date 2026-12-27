@@ -764,6 +764,21 @@ function test_skill_playbook_resolution_engine() {
     'stance click must follow opening the combat page');
   assert.equal(skillPlaybooks.resolve(UI, 'defence', { intent: 'stop' }, st).expect_idle, true);
 
+  st.skills.Prayer = { level: 30, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'prayer', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.ok(pb.label.includes('选择守卫祝祭'), pb.label);
+  assert.deepEqual(pb.steps[0].xy, [45, 244], 'must open the combat page first');
+  assert.deepEqual(pb.steps.slice(1, 5).map(s => s.xy),
+    [[346, 850], [551, 846], [480, 536], [1100, 300]],
+    'prayer setup must clear old selection, pick Guard, then close the dialog');
+  assert.deepEqual(pb.steps[5].xy, [795, 988], 'ranged combat steps must follow prayer setup');
+  const prayerStop = skillPlaybooks.resolve(UI, 'prayer', { intent: 'stop' }, st);
+  assert.equal(prayerStop.expect_idle, true);
+  assert.deepEqual(prayerStop.steps.slice(2).map(s => s.xy),
+    [[346, 850], [551, 846], [1100, 300]],
+    'prayer stop must clear the quick prayer selection');
+
   st.skills.Firemaking = { level: 41, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Firemaking');

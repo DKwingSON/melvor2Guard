@@ -200,14 +200,27 @@ function resolveCombat(uiMap, name, meta, request, st) {
   }
   if (!out || !out.best) throw new Error('官方模拟没有给出可用的 Ranged 训练目标');
   const pb = gameDataDriver.buildTrainPlaybook(out.best, meta);
+  let insertAt = 0;
   if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
     const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
       s.xy[0] === 45 && s.xy[1] === 244);
-    const at = side >= 0 ? side + 1 : 0;
-    pb.steps.splice(at, 0, {
+    insertAt = side >= 0 ? side + 1 : 0;
+    pb.steps.splice(insertAt, 0, {
       op: 'click', xy: [...meta.train_stance_xy], wait: 0.3,
     });
+    insertAt += 1;
     pb.label = `${pb.label} · ${meta.train_stance_label || '指定姿态'}`;
+  }
+  if (Array.isArray(meta.train_pre_steps) && meta.train_pre_steps.length) {
+    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
+      s.xy[0] === 45 && s.xy[1] === 244);
+    if (insertAt === 0) insertAt = side >= 0 ? side + 1 : 0;
+    const pre = meta.train_pre_steps.map(step => ({
+      ...step,
+      ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
+    }));
+    pb.steps.splice(insertAt, 0, ...pre);
+    pb.label = `${pb.label} · ${meta.train_pre_steps_label || '开战前步骤'}`;
   }
   return pb;
 }
