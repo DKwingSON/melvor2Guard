@@ -1587,6 +1587,85 @@
           }
         ]
       }
+    },
+    "agility": {
+      "label": "灵巧（技能级 playbook）",
+      "skill": "Agility",
+      "expect_entity": "Agility",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "Jump1Easy": {
+          "label": "跳跃1·简单路径",
+          "item": null,
+          "match": [
+            "Jump 1"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                952
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                834,
+                597
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "Jump1Hard": {
+          "label": "跳跃1·高级路径",
+          "item": null,
+          "match": [
+            "Jump 1"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                952
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1177,
+                597
+              ],
+              "wait": 0.6
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              952
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              834,
+              597
+            ],
+            "wait": 0.5
+          }
+        ]
+      }
     }
   }
 }

@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | Firemaking / `firemaking` | ✅ 2/2 | 01:44:13 `TeakLog` → `Firemaking / Teak Log` OK；01:44:29 stop → 空闲 OK | 01:44:40 `TeakLog` OK；01:44:49 stop → 空闲 OK | 已校准普通/橡/柳/柚木卡片与停止按钮 |
 | Astrology / `astrology` | ✅ 2/2 | 01:48:04 `Iridan` → `Astrology / Iridan` OK；01:48:18 stop → 空闲 OK | 01:48:28 `Iridan` OK；01:48:39 stop → 空闲 OK | 已校准第一排 5 个星座与停止按钮 |
+| Agility / `agility` | ✅ 2/2 | 01:50:33 `Jump1Easy` → `Agility / Jump 1` OK；01:50:39 stop → 空闲 OK | 01:50:48 `Jump1Easy` OK；01:51:00 stop → 空闲 OK | 已校准跳跃1简单/高级路线与停止 |
 | Woodcutting / `cutting` | 待双轮复核 | 历史实测（迁移前） | — | 现有 Normal/Oak/Maple 模板，待 MCP 两轮复核 |
 | Mining / `mining` | 待双轮复核 | 历史实测 | — | 仅 CopperOre |
 | Fishing / `fishing` | 待双轮复核 | 历史实测 | — | DockWaters / WindsweptShores |
@@ -28,4 +29,3 @@
 | Hunting | 未建 playbook | — | — | manual |
 | Beastcrafting | 未建 playbook | — | — | manual |
 | Herblore | 未建 playbook | — | — | manual |
-| Agility | 未建 playbook | — | — | manual |
