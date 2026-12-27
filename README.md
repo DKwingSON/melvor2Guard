@@ -27,9 +27,9 @@ python scripts/runner.py tick --dry-run # 只读预演一轮决策
 | `references/` | 完整手册、巡检模板、方案编写、UI 校准、存档机制与巡检流程说明 |
 | `tests/` | 离线决策回归测试 |
 | `.agents/skills/` | 仓库专用 `melvor-guard` skill 与外部 skill；`skills-lock.json` 记录锁定来源 |
-| `state/` | 运行时生成的状态、日志、截图与临时目标（gitignore，不手改） |
+| `state/` | 运行时生成的状态、日志、截图、临时目标与巡检记录（gitignore，不手改） |
 | `references/report-template.md` | 进度巡检汇报的固定四段模板，被定时任务、脚本与文档直接引用 |
-| `hourly_reports.jsonl` | 进度巡检记录（gitignore，运行时生成）；为绕开 DSH 沙箱对 `state/` 的写入限制而放在根目录 |
+| `state/hourly_reports.jsonl` | 进度巡检记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.py` 自动追加） |
 | `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` | 计划任务启动器（gitignore，由 `install-scheduler` 生成） |
 | `LICENSE`、`requirements.txt`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置 |
 

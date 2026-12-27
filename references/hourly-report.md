@@ -4,7 +4,7 @@ guard 模式由 Windows 计划任务每 5 分钟执行 `tick` 操作游戏；DSH
 
 ## 记录位置
 
-- 汇报记录：仓库根目录 `hourly_reports.jsonl`（已被 gitignore，不入库）。DSH 的 workspace-write 沙箱可能拒绝写入 `state/` 子目录，而工作区根目录可正常新建和追加，因此汇报记录放在根目录，避免每次巡检都请求授权。
+- 汇报记录：`state/hourly_reports.jsonl`（随 `state/` 被 gitignore，不入库；由 `hourly_report.py save` 自动追加）。
 - 每行一条记录：`reported_at`（上次汇报时间）、`summary`（完整汇报）、`problems`、`snapshot`（目标技能等级/经验、当前动作、补给快照）。
 - “上一次”指上一条记录的 `reported_at`，不是固定的 30 分钟前。
 - 记录保存在本地仓库状态中，不依赖 GitHub Issue、网络或额外权限。

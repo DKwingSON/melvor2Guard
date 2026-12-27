@@ -137,7 +137,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 跳过锁定抓一张游戏截图 | `python runner.py shot state/shot.png`（或 `winio.py shot`） |
 | 停止操作 | `python runner.py clear-goals`（清目标；任务继续空跑）→ 彻底停：再 `uninstall-scheduler` |
 
-状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（Windows 计划任务名/分钟数/命令）、`status.json`、`log.jsonl`、`summary.md`（每轮现状摘要，最新一份）、`history.md`（每轮一行历史）、`tick.log`（任务输出日志）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、可选的 `ui_map.json`（校准覆盖）。
+状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（Windows 计划任务名/分钟数/命令）、`status.json`、`log.jsonl`、`summary.md`（每轮现状摘要，最新一份）、`history.md`（每轮一行历史）、`tick.log`（任务输出日志）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（DSH 每 30 分钟巡检记录）、可选的 `ui_map.json`（校准覆盖）。
 
 计划任务由 `install-scheduler` / `uninstall-scheduler` 通过 `schtasks` 管理；触发后只跑 `runner.py tick --quiet`，不依赖任何外部 agent 宿主是否在运行。
 
