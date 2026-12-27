@@ -16,7 +16,7 @@
 | Mining / `mining` | ✅ 2/2 | 02:11:00 `CopperOre` → `Mining / Copper Ore` OK；02:11:10 stop → 空闲 OK | 02:11:20 `CopperOre` OK；02:11:30 stop → 空闲 OK | 仅 CopperOre |
 | Fishing / `fishing` | ❌ 需修复 | 02:12:09 `RawPerch` 实际启动 `Fishing / Sea Edge`（不是 Dock Waters），仅因实体正确被放过；`stop` → 空闲 OK | 未继续 | 新 Fishing 界面变成地点→当前钓点，旧 `(960,150)`+开始按钮会启动该地点当前子钓点；需要重新校准并选到 Dock Waters 后再双轮 |
 | Cooking / `cooking` | ✅ 2/2 | 02:13:30 `Perch` → `Cooking / Perch` OK；02:13:40 stop → 空闲 OK | 02:14:35 `Perch` → `Cooking / Perch` OK；02:14:50 stop → 空闲 OK | Perch 模板已校验（UI 模板命中/采样）；另两张配方未单独实跑 |
-| Smithing / `smithing` | 待双轮复核 | 历史实测 | — | CopperBar / CopperArrowtips |
+| Smithing / `smithing` | ✅ 2/2 | 02:15:29 `CopperBar` → `Smithing / Copper Bar` OK（UI 模板采样）；02:15:39 stop → 空闲 OK | 02:15:50 `CopperBar` OK（UI 模板命中）；02:16:00 stop → 空闲 OK | CopperBar 模板已校验；CopperArrowtips 未单独实跑 |
 | Fletching / `fletching` | 待双轮复核 | 历史实测 | — | ArrowShaft / HeadlessArrows / CopperArrows / NormalBow |
 | Thieving / `thieving` | 待双轮复核 | 历史实测（Herbalist） | — | Farmer/Herbalist 模板、动态选优与按动作停止已离线回归；动态切换和运行时模板缓存待真实双轮 MCP 复核 |
 | Ranged / `ranged` | 待双轮复核 | 历史实测 | — | 动态选怪 + Feathers + stop/equip |
