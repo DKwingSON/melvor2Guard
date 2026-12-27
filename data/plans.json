@@ -398,6 +398,210 @@
           "note": "烹饪训练自动选择已校准最高 XP 的 Perch 配方；生鲈鱼不足时由 fishing 的 DockWaters 动作补齐。"
         }
       ]
+    },
+    "Attack": {
+      "label": "攻击",
+      "train": {
+        "label": "攻击（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Attack"
+        ],
+        "hint": "攻击（Attack）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Strength": {
+      "label": "力量",
+      "train": {
+        "label": "力量（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Strength"
+        ],
+        "hint": "力量（Strength）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Defence": {
+      "label": "防御",
+      "train": {
+        "label": "防御（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Defence"
+        ],
+        "hint": "防御（Defence）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Hitpoints": {
+      "label": "生命值",
+      "train": {
+        "label": "生命值（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Hitpoints"
+        ],
+        "hint": "生命值（Hitpoints）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Magic": {
+      "label": "魔法",
+      "train": {
+        "label": "魔法（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Magic"
+        ],
+        "hint": "魔法（Magic）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Prayer": {
+      "label": "祝祭",
+      "train": {
+        "label": "祝祭（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Prayer"
+        ],
+        "hint": "祝祭（Prayer）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Slayer": {
+      "label": "屠杀者",
+      "train": {
+        "label": "屠杀者（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Slayer"
+        ],
+        "hint": "屠杀者（Slayer）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Farming": {
+      "label": "农务",
+      "train": {
+        "label": "农务（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Farming"
+        ],
+        "hint": "农务（Farming）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Ranching": {
+      "label": "畜牧",
+      "train": {
+        "label": "畜牧（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Ranching"
+        ],
+        "hint": "畜牧（Ranching）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Firemaking": {
+      "label": "生火",
+      "train": {
+        "label": "生火（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Firemaking"
+        ],
+        "hint": "生火（Firemaking）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Crafting": {
+      "label": "制造",
+      "train": {
+        "label": "制造（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Crafting"
+        ],
+        "hint": "制造（Crafting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Runecrafting": {
+      "label": "符文锻造",
+      "train": {
+        "label": "符文锻造（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Runecrafting"
+        ],
+        "hint": "符文锻造（Runecrafting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Hunting": {
+      "label": "狩猎",
+      "train": {
+        "label": "狩猎（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Hunting"
+        ],
+        "hint": "狩猎（Hunting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Beastcrafting": {
+      "label": "猎物加工",
+      "train": {
+        "label": "猎物加工（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Beastcrafting"
+        ],
+        "hint": "猎物加工（Beastcrafting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Astrology": {
+      "label": "星象学",
+      "train": {
+        "label": "星象学（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Astrology"
+        ],
+        "hint": "星象学（Astrology）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Herblore": {
+      "label": "草药学",
+      "train": {
+        "label": "草药学（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Herblore"
+        ],
+        "hint": "草药学（Herblore）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
+    },
+    "Agility": {
+      "label": "灵巧",
+      "train": {
+        "label": "灵巧（手动，待校准技能级 playbook）",
+        "manual": true,
+        "actions": [
+          "Agility"
+        ],
+        "hint": "灵巧（Agility）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+      },
+      "supplies": []
     }
   }
 }

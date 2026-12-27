@@ -203,6 +203,32 @@ function test_runtime_files_use_gitignored_runtime_dir() {
   assert.equal(selfRepair.STATE, runtime);
 }
 
+function test_all_25_skills_have_plan_or_manual_hint() {
+  const all = Object.keys(core.SKILL_ZH);
+  assert.equal(all.length, 25);
+  for (const skill of all) {
+    const plan = PLANS.skills[skill];
+    assert.ok(plan, `missing plan for ${skill}`);
+    assert.ok(plan.train && plan.train.label, `${skill} missing train label`);
+    if (plan.train.manual) {
+      assert.ok(!plan.train.playbook, `${skill} manual plan must not pretend to be auto`);
+      assert.ok(String(plan.train.hint || '').length > 10, `${skill} manual hint required`);
+      const st = baseState();
+      st.skills[skill] = { level: 1, xp: 0 };
+      const d = planner.decide(st, {
+        target: skill, target_level: 99, start_level: 1, start_xp: 0,
+        fallback: { type: 'playbook', playbook: 'cutting', item: 'NormalLog' },
+      }, PLANS, UI);
+      assert.equal(d.mode, 'blocked', `${skill} manual idle must explain`);
+      assert.equal(d.blocked.kind, 'train_manual', JSON.stringify(d.blocked));
+      assert.ok(d.message.includes(skill), d.message);
+    } else {
+      assert.ok(plan.train.playbook && PBS[plan.train.playbook],
+        `${skill} auto plan missing skill playbook`);
+    }
+  }
+}
+
 function test_idle_chain_never_blocked() {
   // Each deficiency must map to a concrete playbook (never blocked).
   const cases = [
@@ -1269,6 +1295,7 @@ function test_tick_outer_exception_updates_status_and_releases_lock() {
 const TESTS = {
   test_ammo_guard_flees_only_while_fighting,
   test_bank_equip_all_locates_label_and_equips_relative,
+  test_all_25_skills_have_plan_or_manual_hint,
   test_busy_supply_actions,
   test_consumable_greedy_planner_and_icon_equip_playbook,
   test_consumable_greedy_uses_official_simulation,
