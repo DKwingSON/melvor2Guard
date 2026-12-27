@@ -2,7 +2,7 @@
 
 > **Agent 操作入口已改为 MCP 工具。** 本文用于内部实现与坐标校准；文中的 `node scripts/...` 命令只是内部/人工应急用法，不应作为 Agent 的操作方式（预演用 MCP `melvor_preview`，真实单次执行用 `melvor_playbook_run`）。
 
-> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（`cutting`/`mining`/`fishing`/`cooking`/`smithing`/`fletching`/`thieving`/`ranged`）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
+> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（当前 18 个，以 `data/ui_map.json` 为准）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
 
 ## 1. 截屏与输入（锁屏可用，已实测）
 
@@ -134,7 +134,7 @@
   - 存档头开战后：`Combat / Hobgolbin`（大哥哥布林）、`Combat / Golbin Ambusher`（伏击手）、`Combat / Giant Chicken` 等；击杀后自动刷同区域下一只，继续 `Combat / ...` 直到手动逃离/弹药保护脱离。
 - **通用布局公式（已由实测反推验证，供 `game_data_driver.js` 动态生成开战坐标）**：区域列表 `y = 372 + 43 * 有怪战斗区域序号`（哥布林森林 372、腐化农田 415）；怪物列表滚到顶首行 `y = 328`、行距 208；index 0/1 不滚，index ≥2 下滚 6 格（位移 374px），按钮 `y = 328 + 208*index - 374`；战斗按钮 `x = 1701`。校验样本：巨型鸡 index1 → 536、哥布林伏击手 index3 滚6 → 578、大哥哥布林 index4 滚6 → 786、南瓜灯怪 index4 腐化农田滚6 → 786（均实测命中）。
 - **动态训练**：`ranged` 由 `recommend_monster.js`（官网战斗模拟器 + 存档）选出最优安全怪后按上述公式生成步骤并校验存档 `Combat / <怪物官方名或 ID>`；2026-12-27 实测 `Combat / Jack O Lantern`（8338 XP/h，腐化农田 index4，区域 (480,415) → 战斗 (1701,786)）与从 `Hobgolbin` 自动 `ranged --stop → ranged` 切换。`ranged:Feathers` 用同流程去腐化农田点巨型鸡 (1702,536)，实测 +113 羽毛/20s。
-- 姿态按钮在角色面板下方（`格挡/劈砍/…`），**未校准**；当前角色默认 精准 Accurate（战斗截图右侧面板"攻击姿态 精准"、经验 400/1000 伤害已在 `c_gob_watch*` 确认）。
+- 姿态按钮在角色面板下方（`格挡/劈砍/…`）：2026-12-28 校准 `精准` 中心约 **(311,756)**、`长距` 中心约 **(447,756)**。`ranged` 保持默认精准；`defence` 复用 `ranged` 动态选怪流程，并在开战后点 `(447,756)` 选长距姿态，当前远程武器在长距姿态下同时给予 Defence 与 Ranged 经验（实测 Defence XP 8 秒 +9.96）；不切换装备。`defence` 的 `train_stance_xy`/`train_stance_label` 即用于向动态训练步骤插入该点击。
 
 **仓库/银行（顶栏 仓库 图标中心 (497,40)；面板页签 y≈160：面板1 x≈255、面板2≈355、面板3≈455、面板4≈545、面板5≈620）**
 - 存档里的仓库是**多块分片**（`Inventory` 主块 155 项 + 面板1 6 + 面板2 61 + 面板3 8 + 面板4 0 = 230 项 = UI 的 230/305，互不重叠）；`core.readBank` 已合并全部。UI 上「你拥有」的数值 = 所有分片之和（例：普通弓 NormalBow 26 在面板2，弓弦 Bowstring 132 在 Inventory 主块）。

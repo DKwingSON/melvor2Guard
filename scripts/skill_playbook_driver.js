@@ -199,7 +199,17 @@ function resolveCombat(uiMap, name, meta, request, st) {
     }
   }
   if (!out || !out.best) throw new Error('官方模拟没有给出可用的 Ranged 训练目标');
-  return gameDataDriver.buildTrainPlaybook(out.best, meta);
+  const pb = gameDataDriver.buildTrainPlaybook(out.best, meta);
+  if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
+    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
+      s.xy[0] === 45 && s.xy[1] === 244);
+    const at = side >= 0 ? side + 1 : 0;
+    pb.steps.splice(at, 0, {
+      op: 'click', xy: [...meta.train_stance_xy], wait: 0.3,
+    });
+    pb.label = `${pb.label} · ${meta.train_stance_label || '指定姿态'}`;
+  }
+  return pb;
 }
 
 function resolveSkilling(uiMap, name, meta, request, st) {

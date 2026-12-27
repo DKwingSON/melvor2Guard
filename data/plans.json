@@ -426,12 +426,14 @@
     "Defence": {
       "label": "防御",
       "train": {
-        "label": "防御（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "防御（技能级 playbook：远程长距姿态）",
+        "playbook": "defence",
+        "stop_playbook": "defence",
+        "manual": false,
         "actions": [
-          "Defence"
+          "Combat"
         ],
-        "hint": "防御（Defence）的战斗姿态/开战与停止流程尚未校准；当前只能在游戏内手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "defence 复用 ranged 动态选怪与脱战流程，开战前点击角色面板「长距」姿态（447,756）；不切换装备，当前远程武器在长距姿态下同时给予 Defence 与 Ranged 经验。"
       },
       "supplies": []
     },

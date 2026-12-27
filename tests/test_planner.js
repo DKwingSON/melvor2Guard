@@ -753,6 +753,17 @@ function test_skill_playbook_resolution_engine() {
   assert.deepEqual(pb.match, ['Chicken']);
   assert.equal(skillPlaybooks.resolve(UI, 'ranged', { intent: 'stop' }, st).expect_idle, true);
 
+  st.skills.Defence = { level: 35, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'defence', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.ok(pb.label.includes('长距姿态'), pb.label);
+  const stanceIdx = pb.steps.findIndex(s => s.op === 'click' &&
+    Array.isArray(s.xy) && s.xy[0] === 447 && s.xy[1] === 756);
+  assert.ok(stanceIdx > 0, 'Defence training must click the Longrange stance');
+  assert.deepEqual(pb.steps[stanceIdx - 1].xy, [45, 244],
+    'stance click must follow opening the combat page');
+  assert.equal(skillPlaybooks.resolve(UI, 'defence', { intent: 'stop' }, st).expect_idle, true);
+
   st.skills.Firemaking = { level: 41, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Firemaking');

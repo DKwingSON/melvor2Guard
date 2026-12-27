@@ -20,10 +20,10 @@
 | Fletching / `fletching` | ✅ 2/2 | 02:16:31 `HeadlessArrows` → `Fletching / Headless Arrows` OK（UI 模板采样）；02:16:40 stop → 空闲 OK | 02:16:50 `HeadlessArrows` OK（UI 模板命中）；02:17:00 stop → 空闲 OK | HeadlessArrows 模板已校验；其余 3 个配方未单独实跑 |
 | Thieving / `thieving` | ✅ 2/2 | 02:18:30 动态选优→`Thieving / Herbalist` OK（UI 模板命中）；02:18:50 按当前动作→Herbalist 停止按钮，空闲 OK | 02:19:00 `Thieving / Herbalist` OK；02:19:20 停止→空闲 OK | 02:17:57 首轮 stop 曾一次未生效，重试成功；随后两轮完整成功。当前策略依据存档选出 Herbalist |
 | Ranged / `ranged` | ✅ 2/2（训练/停止） | 02:20:00 动态选怪→`Combat / Jack O Lantern` OK；02:20:21 stop → 空闲 OK | 02:20:30 动态选怪→`Combat / Jack O Lantern` OK；02:20:49 stop → 空闲 OK | 训练+脱战已两轮复核；`Feathers` 产出与 `equip` 装弹模板未在本轮单独实跑 |
+| Hitpoints / `hitpoints` | ✅ 2/2 | 02:08:00 `Combat / Jack O Lantern` OK；02:08:19 stop → 空闲 OK | 02:08:30 `Combat / Jack O Lantern` OK；02:08:49 stop → 空闲 OK | 复用远程战斗流程；不切换装备（恢复此前误删的记录，权威证据见提交 `14b355b`） |
+| Defence / `defence` | ✅ 2/2 | 02:30:40 `defence` → `Combat / Jack O Lantern` OK（步骤含长距姿态 `[447,756]`）；期间 Defence XP 22925 → 22934.96；02:31:14 stop → 空闲 OK | 02:31:20 `defence` → `Combat / Jack O Lantern` OK；02:31:41 stop → 空闲 OK | 复用 `ranged` 动态选怪，开战前点角色面板「长距」姿态；不切换装备，长距姿态同时给 Defence/Ranged XP |
 | Attack | 未建 playbook | — | — | manual |
 | Strength | 未建 playbook | — | — | manual |
-| Defence | 未建 playbook | — | — | manual |
-| Hitpoints | 未建 playbook | — | — | manual |
 | Magic | 未建 playbook | — | — | manual |
 | Prayer | 未建 playbook | — | — | manual |
 | Slayer | 未建 playbook | — | — | manual |
