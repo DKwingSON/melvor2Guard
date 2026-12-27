@@ -149,7 +149,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 ## 六、版本管理
 
 - 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
-- **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。
+- **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。所有 `git commit` 必须按语义整理并拆分：同一语义的改动（同一功能、修复或文档主题）合并为一个完整提交，不同语义的改动拆成多个提交，不混入无关改动；暂存时精确选择对应文件或片段（如 `git add <path>`），不要无差别 `git add -A`。
 - 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`tests/*.py`、`.gitignore`、`.gitattributes`（统一 LF）。
 - 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，含本机绝对路径）、`__pycache__/`。
-- 改动 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`（离线决策回归，5 组断言），再 `git add -A && git commit -m "..."`；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。`scripts/game_data/` 保存从 melvor2.com 同步的官方游戏数据模块（由 `python scripts/sync_game_data.py` 刷新，随构建号更新，不手写怪物/配方表）。
+- 改动 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`（离线决策回归，5 组断言），再 `git add <相关文件> && git commit -m "<type>: <描述>"`（按上面的语义拆分规则分次提交）；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。`scripts/game_data/` 保存从 melvor2.com 同步的官方游戏数据模块（由 `python scripts/sync_game_data.py` 刷新，随构建号更新，不手写怪物/配方表）。
