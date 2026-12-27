@@ -1736,6 +1736,76 @@
           }
         ]
       }
+    },
+    "runecrafting": {
+      "label": "符文锻造（技能级 playbook）",
+      "skill": "Runecrafting",
+      "expect_entity": "Runecrafting",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "ChaosRune": {
+          "label": "混沌符文（ChaosRune）",
+          "item": "ChaosRune",
+          "match": [
+            "Chaos Rune"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                760
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                330,
+                135
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                946,
+                459
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1313,
+                988
+              ],
+              "wait": 0.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              760
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1661,
+              731
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
     }
   }
 }

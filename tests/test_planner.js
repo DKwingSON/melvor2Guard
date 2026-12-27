@@ -146,7 +146,7 @@ function test_plan_integrity() {
   assert.ok(!tr.tiers, 'hardcoded monster tiers must be removed');
   assert.ok(PBS[tr.playbook]);
   assert.deepEqual(Object.keys(PBS).sort(),
-    ['agility', 'astrology', 'cooking', 'crafting', 'cutting', 'firemaking', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
+    ['agility', 'astrology', 'cooking', 'crafting', 'cutting', 'firemaking', 'fishing', 'fletching', 'mining', 'ranged', 'runecrafting', 'smithing', 'thieving'],
     'ui_map.playbooks must contain only skill-level playbooks');
   for (const [name, pb] of Object.entries(PBS)) {
     assert.ok(pb.handler && pb.skill, `skill playbook ${name} needs handler + skill`);
@@ -713,6 +713,12 @@ function test_skill_playbook_resolution_engine() {
   assert.equal(pb.expect_entity, 'Crafting');
   assert.deepEqual(pb.match, ['Hard Leather Chaps']);
   assert.equal(skillPlaybooks.resolve(UI, 'crafting', { intent: 'stop' }, st).expect_idle, true);
+
+  st.skills.Runecrafting = { level: 35, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'runecrafting', { intent: 'train', item: 'ChaosRune' }, st);
+  assert.equal(pb.expect_entity, 'Runecrafting');
+  assert.deepEqual(pb.match, ['Chaos Rune']);
+  assert.equal(skillPlaybooks.resolve(UI, 'runecrafting', { intent: 'stop' }, st).expect_idle, true);
 
   const uiEquip = structuredClone(UI);
   uiEquip.consumableChoice = {

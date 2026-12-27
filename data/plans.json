@@ -540,12 +540,15 @@
     "Runecrafting": {
       "label": "符文锻造",
       "train": {
-        "label": "符文锻造（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "符文锻造（技能级 playbook：当前训练混沌符文）",
+        "playbook": "runecrafting",
+        "stop_playbook": "runecrafting",
+        "manual": false,
+        "item": "ChaosRune",
         "actions": [
           "Runecrafting"
         ],
-        "hint": "符文锻造（Runecrafting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "runecrafting 已校准标准符文类别下的 ChaosRune（混沌符文，符文精华×1，要求35级）与停止；其他配方需补 actions，符文精华补给链尚未接入。"
       },
       "supplies": []
     },

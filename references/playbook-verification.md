@@ -8,6 +8,7 @@
 | Astrology / `astrology` | ✅ 2/2 | 01:48:04 `Iridan` → `Astrology / Iridan` OK；01:48:18 stop → 空闲 OK | 01:48:28 `Iridan` OK；01:48:39 stop → 空闲 OK | 已校准第一排 5 个星座与停止按钮 |
 | Agility / `agility` | ✅ 2/2 | 01:50:33 `Jump1Easy` → `Agility / Jump 1` OK；01:50:39 stop → 空闲 OK | 01:50:48 `Jump1Easy` OK；01:51:00 stop → 空闲 OK | 已校准跳跃1简单/高级路线与停止 |
 | Crafting / `crafting` | ✅ 2/2 | 01:52:55 `HardLeatherChaps` → `Crafting / Hard Leather Chaps` OK；01:53:10 stop → 空闲 OK | 01:53:19 `HardLeatherChaps` OK；01:53:29 stop → 空闲 OK | 皮革盔甲·硬质皮革长裤；缺皮革补给链 |
+| Runecrafting / `runecrafting` | ✅ 2/2 | 01:55:12 `ChaosRune` → `Runecrafting / Chaos Rune` OK；01:55:30 stop → 空闲 OK | 01:55:41 `ChaosRune` OK；01:55:49 stop → 空闲 OK | 标准符文·混沌符文；缺符文精华补给链 |
 | Woodcutting / `cutting` | 待双轮复核 | 历史实测（迁移前） | — | 现有 Normal/Oak/Maple 模板，待 MCP 两轮复核 |
 | Mining / `mining` | 待双轮复核 | 历史实测 | — | 仅 CopperOre |
 | Fishing / `fishing` | 待双轮复核 | 历史实测 | — | DockWaters / WindsweptShores |
@@ -25,7 +26,6 @@
 | Slayer | 未建 playbook | — | — | manual |
 | Farming | 未建 playbook | — | — | manual |
 | Ranching | 未建 playbook | — | — | manual |
-| Runecrafting | 未建 playbook | — | — | manual |
 | Hunting | 未建 playbook | — | — | manual |
 | Beastcrafting | 未建 playbook | — | — | manual |
 | Herblore | 未建 playbook | — | — | manual |
