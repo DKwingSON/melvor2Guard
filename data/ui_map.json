@@ -1876,6 +1876,76 @@
           }
         ]
       }
+    },
+    "beastcrafting": {
+      "label": "猎物加工（技能级 playbook）",
+      "skill": "Beastcrafting",
+      "expect_entity": "Beastcrafting",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "RabbitFootNecklace": {
+          "label": "兔脚项链（RabbitFootNecklace）",
+          "item": "RabbitFootNecklace",
+          "match": [
+            "Rabbit Foot Necklace"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                824
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                330,
+                443
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                649,
+                247
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1313,
+                988
+              ],
+              "wait": 0.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              824
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1661,
+              731
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
     }
   }
 }
