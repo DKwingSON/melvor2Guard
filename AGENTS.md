@@ -70,6 +70,7 @@ python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --th
 
 ## 相关文档
 
+- [.agents/skills/melvor-guard/SKILL.md](.agents/skills/melvor-guard/SKILL.md)：本仓库专用 skill（进度查询 / guard 模式控制的交互入口，自动加载）
 - [SKILL.md](SKILL.md)：完整使用手册（流程、判定、补给树、排障）
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准
