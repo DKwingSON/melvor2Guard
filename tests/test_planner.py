@@ -1,0 +1,173 @@
+"""Offline decision tests for planner.decide (no game/save access needed).
+
+Run: python tests/test_planner.py
+Asserts the recursive supply graph (ensure/needs), busy handling and the
+"never blocked when idle with a configured chain" invariant.
+"""
+import copy
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import planner  # noqa: E402
+
+GOALS = {'target': 'Ranged', 'interrupt_unrelated': True}
+PLANS = planner.load_plans()
+UI = planner.load_ui_map()
+PBS = UI['playbooks']
+
+GOOD_BANK = {
+    'CopperArrows': 0, 'HeadlessArrows': 1271, 'Feathers': 1090, 'ArrowShaft': 425,
+    'NormalLog': 1196, 'CopperArrowtips': 726, 'CopperBar': 4449, 'CopperOre': 9126,
+    'NormalBow': 26, 'OakBow': 34, 'Perch': 860, 'RawPerch': 421, 'Bowstring': 132,
+}
+
+
+def base_state(bank=None, active=None, quiver=300, ammo_item='CopperArrows'):
+    b = copy.deepcopy(GOOD_BANK)
+    b.update(bank or {})
+    return {
+        'alive': True, 'age_s': 3.0,
+        'active': active or {'entity': '', 'action': ''},
+        'bank': b,
+        'equipment': {'Equipment': {'Ammo': ammo_item, 'Weapon': 'NormalBow'},
+                      'Loadout1': {}, 'Loadout2': {}},
+        'equipment_counts': {'Equipment': {'Ammo': float(quiver)}},
+        'skills': {'Ranged': {'level': 20, 'xp': 5000.0}},
+        'food': {'default': 'Perch', 'loadouts': {}},
+    }
+
+
+def decide(state, plans=None):
+    return planner.decide(state, GOALS, plans or PLANS, UI)
+
+
+def action_of(state, plans=None):
+    d = decide(state, plans)
+    return d['mode'], (d.get('action') or {}).get('playbook')
+
+
+def test_plan_integrity():
+    for tname, t in PLANS['skills'].items():
+        for r in t.get('supplies', []):
+            rid = r['id']
+            for dep in r.get('needs', []):
+                assert any(x['id'] == dep for x in t['supplies']), \
+                    '%s/%s needs unknown rule %s' % (tname, rid, dep)
+            if r.get('playbook'):
+                assert r['playbook'] in PBS, '%s/%s missing playbook %s' % (tname, rid, r['playbook'])
+            if r.get('stop_playbook'):
+                assert r['stop_playbook'] in PBS, '%s/%s missing stop %s' % (tname, rid, r['stop_playbook'])
+            if r.get('kind') == 'food':
+                for food, rec in (r.get('recipes') or {}).items():
+                    for k in ('cook', 'fish'):
+                        if rec.get(k):
+                            assert rec[k] in PBS, 'food %s missing %s' % (food, rec[k])
+    tr = PLANS['skills']['Ranged']['train']
+    for tier in tr.get('tiers', []):
+        assert tier['playbook'] in PBS, 'tier playbook missing: %s' % tier['playbook']
+    for name, pb in PBS.items():
+        assert pb.get('steps'), 'empty playbook %s' % name
+        for st in pb['steps']:
+            if st.get('op') in ('click', 'move', 'wheel', 'longpress'):
+                x, y = st['xy']
+                assert 0 <= x <= 1920 and 0 <= y <= 1080, '%s step out of screen: %s' % (name, st)
+        if pb.get('expect_idle'):
+            assert pb.get('steps'), name
+
+
+def test_idle_chain_never_blocked():
+    # Each deficiency must map to a concrete playbook (never blocked).
+    cases = [
+        ({'quiver': 150, 'bank': {'CopperArrows': 0}}, 'craft_CopperArrows'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'HeadlessArrows': 0}}, 'craft_HeadlessArrows'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'HeadlessArrows': 0, 'ArrowShaft': 0}}, 'craft_ArrowShafts'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'HeadlessArrows': 0, 'ArrowShaft': 0, 'NormalLog': 0}}, 'cut_NormalLog'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'CopperArrowtips': 0}}, 'craft_CopperArrowtips'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'CopperArrowtips': 0, 'CopperBar': 0}}, 'craft_CopperBar'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 0, 'CopperArrowtips': 0, 'CopperBar': 0, 'CopperOre': 0}}, 'mine_CopperOre'),
+        ({'quiver': 300, 'bank': {'Feathers': 0}}, 'hunt_Feathers'),
+        ({'quiver': 300, 'bank': {'HeadlessArrows': 0, 'Feathers': 0}}, 'hunt_Feathers'),
+        ({'quiver': 300, 'bank': {'ArrowShaft': 0, 'NormalLog': 0}}, 'cut_NormalLog'),
+        ({'quiver': 150, 'bank': {'CopperArrows': 200}}, 'equip_ammo'),
+        ({'quiver': 300}, 'train_Ranged_lv12'),
+    ]
+    for kw, expected in cases:
+        kw = dict(kw)
+        st = base_state(bank=kw.pop('bank', None), quiver=kw.pop('quiver', 300))
+        mode, pb = action_of(st)
+        assert mode == 'idle_action', (kw, mode, pb)
+        assert pb == expected, 'expected %s got %s (%s)' % (expected, pb, mode)
+
+
+def test_busy_supply_actions():
+    cases = [
+        ({'entity': 'Woodcutting', 'action': 'Normal Tree'}, {'NormalLog': 10}, 'busy_ok', None),
+        ({'entity': 'Woodcutting', 'action': 'Normal Tree'}, {'NormalLog': 500}, 'idle_action', 'stop_woodcutting'),
+        ({'entity': 'Mining', 'action': 'Copper Ore'}, {'CopperOre': 10}, 'busy_ok', None),
+        ({'entity': 'Mining', 'action': 'Copper Ore'}, {'CopperOre': 500}, 'idle_action', 'stop_mining'),
+        ({'entity': 'Fletching', 'action': 'Copper Arrowtips'}, {'CopperArrowtips': 100}, 'busy_ok', None),
+        ({'entity': 'Fletching', 'action': 'Copper Arrowtips'}, {'CopperArrowtips': 500}, 'idle_action', 'stop_smithing'),
+        ({'entity': 'Smithing', 'action': 'Copper Bar'}, {'CopperBar': 10}, 'busy_ok', None),
+        ({'entity': 'Fletching', 'action': 'Copper Arrows', 'quiver': 150}, {'CopperArrows': 0}, 'busy_ok', None),
+        ({'entity': 'Fletching', 'action': 'Arrow Shaft'}, {'ArrowShaft': 50}, 'busy_ok', None),
+        ({'entity': 'Fletching', 'action': 'Headless Arrow'}, {'HeadlessArrows': 50}, 'busy_ok', None),
+        ({'entity': 'Combat', 'action': 'Giant Chicken', 'quiver': 300}, {'Feathers': 100}, 'busy_ok', None),
+        ({'entity': 'Combat', 'action': 'Giant Chicken', 'quiver': 300}, {'Feathers': 500}, 'idle_action', 'flee_combat'),
+        ({'entity': 'Combat', 'action': 'Hobgolbin'}, {}, 'busy_ok', None),
+    ]
+    for active, bank, exp_mode, exp_pb in cases:
+        st = base_state(bank=bank)
+        st['active'] = {'entity': active['entity'], 'action': active['action']}
+        if 'quiver' in active:
+            st['equipment_counts']['Equipment']['Ammo'] = float(active['quiver'])
+        mode, pb = action_of(st)
+        assert mode == exp_mode and pb == exp_pb, (active, mode, pb)
+        if exp_mode == 'busy_ok' and active['action'] == 'Giant Chicken' and bank.get('Feathers', 240) < 240:
+            d = decide(st)
+            assert '正在补齐 羽毛' in d['message'], d['message']
+
+
+def test_no_blocked_anywhere():
+    # Sweep each single-resource shortage on the live-shaped state: no 'blocked'.
+    keys = ['CopperArrows', 'HeadlessArrows', 'Feathers', 'ArrowShaft', 'NormalLog',
+            'CopperArrowtips', 'CopperBar', 'CopperOre', 'Perch', 'RawPerch']
+    for k in keys:
+        st = base_state(bank={k: 0}, quiver=150 if k == 'CopperArrows' else 300)
+        d = decide(st)
+        assert d['mode'] in ('idle_action', 'busy_ok'), (k, d['mode'], d['message'])
+        assert d.get('action') and d['action'].get('playbook') in PBS, (k, d.get('action'))
+    # bow missing and no logs: woodcutting first, never blocked
+    st = base_state(bank={'NormalBow': 0, 'OakBow': 0, 'NormalLog': 0}, quiver=300)
+    for g in st['equipment'].values():
+        g.pop('Weapon', None)
+    st['equipment_counts']['Equipment'].pop('Weapon', None)
+    d = decide(st)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'cut_NormalLog', d
+    # food missing: cook if raw exists, fish otherwise
+    st = base_state(bank={'Perch': 0, 'RawPerch': 50}, quiver=300)
+    assert action_of(st) == ('idle_action', 'cook_Perch')
+    st = base_state(bank={'Perch': 0, 'RawPerch': 0}, quiver=300)
+    assert action_of(st) == ('idle_action', 'fish_Perch')
+    st = base_state(active={'entity': 'Fishing', 'action': 'Dock Waters'}, bank={'Perch': 0, 'RawPerch': 10}, quiver=300)
+    assert decide(st)['mode'] == 'busy_ok'
+
+
+def test_ammo_guard_flees_only_while_fighting():
+    st = base_state(bank={'CopperArrows': 0}, quiver=150)
+    st['active'] = {'entity': 'Combat', 'action': 'Hobgolbin'}
+    d = decide(st)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'flee_combat', d
+    # same ammo, idle: goes crafting instead of fleeing
+    st['active'] = {'entity': '', 'action': ''}
+    assert action_of(st) == ('idle_action', 'craft_CopperArrows')
+
+
+if __name__ == '__main__':
+    fns = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
+    for fn in fns:
+        fn()
+        print('PASS', fn.__name__)
+    print('ALL %d TESTS PASSED' % len(fns))

@@ -35,10 +35,10 @@
 
 ## 银行记录
 
-- 格式（差分相邻存档 + 游戏内银行搜索核对确认）：`[6 字节小端数量][7-bit 变长长度][UTF-8 "MelvorBase:<ItemId>"]` 数量在 ID **之前**。
-- 整个银行是一个连续字典：首条是 `NormalLog`（约 offset 711），末尾是 `Beef` 等新入账物品，紧接 `面板1`（银行页签 UI）。`core.read_bank` 从 `CopperOre` 锚点向前回溯到首条再向后走完整条链，当前存档 **154 项**（如 NormalLog 1181、CopperOre 9126、CopperBar 4490、RawPerch 421、Perch 1012、RawMackerel 76、RawBeef 640、Beef 48、CopperArrows 961、IronArrows 592、Feathers 1047、ArrowShaft 1125、HeadlessArrows 486）。
-- 银行页的"面板1…面板5"是页签分组（name-first 记录，数量在后），**不要**用它当银行总量。页签外还有统计/面板数据也用类似格式，靠 `_parse_bank_rec` 严格校验 + 回溯定位首条避免误读。
-- 已核对：游戏内银行搜索"牛肉"→ 生牛肉 640 / 牛肉三明治 32 / 牛肉 48；"鲈鱼"→ 鲈鱼 1007 / 生鲈鱼 421；烹饪卡片输入数量与银行一致。
+- 记录格式（差分相邻存档 + 游戏内银行搜索核对确认）：`[6 字节小端数量][7-bit 变长长度][UTF-8 "MelvorBase:<ItemId>"]` 数量在 ID **之前**。
+- **仓库是分片存储的**（2026-12-27 发现并修复）：`Inventory` 主字典（155 项，首条 `NormalLog` ~offset 711、末条 `Beef`）+ 每个自定义页签 `面板N` 各一个独立字典（当前 面板1=6、面板2=61、面板3=8、面板4=0；各块互不重叠，总计 230 项 = UI 的 230/305）。页签块结构：`面板N` 字符串 + 19 字节头（`00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00`）+ `i32 count` + count 条上述记录。**旧解析只读 Inventory，漏了 75 项**（例如普通弓 NormalBow 26 在面板2、弓弦 Bowstring 132 在 Inventory 主块，UI「你拥有」显示 26 而旧解析读到 0）。`core.read_bank` 现在按 19 字节头签名扫描全存档合并全部页签。
+- 页签外还有统计/面板数据也用类似字符串格式（如 面板5 后面的 0 数量条目），靠 `_parse_bank_rec` 严格校验（记录必须能完整解析、count 条全部成功）才合并，避免误读。
+- 已核对：游戏内银行搜索"牛肉"→ 生牛肉 / 牛肉三明治 / 牛肉；"鲈鱼"→ 鲈鱼 / 生鲈鱼；面板「拥有」= 合并后的银行数量。
 
 ## 食物选择（存档 `Food` 块）
 
@@ -60,8 +60,11 @@
 
 ## 远程训练要点（存档数据 + 机制）
 
-- Ranged 已到 16 级（15:01 XP 2770；15:13 XP 3033）。姿态经验分配：Accurate 每 1000 伤害 400 Ranged XP；LongRange 只有 280（其余给 Defence）。当前姿态为 精准 Accurate。
-- 箭矢靠 Fletching 消耗 铜制箭头 + 无头箭 制作；铜制箭矢要求 Ranged 10（已满足）。箭头靠 Smithing 铜锭→铜制箭头。银行当前：CopperArrows 1200 / CopperArrowtips 766 / HeadlessArrows 1278 / ArrowShaft 455 / Feathers 980 / CopperBar 4449。
-- 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个；银行 1000+）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
+- Ranged 已到 24 级（19:57 XP 7069）。姿态经验分配：Accurate 每 1000 伤害 400 Ranged XP；LongRange 只有 280（其余给 Defence）。当前姿态为 精准 Accurate。
+- 箭矢靠 Fletching 消耗 铜制箭头 + 无头箭 制作；铜制箭矢要求 Ranged 10（已满足）。箭头靠 Smithing 铜锭→铜制箭头。**注意合成配方是 4 铜制箭头 + 4 无头箭 → 5 铜制箭矢**（不是 1:1）。
+- **飞羽来源（原以为只能手动）**：腐化农田→巨型鸡 lv7（50 血）：50% 掉 40–70 羽毛（另掉生鸡肉等）。用远程打实测 20 秒 +113 羽毛 / 消耗 4 箭（≈ 5.6 羽毛/箭，净赚巨大）；`hunt_Feathers` playbook 自动来回。其他来源：狩猎野鸡（需陷阱）、牧场养鸡（4 羽毛/小时/只）。
+- **原木/铜矿来源**：普通树 Normal Tree → NormalLog（1 原木→21 箭杆；2 原木+1 弓弦→普通弓）；铜矿石 → CopperOre（→铜锭→铜制箭头）。银行现有库存足够起步（NormalLog 1196、CopperOre 9126、CopperBar 4449、Bowstring 132）。
+- 生产链（`plans.json` needs）：CopperArrows ← HeadlessArrows ← ArrowShaft ← NormalLog(伐木) + Feathers(打巨型鸡)；CopperArrowtips ← CopperBar ← CopperOre(采矿)；NormalBow ← NormalLog。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
+- 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
 - **自动开战已校准**：`plans.json` 的 `train.tiers` 按 Ranged 等级选 `train_Ranged_lv12`（≥12，大哥哥布林 lv12，action=`Hobgolbin`）/ `train_Ranged_lv4`（≥4，哥布林伏击手）/ `train_Ranged_lv1`（哥布林 lv1）。playbook 从任意页面开始：侧栏远程 → 连点 6 次 `进食` 补满 → 未选择区域 → 战斗区域页签 → 哥布林森林 → 滚轮归一化 → 点对应怪物 `战斗`。开战后存档立刻变 `Combat / Hobgolbin`，tick 判 `busy_ok` 不重复操作；`runner.py tick` 与 5 分钟计划任务均已真实跑通。
-- 战斗中**不打断**（不点逃离/暂停）；食物不足只会 ⚠ 告警，结束后（手动停止/脱战）下一轮自动补。`逃离战斗` (1545,998) 只用于人工/测试脱战。
+- **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。

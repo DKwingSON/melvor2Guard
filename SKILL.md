@@ -1,6 +1,6 @@
 ---
 name: melvor-idle-trainer
-description: 为 Melvor Idle 2（梅尔沃放置 2）建立并运行"练单个技能"的自动值守：每次只接收一个目标技能，用 Windows 计划任务每 5 分钟触发一次（install-scheduler，不依赖 WorkBuddy 宿主），读本地存档判断当前在干嘛（不靠截图/图像），空闲时按计划自动补齐耗材（战斗食物、箭矢、熔铜锭、做箭头等）再自动开始练目标技能（远程会去哥布林森林按等级自动选怪开战、战前自动进食；没食物自动烹饪/钓鱼），并把每轮现状摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。用于用户说"我要练远程 / 帮我挂机练某个技能 / 自动值守补材料 / 起个定时任务盯着游戏"或询问值守状态、停止值守时。
+description: 为 Melvor Idle 2（梅尔沃放置 2）建立并运行"练单个技能"的自动值守：每次只接收一个目标技能，用 Windows 计划任务每 5 分钟触发一次（install-scheduler，不依赖 WorkBuddy 宿主），读本地存档判断当前在干嘛（不靠截图/图像），空闲时按计划自动补齐耗材（战斗食物、箭矢、熔铜锭、做箭头等）再自动开始练目标技能（远程会去哥布林森林按等级自动选怪开战、战前自动进食；没食物自动烹饪/钓鱼），并把每轮现状摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。**缺料全链自愈、永不自锁**：任一耗材不足都会沿 needs 生产链自动补齐——缺箭→造箭；缺无头箭→缺箭杆→缺原木就自动伐木；缺铜制箭头→缺铜锭→缺铜矿石就自动采矿；缺羽毛就自动去打巨型鸡；缺弓就自动做普通弓。用于用户说"我要练远程 / 帮我挂机练某个技能 / 自动值守补材料 / 起个定时任务盯着游戏"或询问值守状态、停止值守时。
 agent_created: true
 ---
 
@@ -38,38 +38,56 @@ agent_created: true
 | 现状 | 判定 | 动作 |
 |---|---|---|
 | 存档 >75s 没更新 / 窗口不在 | `offline` | 不动作，记日志 |
-| 空闲 | 第一条未达标的补给规则 | 执行它的动作；全部达标 → 执行 `train` |
-| 空闲，缺货规则 `playbook=null` | `blocked → no_supply_route` | 报警，不乱动 |
-| 空闲，`kind=food` 没食物（熟食<min）：有生料 | 执行 `cook_*` 烹饪 | 存档校验 `Cooking / <食物>` |
-| 空闲，`kind=food` 没食物且没生料，或生料<raw_min | 执行 `fish_*` 去钓鱼 | 存档校验 `Fishing / <钓点>` |
-| 空闲，没食物且既无生料也无烹饪/钓鱼方案 | `blocked → no_food_route` | 报警，不乱动 |
-| 空闲，食物槽是没配置的成品 | `blocked → food_config` | 提示在 `recipes` 补配置 |
-| 空闲，全部达标但训练只有 `manual` | `blocked → train_manual` | 输出 hint（开战/操作仍需手动的技能） |
+| 空闲 | 第一条未达标的补给规则（`ensure` 递归先补它的 `needs` 原料） | 执行链上第一个缺口的 playbook；全部达标 → 执行 `train` |
+| 空闲，箭袋弹药 < `ammo.min` 且银行有 `CopperArrows` | `idle_action` | `equip_ammo`（搜索铜制箭矢 → 全部 → 装备至：弹药） |
+| 空闲，箭袋弹药 < `ammo.min` 且银行无 `CopperArrows` | `idle_action` | 走 `arrows` 规则的 `needs` 链自动补齐：缺无头箭→做无头箭（缺箭杆→做箭杆，缺原木→`cut_NormalLog` 伐木；缺羽毛→`hunt_Feathers` 打巨型鸡）；缺铜制箭头→做箭头（缺铜锭→熔铜锭→缺铜矿石→`mine_CopperOre` 采矿）→ 造铜箭 → 下轮 `equip_ammo` 装箭（**不再 `blocked/ammo_no_route`**） |
 | 正在练目标技能（entity/action 命中 `train.actions`），箭袋弹药 ≥ `ammo.min` | `busy_ok` | 不打扰；若此刻食物不足会在 message 里追加 ⚠ 警告（不会打断战斗） |
 | 正在练 Ranged，但箭袋弹药 < `ammo.min` | `idle_action` | 先 `flee_combat` 脱离战斗（避免空弹挨打），随后同 tick 造箭/`equip_ammo`/续练 |
-| 空闲，箭袋弹药 < `ammo.min` 且银行有 `CopperArrows` | `idle_action` | `equip_ammo`（搜索铜制箭矢 → 全部 → 装备至：弹药） |
-| 空闲，箭袋弹药 < `ammo.min`、银行无 CopperArrows 但总箭矢≥300 | `blocked → ammo_no_route` | 不乱点，提示没可装备的箭种/缺 playbook |
-| 正在做某条补给且该项仍未达标 | `busy_ok` | 让它继续 |
-| 正在做补给但该项已达标（含烹饪熟食够了 / 钓鱼生料够了） | `idle_action` | 点停止（`stop_craft` / `stop_cook` / `stop_fish`），随后同 tick 继续判下一步，避免无限囤积 |
+| 正在做某条补给（伐木/采矿/熔炼/锻造/弓匠/烹饪/钓鱼/打巨型鸡）且该项仍未达标 | `busy_ok` | 让它继续，message 写“正在补齐 …” |
+| 正在做补给但该项已达标（含烹饪熟食够了 / 钓鱼生料够了 / 羽毛≥240 / 原木≥60 / 铜矿≥120 …） | `idle_action` | 点停止（`stop_playbook` / `stop_woodcutting` / `stop_mining` / `stop_smithing` / `stop_fletching` / `stop_cook` / `stop_fish` / 打鸡用 `flee_combat`），同 tick 继续判下一步，避免无限囤积 |
 | 正在做与目标无关的事 | `busy_other` | 不干预；仅 `goals.interrupt_unrelated=true` 时接管 |
-| 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手，留 `state/last_fail.png` |
+| `kind=food` 没食物（熟食<min）：有生料 | `idle_action` | 执行 `cook_*` 烹饪 |
+| `kind=food` 没食物且没生料，或生料<raw_min | `idle_action` | 执行 `fish_*` 去钓鱼 |
+| 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手排查，留 `state/last_fail.png`（异常兜底，不是补给策略） |
 
-补给规则按该目标 `supplies[]` 顺序求值（原料写在消耗者前面）。例如 Ranged 的链条：**食物**（食物槽当前成品 ≥150、对应生料 ≥40；缺了先烹饪、没生料/生料不够就去钓）→ 铜锭(≥30) → 铜制箭头(≥240) → 箭杆(≥240) → 羽毛(≥240) → 无头箭(≥240) → 箭矢(≥300，含箭袋 `Equipment.Ammo` 已装的堆叠数) → 弓(≥1，含已装备) → 远程战斗（自动）。
+> 正常运行时**不会出现 `blocked`**：所有缺料都有 `needs` 链可走（`tests/test_planner.py` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`food_config`/`no_food_route`（食物槽成品未配置，属配置错误）。
+
+补给规则按该目标 `supplies[]` 顺序求值；每条规则可带 `needs: [规则id...]`（= 生产它的原料规则），planner 的 `ensure()` 会先递归满足 `needs` 再执行本规则，所以**原料规则可以不写在前面**。Ranged 完整生产树（阈值）：
+
+```
+food(Perch≥150 且 RawPerch≥40；缺→烹饪/钓鱼)
+arrows(CopperArrows≥300，含箭袋)            needs: headless_arrows, copper_arrowtips
+├─ headless_arrows(≥240)                   needs: arrow_shafts, feathers
+│  ├─ arrow_shafts(≥240)                   needs: normal_logs
+│  │  └─ normal_logs(≥60)                  → cut_NormalLog（伐木）→ stop_woodcutting
+│  └─ feathers(≥240)                       → hunt_Feathers（打巨型鸡）→ flee_combat
+├─ copper_arrowtips(≥240)                  needs: copper_bar
+│  └─ copper_bar(≥60)                      needs: copper_ore
+│     └─ copper_ore(≥120)                  → mine_CopperOre（采矿）→ stop_mining
+bow(NormalBow 等 ≥1，含装备)                 needs: normal_logs → 缺弓做普通弓 craft_NormalBow
+```
+每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿 `needs` 找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`craft_CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。
 
 ### 弹药守卫（Ranged 的 `ammo` 配置）
 
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。
 - `state['equipment']['Equipment']['Ammo']` = 箭袋里的箭种，`state['equipment_counts']['Equipment']['Ammo']` = 堆叠数量（解析槽值前 4 字节 int32）。
 - `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: CopperArrows, equip_playbook: equip_ammo, flee_playbook: flee_combat}`。
-- **空闲 + 箭袋<200**：银行有 `CopperArrows` → `equip_ammo`（银行搜索「铜制箭」→ 用蓝色像素识别铜制箭矢格 → 全部 → 装备至：弹药 → 清搜索并点侧栏关银行）；银行没有 → 交给 `supplies` 的箭矢规则（总量<300 时 `craft_CopperArrows` 去造）。
+- **空闲 + 箭袋<200**：银行有 `CopperArrows` → `equip_ammo`（银行搜索「铜制箭」→ 用蓝色像素识别铜制箭矢格 → 全部 → 装备至：弹药 → 清搜索并点侧栏关银行）；银行没有 → 交给 `arrows` 规则的 `needs` 链去造（见上，不再阻塞）。
 - **战斗中（Ranged 训练）+ 箭袋<200**：立刻 `flee_combat`（点 逃离战斗）→ 同 tick 继续 造箭/`equip_ammo`/`train_Ranged_*` 续练（一次 tick 最多 3 动作）。
-- **空闲 + 箭袋<200 且银行没有 CopperArrows，但其它箭矢总量已够** → `blocked → ammo_no_route`（不乱点）。
-- `arrows` 规则 `include_equipment: true`：库存 = 银行 铜/铁/钢箭 + 箭袋堆叠数。
+- `arrows` 规则只统计 `CopperArrows` + 箭袋（`include_equipment: true`）；**不要**把 IronArrows/SteelArrows 混进来——之前正是“总量够但银行没有 CopperArrows”导致 19:01–19:52 卡死 31 分钟的 `ammo_no_route`，已修正。
 
-### 远程自动训练（`train.tiers` 按等级选怪）
+### 远程自动训练（`train.tiers` 按等级选怪）与羽毛农场
 
 `plans.json` 的 `train` 支持 `tiers: [{min_level, playbook, label}]`：按目标技能当前等级选满足 `min_level` 的最高档 playbook（如 Ranged：≥12→`train_Ranged_lv12` 大哥哥布林 lv12；≥4→`train_Ranged_lv4` 哥布林伏击手 lv4；≥1→`train_Ranged_lv1` 哥布林 lv1）。
 每个 `train_Ranged_lv*` playbook 从任意页面开始：侧栏 远程 → 连点 6 次 `进食` 补满血 → 未选择区域 → 战斗区域页签 → 哥布林森林 → 列表归一化滚动 → 点对应怪物绿色 `战斗`，最后以存档出现 `Combat / <怪名>`（如 `Hobgolbin`）校验成功。开战后只要 `Combat` 命中 `train.actions` 就是 `busy_ok`，后续 tick 不重复点击。
+`hunt_Feathers` 同流程但去 腐化农田 (480,415) 点 `巨型鸡 lv7` 的 `战斗` (1702,536)，存档 `Combat / Giant Chicken`；它命中 `feathers` 规则的 `action_match: ["Chicken"]`，planner 先查 supply 规则再查训练，所以不会误判成“在训练 Ranged”；羽毛≥240 后 `stop_playbook: flee_combat` 自动脱战，再接着造箭/训练。
+
+### 伐木/采矿（缺原料自动补齐）
+
+- `cut_NormalLog`：侧栏 `伐木 (45,504)` → 普通树绿色 `砍伐` 中心 `(321,306)` → 存档 `Woodcutting / Normal Tree`；`cut_OakLog` 橡树按钮 `(321,492)` → `Woodcutting / Oak Tree`。
+- `mine_CopperOre`：侧栏 `采矿 (45,632)` → 铜矿石绿色 `开始采矿` 中心 `(897,539)` → 存档 `Mining / Copper Ore`。
+- 停止：`stop_woodcutting`（先回伐木页 → 右侧进行中面板红色按钮 `(1700,928)`）、`stop_mining`（先回采矿页 → `(1695,882)`），均 `expect_idle: true` 实测空闲。
 
 ### 食物规则（`kind: "food"`）
 
@@ -100,15 +118,16 @@ agent_created: true
 
 ## 四、排障
 
-- **`blocked/no_supply_route`**：缺的耗材没有自动补货方案。查 `references/plan-authoring.md` 加规则/校准 playbook，或告诉用户手动补哪样。
-- **`blocked/no_food_route` / `blocked/food_config`**：没食物且缺生料/没有可用的烹饪或钓鱼 playbook，或战斗食物槽里的成品没写进 `recipes`。按提示补 `recipes[<食物>] = {raw, cook, fish}` 与对应 playbook；或让用户在战斗页把食物槽换成已配置的成品（鲈鱼 Perch / 鲭鱼 Mackerel / 牛肉 Beef）。
+- **缺料自愈链（不再有 `blocked/no_supply_route` 策略）**：Ranged 所有耗材都配了自动路线；若新加规则报 `no_supply_route`，按 `references/plan-authoring.md` 补 playbook/`needs`，不要留空。
+- **`blocked/no_food_route` / `blocked/food_config`**（配置错误兜底）：没食物且缺生料/没有可用的烹饪或钓鱼 playbook，或战斗食物槽里的成品没写进 `recipes`。按提示补 `recipes[<食物>] = {raw, cook, fish}` 与对应 playbook；或让用户在战斗页把食物槽换成已配置的成品（鲈鱼 Perch / 鲭鱼 Mackerel / 牛肉 Beef）。
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为 `tiers` 自动开战（不再是 manual）。
-- **远程打不出伤害 / 只掉血**：先看 `runner.py status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是箭矢时角色会站着挨打。属 `ammo_no_route` 时让用户在银行/装备里补箭或确认 `CopperArrows` 库存；正常流程空闲时 `equip_ammo` 会自动把银行 CopperArrows 全部装进箭袋（`equip_ammo` 失败看 `last_fail.png`：搜索框未清空/结果格不是铜制箭矢/装备栏位置变了，重测 `data/ui_map.json` 的 `equip_ammo`）。银行搜索框要先点进输入框再用 `winio.type_text`（WM_CHAR）输入，且只在当前页签（面板1）内过滤，英文物品 ID 搜不到；「所有面板」切换后搜索可能为空，别点它。
-- **自动开战没生效 / 选错怪**：`train_Ranged_lv*` 从任意页面开始：侧栏远程 → 6 次进食 → 未选择区域 → 战斗区域页签(915,148) → 哥布林森林(480,372) → 滚轮归一化 → 点 1701 列的对应绿色 `战斗` 按钮。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测坐标；目前只校准了哥布林森林 lv1/4/12 三档。
-- **测试开战流程**：`python runner.py play train_Ranged_lv12`（只在空闲时用；已在战斗中会重复点开弹窗，先确认 `status` 显示空闲）。停止战斗目前手动点右下红色 `逃离战斗`（约 (1545,998)，无确认框），脚本策略是不打断。
+- **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.py status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是箭矢时角色会站着挨打。现在不会因此卡死：空闲时银行有 CopperArrows 就 `equip_ammo`，没有就按 `arrows → headless_arrows → arrow_shafts → normal_logs` / `copper_arrowtips → copper_bar → copper_ore` 链自动补齐（`hunt_Feathers` 打巨型鸡补羽毛）；战斗中箭袋<200 会先 `flee_combat`。若某步 playbook 失败看 `state/last_fail.png`（搜索框未清空/结果格不是铜制箭矢/装备栏位置变了 → 重测 `equip_ammo`；搜索框要先点进输入框再用 `winio.type_text` 输入中文，且只在当前页签 面板1 内过滤）。
+- **自动伐木 / 采矿 / 打巨型鸡未生效**：`cut_NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mine_CopperOre`（(45,632) → 铜矿石 (897,539)）、`hunt_Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `stop_woodcutting` (1700,928)、`stop_mining` (1695,882)、`flee_combat` (1545,998)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
+- **自动开战没生效 / 选错怪**：`train_Ranged_lv*` 从任意页面开始：侧栏远程 → 6 次进食 → 未选择区域 → 战斗区域页签(915,148) → 哥布林森林(480,372) → 滚轮归一化 → 点 1701 列的对应绿色 `战斗` 按钮。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测坐标；目前只校准了哥布林森林 lv1/4/12 三档（+ 腐化农田巨型鸡用于补羽毛）。
+- **测试开战/补料流程**：`python runner.py play train_Ranged_lv12`（或 `craft_CopperArrows` / `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`python tests/test_planner.py`（不碰游戏，断言 needs 链永不自锁）。
 - **`blocked/repeated_failure`**：看 `state/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `state/fail.json`，再 `runner.py play <name>` 验证。
 - **定时任务没触发 / 摘要没更新**：`schtasks /Query /TN MelvorIdleTrainer /V /FO LIST` 看状态、上次结果、下次运行时间；看 `state/tick.log` 是否报错（Python 路径失效等）、`state/summary.md` 的生成时间；`schtasks /Run /TN MelvorIdleTrainer` 可立即触发验证；重装用 `python runner.py install-scheduler`。任务以当前用户交互式运行：锁屏可以，但注销登录/睡眠/关机时不触发。
-- **银行物品读不到 / 数量错位**：`core.read_bank` 现在从银行字典首条（`NormalLog`）向后走完整条链（当前存档 154 项，格式 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]` 数量在 ID **之前**）。若某物品显示 0，先 `python scripts/core.py` 或搜存档确认它是否真在银行，再怀疑解析。`state['food']` 见 `references/melvor-notes.md`。
+- **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.read_bank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先 `python -c` 调 `core.read_state()` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
 - **坐标依赖**：所有坐标基于 1920×1080 无边框窗口与 v0.11.9-alpha.7，换分辨率/改 UI 要重校准（`references/ui-playbook.md`）。
 - **动作校验**：`run_playbook` 以存档刷新为准；点击后 0.8s 内写入的存档可能还是旧状态，会继续等下一次存档再判，避免把已生效的点击误报失败。
@@ -117,7 +136,8 @@ agent_created: true
 
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**判定完全不靠截图/图像**；截图只用于校准坐标与失败排查（`state/last_fail.png`）。
 - 自动开战目前只覆盖 Ranged 在哥布林森林的 lv1/4/12 三档（`train.tiers` 按等级选）；其他技能/区域/姿态切换仍是未校准的 manual（只报警不乱点）。战斗姿态沿用游戏当前（精准 Accurate）。
-- 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；唯一例外是 Ranged 箭袋弹药低于 `ammo.min` 时会先 `flee_combat` 再补箭续练（空弹只会挨打不出伤害）。
+- **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook 和 `needs` 链（箭头←无头箭←箭杆←伐木 / 箭头←铜锭←铜矿；羽毛←打巨型鸡；弓←普通原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物槽配置错 `food_config`。
+- 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `flee_combat` 再补箭续练；羽毛规则达标后从打鸡 `flee_combat` 回来继续箭矢链/训练。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`stop_cook` / `stop_fish`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户说"开始练"授权；未获目标前不要跑非 `--dry-run` 的 `tick`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals/scheduler schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。
@@ -125,6 +145,6 @@ agent_created: true
 ## 六、版本管理
 
 - 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
-- 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`.gitignore`、`.gitattributes`（统一 LF）。
+- 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`tests/*.py`、`.gitignore`、`.gitattributes`（统一 LF）。
 - 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，含本机绝对路径）、`__pycache__/`。
-- 改动 playbook / 规则 / 脚本后 `git add -A && git commit -m "..."`；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。
+- 改动 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`（离线决策回归，5 组断言），再 `git add -A && git commit -m "..."`；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。

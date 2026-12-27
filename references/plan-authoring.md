@@ -52,22 +52,26 @@
     "hint": "给 agent/用户看的说明：缺失时怎么手动开始或校准"
   },
   "supplies": [
-    {"id": "arrows", "label": "箭矢",
-     "items": ["CopperArrows", "IronArrows", "SteelArrows"],   // 任一即可，求和
+    {"id": "arrows", "label": "铜制箭矢（箭头+无头箭）",
+     "items": ["CopperArrows"],                                 // 只算铜箭；禁止把 IronArrows/SteelArrows 混入（会掩盖缺口）
      "min": 300,                                                // 低于此值算缺
-     "include_equipment": false,                               // true 时把已装备（任一 Loadout）也算库存
-     "playbook": "craft_CopperArrows",                          // 缺货时执行的 playbook；null=只能报警
+     "include_equipment": true,                                 // true 时把已装备（任一 Loadout）/箭袋堆叠也算库存
+     "playbook": "craft_CopperArrows",                          // 缺货时执行的 playbook
      "action_match": ["Copper Arrows"],                        // 存档里 ActiveActionName 包含这些词即视为"正在补这项"
      "entity_match": [],                                        // 可选：ActiveEntityName 命中即视为"正在补这项"（如 ["Fishing"]）
      "stop_playbook": "stop_fletching",                        // 达标后用于停止的 playbook（默认 stop_craft；锻造 stop_smithing，弓匠 stop_fletching）
      "stop_when_met": true,                                     // 库存达标后是否自动停止（转入下一步）
+     "needs": ["headless_arrows", "copper_arrowtips"],         // 生产输入（同技能其他 supplies 的 id）；planner.ensure 递归先补它们
      "note": "4 铜制箭头+4 无头箭→5 铜制箭矢"}
   ]
 }
 ```
 
+- **`needs` 递归生产链（`planner.ensure`）**：某规则 `ok=false` 时，先按 `needs` 顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←(headless_arrows←(arrow_shafts←normal_logs, feathers))+(copper_arrowtips←copper_bar←copper_ore)`、`bow←normal_logs`、`food`（独立）。`needs` 里的 id 必须在同一 `supplies` 里存在（`tests/test_planner.py::test_plan_integrity` 校验）。
+- 箭袋弹药低（`ammo`）且银行没有 `equip_item` 时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿 needs 链造箭，不再走 `ammo_no_route`。
+
 - `train.tiers`：planner 取 `min_level <= 目标技能 level` 且 playbook 存在于 ui_map 的最高档；没有 tiers 就照旧用 `train.playbook`。`playbook` 字段仍保留为最高档名，方便 `manual` 判定与旧逻辑兼容。
-- 现已配置：Ranged 三档 `train_Ranged_lv1/lv4/lv12`（哥布林森林 lv1/lv4/lv12），`stop_smithing` / `stop_fletching`（先切侧栏技能页再点红色停止，避免在别的页面误点）。
+- 现已配置：Ranged 三档 `train_Ranged_lv1/lv4/lv12`（哥布林森林 lv1/lv4/lv12）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
 
 ### 特殊规则 `kind: "food"`（战斗食物链）
 
@@ -96,18 +100,17 @@
 
 **判定顺序**
 
-1. 把该目标技能的 `supplies` 按顺序展开去重，逐条算 `ok`；第一条不满足的即 `pending_rule`。
-   → 因此把原料规则写在消耗它的规则**前面**（铜锭→铜制箭头→箭矢；箭杆/羽毛→无头箭→箭矢；食物放最前）。
-2. 当前有动作在跑时：
-   - 命中该目标 `train.actions`（entity 或 action 名，或 action 包含关键词）→ `busy_ok`（正在练目标技能；若食物规则不满足会在 message 追加 ⚠ 警告但不打断）。
+1. 把该目标技能的 `supplies` 按顺序展开去重，逐条算 `ok`；第一条不满足的即 `pending_rule`（独立缺口之间的优先级；输入关系由 `needs` 表达，不依赖顺序）。
+2. 当前有动作在跑时（**先查补给规则，再查训练**——否则打鸡 `Combat/Giant Chicken` 会被 `train.actions` 里的 `Combat` 误判成“正在训练”）：
    - 命中某条 supply 的 `action_match`/`entity_match`：
      - 该条仍未达标 → `busy_ok`（正在补货）。`kind=food` 时按动作分半判：`Fishing` 看生料是否到 `raw_min`，`Cooking` 看熟食是否到 `min`。
-     - 已达标 + `stop_when_met` + 对应停止 playbook 存在 → 执行停止（`stop_playbook` / `cook_stop` / `fish_stop`），等存档刷新后再判下一步（即使下一步是 `blocked/train_manual` 也会停，避免无限囤积）。
+     - 已达标 + `stop_when_met` + 对应停止 playbook 存在 → 执行停止（`stop_playbook` / `cook_stop` / `fish_stop`），等存档刷新后再判下一步。
      - 已达标但没有停止 playbook → `busy_ok`。
+   - 命中该目标 `train.actions`（entity 或 action 名，或 action 包含关键词）→ `busy_ok`（正在练目标技能；若食物规则不满足会在 message 追加 ⚠ 警告但不打断）。
    - 都不是 → `busy_other`（默认不干预）；`interrupt_unrelated=true` 时直接执行下一步 playbook。
-3. 空闲时：`pending_rule` 有可执行动作 → 执行；否则看 `train`：playbook 存在就执行，没有就用 `manual/hint` 报 `blocked`。
+3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫（箭袋<min：银行有 `equip_item` 就 `equip_playbook`，没有就 `ensure(含该物品的规则)`）；再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（tiers 选择后执行 playbook）。全程递归，正常永不 `blocked`。
 
-**blocked 类型**：`no_plan`（技能没方案）、`no_supply_route`（缺货且 `playbook:null`）、`no_food_route`（没食物且无生料/无烹饪钓鱼方案）、`food_config`（食物槽成品未配置 recipes）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次）。
+**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（仅当 `equip_playbook` 本身缺失才会出现）。`tests/test_planner.py` 断言正常缺料场景一律 `idle_action`。
 
 ## ui_map.json：`playbooks.<name>`
 
@@ -137,7 +140,12 @@
 | CopperArrowtips | Smithing | 1 CopperBar → 10 CopperArrowtips | 2.00s | 锻造 → 铜制装备 → 滚到 部件 → 铜制箭头 (630,945) |
 | ArrowShaft | Fletching | 1 普通原木 → 21 ArrowShaft | 2.00s | 弓匠 → 箭矢 → 箭杆 (600,160) |
 | HeadlessArrows | Fletching | ArrowShaft + Feathers → HeadlessArrows | — | 弓匠 → 箭矢 → 无头箭 (860,160) |
-| CopperArrows | Fletching | 4 CopperArrowtips + 4 HeadlessArrows → 5 CopperArrows | 2.00s | 弓匠 → 箭矢 → 铜制箭矢 (860,285)；要求 远程等级10 |
+| CopperArrows | Fletching | 4 CopperArrowtips + 4 HeadlessArrows → 5 CopperArrows | 2.00s | 弓匠 → 箭矢 → 铜制箭矢 (860,285)；要求 远程等级10；实测 1.3 支/秒 |
+| NormalBow | Fletching | 2 NormalLog + 1 Bowstring → 1 NormalBow | 2.00s | 弓匠 → 类别「弓」(283,128) → 普通弓 (587,187) → 制作 (1315,983)；实测 `Fletching / Normal Bow` |
+| NormalLog | Woodcutting | 普通树 砍伐 | — | 伐木 → 普通树 砍伐按钮 (321,306)；实测 `Woodcutting / Normal Tree` |
+| OakLog | Woodcutting | 橡树 砍伐 | — | 伐木 → 橡树 砍伐按钮 (321,492)；实测 `Woodcutting / Oak Tree` |
+| CopperOre | Mining | 铜矿石 开始采矿 | — | 采矿 → 铜矿石开始采矿按钮 (897,539)；实测 `Mining / Copper Ore` |
+| Feathers | Combat | 腐化农田→巨型鸡 lv7：50% 掉 40–70，击杀还会掉生鸡肉等 | — | 战斗区域→腐化农田(480,415)→巨型鸡 战斗 (1702,536)；实测 20s +113 羽毛 / 4 箭（约 5.6 羽毛/箭） |
 | Perch（熟鲈鱼，回血高） | Cooking | 1 RawPerch → 1 Perch | 3.00s | 烹饪 → 基础食物 → 蛋白质 → 鲈鱼 (940,415) → 制作 (1315,983) |
 | Mackerel（熟鲭鱼） | Cooking | 1 RawMackerel → 1 Mackerel | 3.00s | 烹饪 → 鲭鱼 (940,503) → 制作 (1315,983) |
 | Beef（熟牛肉） | Cooking | 1 RawBeef → 1 Beef | 3.00s | 烹饪 → 牛肉 (640,320) → 制作 (1315,983) |
@@ -149,10 +157,11 @@
 ## 给新技能加方案
 
 1. 在 `data/plans.json → skills` 加条目（名字用存档/英文技能名，中文只作别名）。
-2. 按「原料在前、成品在后」写 `supplies`，阈值按一轮战斗/一段时间消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
-3. 给每个需要自动补货的规则写 playbook：用 `winio.py shot` 截图量坐标 → 写进 `state/ui_map.json` → `runner.py play <name>` 验证。
-4. 纯采集/无法自动补货的耗材写 `playbook: null`，让循环在你手动处理前报警而不乱动。
+2. 写 `supplies`：每条用 `needs` 声明它的生产输入（指向同技能其他规则 id），把整条链补全，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
+3. 给每条规则写 playbook：用 `winio.py shot` 截图量坐标 → 写进 `state/ui_map.json` → `runner.py play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
+4. 采集类资源同样用 playbook 自动补（缺木头→`cut_NormalLog`，缺矿→`mine_CopperOre`，缺羽毛→`hunt_Feathers`）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
 5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（或按等级分档 `tiers`）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_lv*` 是标准样例（开战前连点 `进食` 补血）。
+6. 改完跑 `python tests/test_planner.py`（离线决策回归）：会校验 `needs`/playbook 完整性、各缺口映射、以及“全链无 blocked”。
 
 
 ### 弹药守卫 `ammo`（如 Ranged）

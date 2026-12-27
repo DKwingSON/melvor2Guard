@@ -173,6 +173,7 @@ def decide(state, goals, plans, ui_map=None):
                 'entity_match': r.get('entity_match', []),
                 'stop_playbook': r.get('stop_playbook') or 'stop_craft',
                 'stop_when_met': r.get('stop_when_met', True),
+                'needs': list(r.get('needs') or []),
                 'note': r.get('note', ''),
             }
             if rule['kind'] == 'food':
@@ -271,6 +272,49 @@ def decide(state, goals, plans, ui_map=None):
                                            (cur or '?', r['have'], r['need'], raw or '?')})
         return (None, None)
 
+    by_id = {r['id']: r for r in uniq}
+
+    def rule_action(r):
+        """(kind, payload) to make progress on an unsatisfied rule itself."""
+        if r['kind'] == 'food':
+            return food_action(r)
+        if r['playbook'] and r['playbook'] in pbs:
+            return ('supply', {'type': 'playbook', 'playbook': r['playbook'],
+                               'why': '%s 不足：%d/%d → %s' % (r['label'], r['have'], r['need'], r['playbook']),
+                               'rule': r['id'], 'target': r['target']})
+        return ('blocked', {'kind': 'no_supply_route', 'rule': r['id'],
+                            'message': '缺 %s（%d/%d），且没有可自动执行的补货方案：%s' %
+                                       (r['label'], r['have'], r['need'],
+                                        r.get('note') or '需要补充 plan/playbook')})
+
+    def ensure(r, seen=()):
+        """Recursive production graph: satisfy r's `needs` first, then r itself.
+
+        A rule's `needs` lists other supply rule ids (inputs). E.g.
+        CopperArrows <- HeadlessArrows <- ArrowShaft <- NormalLog(woodcutting),
+        CopperArrowtips <- CopperBar <- CopperOre(mining), feathers <- Giant Chicken.
+        Returns ('supply', payload) for the first missing step, ('blocked', ...)
+        only for impossible config, or (None, None) if rule is already satisfied.
+        """
+        if r['ok']:
+            return (None, None)
+        if r['id'] in seen:
+            return rule_action(r)
+        seen = seen + (r['id'],)
+        for dep_id in r.get('needs') or []:
+            dep = by_id.get(dep_id)
+            if dep is None or dep['ok']:
+                continue
+            k2, p2 = ensure(dep, seen)
+            if k2 == 'blocked':
+                return k2, p2
+            if k2:
+                if p2.get('rule') != r['id']:
+                    p2 = dict(p2)
+                    p2['for'] = r['id']
+                return k2, p2
+        return rule_action(r)
+
     def pending_step():
         """(kind, payload) for the first thing that needs doing when idle."""
         if ammo_cfg and ammo_count < int(ammo_cfg.get('min', 0)):
@@ -283,23 +327,21 @@ def decide(state, goals, plans, ui_map=None):
                                    'why': '箭袋不足（%s ×%d/%d）→ 从银行补装备 %s ×%d' % (
                                        ammo_item or '空', ammo_count,
                                        int(ammo_cfg.get('min', 0)), eq_item, bank_have)})
-            if pending_rule is None:
+            # no arrows in bank: produce them through the full chain (never block on ammo)
+            ar = next((x for x in uniq if eq_item in (x.get('items') or [])), None)
+            if ar is not None:
+                k, p = ensure(ar)
+                if k:
+                    return k, p
+            if pending_rule is None and bank_have <= 0 and eq_pb not in pbs:
                 return ('blocked', {'kind': 'ammo_no_route', 'rule': 'ammo',
                                     'message': '箭袋弹药 %s ×%d 低于 %d，但银行没有可装备的 %s（或缺少 %s playbook）' % (
                                         ammo_item or '空', ammo_count,
                                         int(ammo_cfg.get('min', 0)), eq_item, eq_pb)})
         if pending_rule:
-            r = pending_rule
-            if r['kind'] == 'food':
-                return food_action(r)
-            if r['playbook'] and r['playbook'] in pbs:
-                return ('supply', {'type': 'playbook', 'playbook': r['playbook'],
-                                   'why': '%s 不足：%d/%d' % (r['label'], r['have'], r['need']),
-                                   'rule': r['id'], 'target': r['target']})
-            return ('blocked', {'kind': 'no_supply_route', 'rule': r['id'],
-                                'message': '缺 %s（%d/%d），且没有可自动执行的补货方案：%s' %
-                                           (r['label'], r['have'], r['need'],
-                                            r.get('note') or '需要补充 plan/playbook')})
+            k, p = ensure(pending_rule)
+            if k:
+                return k, p
         if train_ready:
             tier = train_info.get('tier')
             return ('train', {'type': 'playbook', 'playbook': train_info['playbook'],
@@ -346,21 +388,15 @@ def decide(state, goals, plans, ui_map=None):
                     res['message'] = res['action']['why']
                     return res
 
-    # ---------------- busy: is it training one of the targets?
+    # ---------------- busy: is it a supply action of the plan?
+    # (checked before training: combat-based supplies such as hunting Giant
+    #  Chickens are entity=Combat and would otherwise look like Ranged training)
     warn = ''
     fr = next((r for r in uniq if r['kind'] == 'food' and not r['ok']), None)
     if fr:
         warn = '；⚠ 食物不足（%s %d/%d，生料 %s %d/%d），战斗中不打断，结束后会自动补' % (
             fr.get('current') or '?', fr['have'], fr['need'],
             fr.get('raw') or '?', fr.get('raw_have', 0), fr.get('raw_min', 0))
-    for tr in trains:
-        names = set(tr.get('actions', [])) | {tr.get('target', '')}
-        if entity in names or action in names or _matches_action(action, tr.get('actions', [])):
-            res['mode'] = 'busy_ok'
-            res['message'] = '正在训练目标技能 %s：%s / %s%s' % (tr.get('target'), entity, action, warn)
-            return res
-
-    # ---------------- busy: is it a supply action of the plan?
     rule_hit = None
     for r in uniq:
         if _rule_matches(r, entity, action):
@@ -412,6 +448,14 @@ def decide(state, goals, plans, ui_map=None):
         res['mode'] = 'busy_ok'
         res['message'] = '正在执行 %s（库存已达标：%d/%d）' % (r['label'], r['have'], r['need'])
         return res
+
+    # ---------------- busy: is it training one of the targets?
+    for tr in trains:
+        names = set(tr.get('actions', [])) | {tr.get('target', '')}
+        if entity in names or action in names or _matches_action(action, tr.get('actions', [])):
+            res['mode'] = 'busy_ok'
+            res['message'] = '正在训练目标技能 %s：%s / %s%s' % (tr.get('target'), entity, action, warn)
+            return res
 
     # ---------------- busy with something unrelated
     if goals.get('interrupt_unrelated'):

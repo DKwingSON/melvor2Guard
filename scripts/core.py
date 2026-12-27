@@ -262,22 +262,59 @@ def _walk_bank_back_to_start(d, anchor_key=b'\x14MelvorBase:CopperOre'):
     return cur
 
 
-def read_bank(d):
-    """Parse the whole bank dictionary (qty-first records, current save = 154 items).
+_BANK_TAB_HDR = (b'\x00\x00\x00\x00\x00\xff\xff\xff\x7f\x00\x00\x00\x00'
+                 b'\xff\xff\xff\x7f\x01\x00')
 
-    Records start at the first bank entry (NormalLog...) and end right before the
-    UI panel blob (面板1...). Returns {itemId: qty}.
-    """
-    bank = {}
-    pos = _walk_bank_back_to_start(d)
-    if pos < 0:
-        return bank
+
+def _parse_bank_block(d, pos):
+    """Records from pos -> (dict, end_pos). Stops at first non-record."""
+    out = {}
     while True:
         rec = _parse_bank_rec(d, pos)
         if not rec:
             break
-        bank[rec[1]] = rec[2]
+        out[rec[1]] = rec[2]
         pos = rec[3]
+    return out, pos
+
+
+def read_bank(d):
+    """Parse the whole bank: main Inventory block + every custom tab (面板1..N).
+
+    The save keeps bank items in separate dictionaries that partition the
+    inventory (no overlap): the `Inventory` block (qty-first records, currently
+    155 items starting at NormalLog) and one block per custom bank tab
+    `面板N`: 19-byte header (also present before tabs) + i32 count + records in
+    the same [6B LE qty][7-bit len]["MelvorBase:<id>"] format. Current save:
+    Inventory 155 + tab1 6 + tab2 61 + tab3 8 + tab4 0 = 230 items (= UI 230/305).
+    Returns the merged {itemId: qty}.
+    """
+    bank = {}
+    pos = _walk_bank_back_to_start(d)
+    if pos >= 0:
+        inv, _ = _parse_bank_block(d, pos)
+        bank.update(inv)
+    start = 0
+    while True:
+        i = d.find(_BANK_TAB_HDR, start)
+        if i < 0:
+            break
+        start = i + 1
+        cnt = struct.unpack_from('<i', d, i + len(_BANK_TAB_HDR))[0]
+        if not (0 <= cnt <= 500):
+            continue
+        p = i + len(_BANK_TAB_HDR) + 4
+        tab = {}
+        ok = True
+        for _ in range(cnt):
+            rec = _parse_bank_rec(d, p)
+            if not rec:
+                ok = False
+                break
+            tab[rec[1]] = rec[2]
+            p = rec[3]
+        if ok:
+            bank.update(tab)
     return bank
 
 

@@ -245,6 +245,78 @@
       "steps": [
         {"op": "click", "xy": [1545, 998], "wait": 0.5}
       ]
+    },
+    "hunt_Feathers": {
+      "label": "远程·自动开战：腐化农田→巨型鸡 lv7（50% 掉 40-70 羽毛）",
+      "expect_entity": "Combat",
+      "match": ["Chicken"],
+      "steps": [
+        {"op": "click", "xy": [45, 244], "wait": 1.0},
+        {"op": "click", "xy": [795, 988], "wait": 0.15},
+        {"op": "click", "xy": [795, 988], "wait": 0.15},
+        {"op": "click", "xy": [795, 988], "wait": 0.15},
+        {"op": "click", "xy": [795, 988], "wait": 0.15},
+        {"op": "click", "xy": [795, 988], "wait": 0.15},
+        {"op": "click", "xy": [795, 988], "wait": 0.4},
+        {"op": "click", "xy": [1160, 995], "wait": 1.2},
+        {"op": "click", "xy": [915, 148], "wait": 0.8},
+        {"op": "click", "xy": [480, 415], "wait": 0.8},
+        {"op": "click", "xy": [1702, 536], "wait": 0.4}
+      ]
+    },
+    "cut_NormalLog": {
+      "label": "伐木·普通树（NormalLog；原木→箭杆/普通弓原料）",
+      "expect_entity": "Woodcutting",
+      "match": ["Normal Tree"],
+      "steps": [
+        {"op": "click", "xy": [45, 504], "wait": 1.0},
+        {"op": "click", "xy": [321, 306], "wait": 0.4}
+      ]
+    },
+    "cut_OakLog": {
+      "label": "伐木·橡树（OakLog，备用；弓用普通原木）",
+      "expect_entity": "Woodcutting",
+      "match": ["Oak Tree"],
+      "steps": [
+        {"op": "click", "xy": [45, 504], "wait": 1.0},
+        {"op": "click", "xy": [321, 492], "wait": 0.4}
+      ]
+    },
+    "stop_woodcutting": {
+      "label": "伐木页·停止砍伐（右侧进行中面板红色按钮）",
+      "expect_idle": true,
+      "steps": [
+        {"op": "click", "xy": [45, 504], "wait": 0.9},
+        {"op": "click", "xy": [1700, 928], "wait": 0.4}
+      ]
+    },
+    "mine_CopperOre": {
+      "label": "采矿·铜矿石（CopperOre；熔铜锭→铜制箭头）",
+      "expect_entity": "Mining",
+      "match": ["Copper Ore"],
+      "steps": [
+        {"op": "click", "xy": [45, 632], "wait": 1.0},
+        {"op": "click", "xy": [897, 539], "wait": 0.4}
+      ]
+    },
+    "stop_mining": {
+      "label": "采矿页·停止采矿（右侧进行中面板红色按钮）",
+      "expect_idle": true,
+      "steps": [
+        {"op": "click", "xy": [45, 632], "wait": 0.9},
+        {"op": "click", "xy": [1695, 882], "wait": 0.4}
+      ]
+    },
+    "craft_NormalBow": {
+      "label": "弓匠·弓·普通弓（2 普通原木 + 1 弓弦）",
+      "expect_entity": "Fletching",
+      "match": ["Normal Bow"],
+      "steps": [
+        {"op": "click", "xy": [45, 696], "wait": 1.0},
+        {"op": "click", "xy": [283, 128], "wait": 1.0},
+        {"op": "click", "xy": [587, 187], "wait": 0.8},
+        {"op": "click", "xy": [1315, 983], "wait": 0.3}
+      ]
     }
   }
 }
