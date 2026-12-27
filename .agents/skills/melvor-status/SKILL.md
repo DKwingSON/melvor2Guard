@@ -1,6 +1,6 @@
 ---
 name: melvor-status
-description: 只读查询 Melvor Idle 2 guard 模式的当前状态与进度。用户问“现在在干嘛、进度多少、目标到哪了、guard 状态、补给多少”时使用；运行 scripts/runner.js status 和 scripts/hourly_report.js context，按 references/report-template.md 的四个字段回复；不点游戏、不改目标或配置、不保存巡检记录。
+description: 只读查询 Melvor Idle 2 guard 模式的当前状态与进度。用户问“现在在干嘛、进度多少、目标到哪了、guard 状态、补给多少”时使用；运行 scripts/runner.js status 和 scripts/hourly_report.js context，按 references/report-template.md 的四个字段回复。只读，不点游戏、不改目标/配置/调度、不保存巡检记录；保存巡检记录用 melvor-report，异常排障用 melvor-troubleshoot。
 ---
 
 # Melvor 进度查询（只读）
@@ -20,4 +20,4 @@ description: 只读查询 Melvor Idle 2 guard 模式的当前状态与进度。�
 - `save_progress` 是技能总等级 /（技能数×99），只对应官方六项完成度的 **Skills 项**，不要称为游戏总完成度；官方六项总完成度当前未解析，用户问起要如实说明。
 - 不确定时重跑 `status`，不要只读可能过期的 `state/summary.md`。
 
-边界：只读；不要运行真实 `tick`/`play`、不要点击游戏、不要改目标/配置/计划任务，也不要保存巡检记录（需要保存时使用 `melvor-report` skill）。完整判定见 [references/manual.md](../../../references/manual.md)。
+边界：只做实时状态查询与回答；不要运行真实 `tick`/`play`、不要点击游戏、不要改目标/配置/调度器，也不要保存巡检记录。需要保存巡检记录用 `melvor-report`；排查异常或预演下一步用 `melvor-troubleshoot`；设置/清空目标用 `melvor-goals`；真实执行用 `melvor-run`；启停调度器用 `melvor-scheduler`。完整判定见 [references/manual.md](../../../references/manual.md)。

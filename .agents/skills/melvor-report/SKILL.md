@@ -1,6 +1,6 @@
 ---
 name: melvor-report
-description: 执行 Melvor Idle 2 guard 的定时进度巡检并按固定四字段模板保存汇报。用于每 30 分钟的 DSH 巡检，或用户明确要求“保存/写一份进度汇报、巡检记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 state/hourly_reports.jsonl；只读游戏，不运行 tick/play，不改目标、配置或计划任务。
+description: 执行 Melvor Idle 2 guard 的定时进度巡检并按固定四字段模板保存汇报。用于每 30 分钟的 DSH 巡检，或用户明确要求“保存/写一份进度汇报、巡检记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 state/hourly_reports.jsonl；只读游戏，不运行 tick/play，不改目标、配置或调度器。仅需即时查询进度、不保存记录时用 melvor-status。
 ---
 
 # 进度巡检与汇报
@@ -24,4 +24,4 @@ node scripts/hourly_report.js save --summary "<汇报正文>"
 记录位置为 `state/hourly_reports.jsonl`（随 `state/` 被 gitignore）。定时任务配置见 [references/hourly-report.md](../../../references/hourly-report.md)。
 DSH 实际定时任务的提示词与摘要流程副本见 [references/dsh-scheduled-task.md](../../../references/dsh-scheduled-task.md)。
 
-边界：只读游戏；不要运行 `tick`/`play`、不要点击或修改游戏、不要改 goals/配置/计划任务。
+边界：只读游戏；只负责巡检并保存汇报（`context` → 四字段正文 → `save`），不要运行 `tick`/`play`、不要点击或修改游戏、不要改 goals/配置/调度器。即时进度问答用 `melvor-status`；异常排查用 `melvor-troubleshoot`。
