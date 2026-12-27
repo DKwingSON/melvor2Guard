@@ -282,15 +282,14 @@
     "Thieving": {
       "label": "扒窃",
       "train": {
-        "label": "扒窃训练·农夫（农贸集市，稳定低消耗）",
+        "label": "扒窃训练（按当前隐匿与官网目标数据动态选优）",
         "playbook": "thieving",
         "stop_playbook": "thieving",
         "manual": false,
         "actions": [
           "Thieving"
         ],
-        "action_id": "Farmer",
-        "hint": "扒窃页→选择地点「农贸集市」→农夫「开始」。当前 Lv42、隐匿约 82 时，农夫成功率约 66.2%，真实期望 XP/h 约 12,837，与草药师约 12,844 基本持平，但失败率和掉血更低（最大伤害 72 对 100），更省食物、更适合稳定挂机。草药师保留为显式可选动作，但 train_exclude 不参与自动选优；若当前正在做其他盗窃动作，值守会先停止再切到农夫。"
+        "hint": "训练目标不固定。运行时按官网目标参数（等级、感知、基础间隔、XP、阶段数、失败眩晕）和角色当前隐匿/工具带加成计算期望 XP/h，再从 thieving.actions 中已校准的 UI 模板里选期望收益最高且满足等级/前置要求的目标；没有固定 NPC，也没有 train_exclude。"
       },
       "supplies": [
         {
@@ -555,12 +554,15 @@
     "Hunting": {
       "label": "狩猎",
       "train": {
-        "label": "狩猎（手动，待校准技能级 playbook）",
-        "manual": true,
+        "label": "狩猎（技能级 playbook：当前训练灌木地·野鸡）",
+        "playbook": "hunting",
+        "stop_playbook": "hunting",
+        "manual": false,
+        "item": "WildChicken",
         "actions": [
           "Hunting"
         ],
-        "hint": "狩猎（Hunting）的技能页动作卡片与停止按钮尚未校准为技能级 playbook；请按 references/ui-playbook.md 校准后在该技能 playbook 的 actions/stop 中补全，当前只能手动开始并由脚本值守跟踪等级与保底。"
+        "hint": "hunting 已校准灌木地→野鸡（圈套陷阱/基础圈套陷阱，银行现有7个）与右侧红色停止狩猎；其他地点/动物需补 actions，陷阱补给链尚未接入。"
       },
       "supplies": []
     },

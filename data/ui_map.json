@@ -746,11 +746,21 @@
       "_dynamic": true,
       "actions": {
         "Farmer": {
-          "label": "农贸集市·农夫（稳挂机）",
+          "label": "农贸集市·农夫",
           "item": null,
           "match": [
             "Farmer"
           ],
+          "observe": {
+            "region": [
+              202,
+              140,
+              300,
+              150
+            ],
+            "search_margin": 16,
+            "min_score": 0.88
+          },
           "steps": [
             {
               "op": "click",
@@ -837,10 +847,19 @@
         "Herbalist": {
           "label": "农贸集市·草药师",
           "item": null,
-          "train_exclude": true,
           "match": [
             "Herbalist"
           ],
+          "observe": {
+            "region": [
+              202,
+              415,
+              300,
+              150
+            ],
+            "search_margin": 16,
+            "min_score": 0.88
+          },
           "steps": [
             {
               "op": "click",
@@ -1941,6 +1960,76 @@
             "xy": [
               1661,
               731
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
+    },
+    "hunting": {
+      "label": "狩猎（技能级 playbook）",
+      "skill": "Hunting",
+      "expect_entity": "Hunting",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "WildChicken": {
+          "label": "野鸡（WildChicken）",
+          "item": "WildChicken",
+          "match": [
+            "Wild Chicken"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                792
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                370,
+                190
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                852,
+                235
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1180,
+                920
+              ],
+              "wait": 0.5
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              792
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1624,
+              929
             ],
             "wait": 0.4
           }
