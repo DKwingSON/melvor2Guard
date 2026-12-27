@@ -1,11 +1,11 @@
 ---
 name: melvor-advisor
-description: 用户给出一个训练目标（某技能，如远程/农务/畜牧、Ranged/Farming/Ranching）并问“现在打什么/做什么最有效率、练到几级再换什么更好”时使用；运行 node scripts/advisor.mjs <Skill> 直接计算当前最优动作/怪物与唯一的下一个进阶阈值。只读，不点击游戏，不改目标/配置/调度。
+description: 用户给出一个训练目标（某技能，如远程/农务/畜牧、Ranged/Farming/Ranching）并问“现在打什么/做什么最有效率、练到几级再换什么更好”时使用；运行 node scripts/advisor.mjs <Skill> 直接计算当前最优动作/怪物与唯一的下一个进阶阈值。只读，不点击游戏，不改目标/配置/调度；数据同步/刷新用 melvor-game-data。
 ---
 
 # 当前最有效率的目标与下一个进阶阈值（只读）
 
-本 skill 只回答：为了用户的训练目标，**现在最有效率的动作/怪物是什么**，以及**唯一的下一个进阶阈值**（练到几级切换到什么会进一步提升效率）。不设置或修改 guard 目标，不运行 `tick`/`play`，不操作游戏窗口。
+本 skill 只做目标效率计算：为了用户的训练目标，给出**现在最有效率的动作/怪物是什么**，以及**唯一的下一个进阶阈值**（练到几级切换到什么会进一步提升效率）。不设置或修改 guard 目标，不运行 `tick`/`play`，不操作游戏窗口，不同步官网数据，不改配置/playbook，不启停调度器。需要同步数据用 `melvor-game-data`；设置/清空目标用 `melvor-goals`；真实执行用 `melvor-run`；调度器用 `melvor-scheduler`；改方案用 `melvor-playbook`。
 
 ## 输入解析
 

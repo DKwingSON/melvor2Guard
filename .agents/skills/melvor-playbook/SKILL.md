@@ -1,6 +1,6 @@
 ---
 name: melvor-playbook
-description: 编写、修改或校准 Melvor Idle 2 guard 的 playbook、补给规则、配置与决策代码，并在改动后跑离线回归。用户要求“新增或修改方案/补给规则/UI 坐标/playbook/planner/脚本后验证”时使用；必须数据驱动，禁止手写 needs/raw、写死怪物表或等级阈值；改动后先运行 node tests/test_planner.js。
+description: 编写、修改或校准 Melvor Idle 2 guard 的 playbook、补给规则、配置与决策代码，并在改动后跑离线回归。用户要求“新增或修改方案/补给规则/UI 坐标/playbook/planner/脚本后验证”时使用；必须数据驱动，禁止手写 needs/raw、写死怪物表或等级阈值；改动后先运行 node tests/test_planner.js。只改代码/配置并跑离线回归，不设置/清空目标、不启停调度器、不操作真实游戏（真实执行用 melvor-run）。
 ---
 
 # 方案、playbook 与代码维护
@@ -23,5 +23,8 @@ description: 编写、修改或校准 Melvor Idle 2 guard 的 playbook、补给�
 
 - 改决策/规则/playbook/脚本后先运行 `node tests/test_planner.js`。
 - playbook 先用 `node scripts/runner.js play <name> --dry-run` 预演；需要真实点击时按 `melvor-run` skill 并在用户明确要求后执行。
-- 相关命令：`node scripts/runner.js shot state/shot.png`（截图校准）、`node scripts/recommend_monster.js Ranged -v`（官网数据选怪，细节见 `melvor-game-data` skill）。
+- 校准截图：`node scripts/runner.js shot state/shot.png`；真实点击只在用户明确要求时按 `melvor-run` 执行。
+- 官网数据/技能动作表同步属于 `melvor-game-data`；给用户的练级/打怪效率建议属于 `melvor-advisor`；本 skill 不重复实现。
 - Git：`<type>: <简短描述>`（type 仅 `feat|hotfix|doc`，整条 ≤30 字）；按语义拆分、精确暂存，不混入无关改动；所有远端推送必须由用户明确确认后才能执行。
+
+边界：只修改方案/playbook/配置/决策代码并跑离线回归与 `--dry-run`；不设置/清空目标（用 `melvor-goals`）、不启停调度器（用 `melvor-scheduler`）、不操作真实游戏（用 `melvor-run`）、不同步官网数据（用 `melvor-game-data`）、不保存巡检汇报（用 `melvor-report`）。
