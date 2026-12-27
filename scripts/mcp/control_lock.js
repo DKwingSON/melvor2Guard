@@ -6,12 +6,15 @@
  * scheduler serialize every game-control operation through one lock file.
  */
 const fs = require('node:fs');
+const path = require('node:path');
+const { Worker } = require('node:worker_threads');
 const runner = require('../runner');
 
 const DEFAULT_TIMEOUT_MS = 90000;
 const POLL_MS = 200;
 const HEARTBEAT_MS = 30000;
 let heartbeat = null;
+let heartbeatWorker = null;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -23,15 +26,30 @@ function touchLock() {
 }
 
 function startHeartbeat() {
-  if (heartbeat) return;
-  heartbeat = setInterval(touchLock, HEARTBEAT_MS);
-  if (heartbeat.unref) heartbeat.unref();
+  stopHeartbeat();
+  try {
+    heartbeatWorker = new Worker(path.join(__dirname, 'lock_heartbeat_worker.js'), {
+      workerData: { lockPath: runner.LOCK, ownerPid: process.pid, intervalMs: HEARTBEAT_MS },
+    });
+    heartbeatWorker.unref();
+    heartbeatWorker.on('error', () => {});
+  } catch (_) {
+    // Fallback for environments where worker_threads cannot be started.
+    heartbeat = setInterval(touchLock, HEARTBEAT_MS);
+    if (heartbeat.unref) heartbeat.unref();
+  }
 }
 
 function stopHeartbeat() {
-  if (!heartbeat) return;
-  clearInterval(heartbeat);
-  heartbeat = null;
+  if (heartbeatWorker) {
+    const worker = heartbeatWorker;
+    heartbeatWorker = null;
+    worker.terminate().catch(() => {});
+  }
+  if (heartbeat) {
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
 }
 
 async function acquire(options = {}) {

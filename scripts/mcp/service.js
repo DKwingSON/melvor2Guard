@@ -66,8 +66,16 @@ function status() {
     summary_file: full.summary_file,
     history_file: full.history_file,
   };
-  for (const key of ['save_time', 'save_age_s', 'game_alive', 'last_result', 'last_error']) {
+  for (const key of ['last_result', 'last_error']) {
     if (sf[key] !== undefined) out[key] = sf[key];
+  }
+  try {
+    const live = core.readState();
+    out.save_time = live.save_time ?? null;
+    out.save_age_s = live.age_s ?? null;
+    out.game_alive = live.alive ?? null;
+  } catch (e) {
+    out.save_state_error = String(e && e.message ? e.message : e);
   }
   return out;
 }
@@ -193,34 +201,44 @@ async function goalsClear() {
   };
 }
 
+let schedulerControlQueue = Promise.resolve();
+
+function serializeSchedulerControl(fn) {
+  const run = schedulerControlQueue.then(fn, fn);
+  schedulerControlQueue = run.then(() => {}, () => {});
+  return run;
+}
+
 async function schedulerControl(args) {
-  const action = args.action;
-  // Starting must not hold the tick lock: the scheduler deliberately runs its
-  // first tick immediately, and that child has to be able to acquire the lock.
-  const invoke = () => {
-    if (action === 'start') {
-      const intervalSec = Number(args.interval_sec ?? 60);
-      return scheduler.startDetached({ intervalMs: intervalSec * 1000 });
-    }
-    return scheduler.stopDetached();
-  };
-  let result;
-  if (action === 'stop') {
-    result = await controlLock.withLock(invoke);
-  } else {
-    result = invoke();
-  }
-  const current = scheduler.getStatus();
-  if (!result.ok) {
-    return {
-      ok: false,
-      action,
-      error: result.error || '脚本值守操作失败',
-      result,
-      status: current,
+  // Serialize start/stop calls with each other. Starting deliberately does not
+  // hold the tick lock, because the scheduler runs its first tick immediately.
+  return serializeSchedulerControl(async () => {
+    const action = args.action;
+    const invoke = () => {
+      if (action === 'start') {
+        const intervalSec = Number(args.interval_sec ?? 60);
+        return scheduler.startDetached({ intervalMs: intervalSec * 1000 });
+      }
+      return scheduler.stopDetached();
     };
-  }
-  return { ok: true, action, result, status: current };
+    let result;
+    if (action === 'stop') {
+      result = await controlLock.withLock(invoke);
+    } else {
+      result = invoke();
+    }
+    const current = scheduler.getStatus();
+    if (!result.ok) {
+      return {
+        ok: false,
+        action,
+        error: result.error || '脚本值守操作失败',
+        result,
+        status: current,
+      };
+    }
+    return { ok: true, action, result, status: current };
+  });
 }
 
 async function repair() {

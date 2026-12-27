@@ -26,6 +26,30 @@ assert.ok(startup.checks.save, 'local Melvor save was not discovered');
 if (startup.checks.game_window_found) {
   assert.equal(startup.checks.game_session_id, startup.checks.session_id);
 }
+assert.equal(preflight.parseCsvLine('"Melvor2.exe","123","Console","6","1,234 K"')[4], '1,234 K');
+assert.equal(preflight.evaluateWindowlessProcesses(
+  [{ name: 'Melvor2.exe', pid: 1, session_id: 2 }], 1,
+).errors.length, 1);
+assert.equal(preflight.evaluateWindowlessProcesses(
+  [{ name: 'Melvor2.exe', pid: 1, session_id: 1 }], 1,
+).errors.length, 0);
+assert.equal(preflight.evaluateWindowlessProcesses([], 1).errors.length, 0);
+
+const service = require('../scripts/mcp/service.js');
+const core = require('../scripts/core.js');
+const originalReadState = core.readState;
+try {
+  core.readState = (...args) => {
+    const state = originalReadState(...args);
+    return { ...state, save_time: '2099-01-01 00:00:00', age_s: 42.5, alive: true };
+  };
+  const status = service.status();
+  assert.equal(status.save_time, '2099-01-01 00:00:00');
+  assert.equal(status.save_age_s, 42.5);
+  assert.equal(status.game_alive, true);
+} finally {
+  core.readState = originalReadState;
+}
 
 const transport = new StdioClientTransport({
   command: process.execPath,

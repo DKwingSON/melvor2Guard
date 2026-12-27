@@ -18,8 +18,8 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 ### Agent 接口（MCP）
 
 - Agent 操作统一通过 MCP 工具（裸名 `melvor_*`，DSH 中显示为 `mcp__melvor__melvor_*`）。MCP 服务入口是 `node scripts/mcp_server.mjs`（stdio，由 host 启动，不是 Agent 操作命令）。
-- DSH 已通过本机 profile 的 `@local/melvor-mcp` 配置包连接；配置包位于 `.runtime/dsh-bundles/melvor-mcp`，仅本机运行态，不入库。其他 MCP host 用 stdio 启动同一入口、cwd 指向仓库根，并把工具调用超时设到至少 120 秒（写工具可能等待控制锁）。
-- **启动前置校验**：MCP 服务启动时确定性校验 Windows、Node ≥ 20、当前进程处于交互式桌面会话（session ID > 0 且窗口站为 `WinSta0`）、当前用户能读取本地 Melvor 存档；若发现 Melvor 窗口，还要求该窗口进程与 MCP 服务在同一 Windows 会话。任一失败则拒绝启动（DSH 的 `failOnStartupError: true` 会显示为插件启动失败）。游戏未运行不阻止启动（否则无法诊断 `game_offline`），此时只通过交互会话检查，无法做窗口同会话核对。
+- DSH 已通过本机 profile 的 `@local/melvor-mcp` 配置包连接；配置包位于 `.dsh-bundles/melvor-mcp`，仅本机配置，不入库。其他 MCP host 用 stdio 启动同一入口、cwd 指向仓库根，并把工具调用超时设到至少 120 秒（写工具可能等待控制锁）。
+- **启动前置校验**：MCP 服务启动时确定性校验 Windows、Node ≥ 20、当前进程处于交互式桌面会话（session ID > 0 且窗口站为 `WinSta0`）、当前用户能读取本地 Melvor 存档；若发现 Melvor 窗口，还要求该窗口进程与 MCP 服务在同一 Windows 会话。若当前会话没有可见窗口，则枚举 Melvor 进程：发现在其他 Windows 会话运行就拒绝启动，没有任何 Melvor 进程才按游戏未运行处理。任一失败则拒绝启动（DSH 的 `failOnStartupError: true` 会显示为插件启动失败）。
 - 核心操作不依赖 skill：流程或概念不确定时调用 `melvor_guide`（`overview` / `goals` / `report` / `troubleshoot`）；仓库只保留一个极短的入口 skill。资源见 `references/mcp/`。
 - 只读工具可随时调用；真实 tick/playbook、目标修改、调度器启停、数据同步只在用户明确要求时调用。真实执行与数据同步是异步 job：立即返回 job id，用 `melvor_job_status` / `melvor_job_wait` 查结果。
 - CLI 仍保留在仓库中，但只是内部实现与人工应急，不再是 Agent 接口；用法见 [references/legacy-cli.md](references/legacy-cli.md)。
