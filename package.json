@@ -5,14 +5,15 @@
   "description": "Melvor Idle 2 guard workspace: read-only save parsing, planner, Windows background input.",
   "main": "scripts/runner.js",
   "scripts": {
-    "test": "node tests/test_planner.js",
+    "test": "node tests/test_planner.js && node tests/test_advisor.mjs",
     "status": "node scripts/runner.js status",
     "dry-run": "node scripts/runner.js tick --dry-run",
     "scheduler:start": "node scripts/scheduler.js start",
     "scheduler:run": "node scripts/scheduler.js run",
     "scheduler:stop": "node scripts/scheduler.js stop",
     "scheduler:status": "node scripts/scheduler.js status",
-    "recommend": "node scripts/recommend_monster.js Ranged -v"
+    "recommend": "node scripts/recommend_monster.js Ranged -v",
+    "advise": "node scripts/advisor.mjs"
   },
   "engines": {
     "node": ">=20"
