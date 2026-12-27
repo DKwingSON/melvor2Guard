@@ -20,7 +20,7 @@ MCP 服务启动时执行确定性前置校验（Windows、Node ≥ 20、交互�
 - **保底执行**：达到目标等级后由 `planner.resolveGoal()` 自动进入保底阶段，并先用该技能的 `train.stop_playbook` 停掉仍在进行的旧训练。`playbook` 保底持续执行该任务；`supply` 保底沿现有补料链维持该规则（达标时 `maintenance_ok` 待命）。旧目标（`goals.json` 中没有 `target_level`/`fallback`）仍按原逻辑无限训练，保持兼容；新设置的目标必须带等级与保底。
 - **进度查询**：先用 MCP `melvor_status` 读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **汇报触发**：只要用户要求“汇报/报告当前状态”（包括新会话直接说“汇报目前的状态”），必须按 `melvor_guide(topic="report")` 的完整流程执行：先用 `melvor_report_context` 取上下文，必要时用 `melvor_status` 核实，再用 `melvor_report_save` 保存；最终回复只输出与已保存内容完全一致的五字段正文，不写自由格式摘要或额外说明。仅询问“现在在干嘛 / 进度多少”时才按进度查询直接回答。
-- **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `ranged`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
+- **数据驱动**：不写死怪物表/等级阈值/训练 NPC；Ranged 训练必须用 `ranged`。Thieving 的目标参数来自官网 `scripts/game_data/thieving.json`，按当前等级、工具带/观测隐匿等状态计算期望 XP/h，只在实际已校准的 UI 动作中选优；`plans.json` 禁止写 `train_exclude`，也不要为动态训练固定 `train.action_id`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
 - **消耗品贪心、非消耗不动**：消耗品（当前已校准 Ranged 的弹药槽）由官网模拟器在“当前已拥有且等级达标”的候选中按目标技能 XP/h 贪心选择；库存为 0 或等级不够的候选被排除，平局取更低消耗。银行有更优候选时，即使箭袋高于 `ammo.min` 也先执行 `ranged` 的 stop 动作再切换；箭袋低于 `ammo.min` 且当前候选无法续装时选下一个可装候选。装弹必须通过官方图标模板匹配选中精确物品格，并由存档校验 `Equipment.Ammo == expect_item`、数量增加、其他装备槽不变。武器、工具、护甲等非消耗装备绝不自动切换。`equip_item`/`equip_playbook` 只是无动态推荐时的安全回退；不能把不同箭种混入同一个补给统计里冒充目标物品。
 - **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
@@ -54,11 +54,13 @@ CLI 仍保留在仓库中，但只是内部实现/人工应急，不是 Agent �
 | `scripts/mcp/*` | MCP 服务适配层、控制锁、持久化 job 与 worker、guide 加载 |
 | `scripts/self_repair.js` | 按需 tick 的日志预检、官方图标装弹方案恢复（禁止固定首格盲选和旧蓝格启发式） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
-| `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网 `skill_actions.json` + 存档等级解析为具体动作、停止或装弹模板 |
-| `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图、后台输入与图标选格 |
+| `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网数据 + 存档等级/工具带解析为具体动作、停止或装弹模板；不固定训练 NPC |
+| `scripts/thieving_policy.js` | 盗窃策略层：官网目标/装备数据 + 当前存档工具带/隐匿计算期望 XP/h，动态选优（无固定 NPC） |
+| `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标 |
+| `scripts/core.js`、`scripts/winio.js` | 只读存档解析（含技能工具带）；窗口截图、后台输入与图标选格 |
 | `scripts/item_icons.js` | 官方道具图标下载、构建号/有效期缓存、多尺度 RGBA 模板匹配 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | 官网数据评估怪物与消耗品候选；动态生成选怪/装弹 playbook |
-| `scripts/sync_game_data.js` | 同步官网游戏数据/配方/技能计算器动作表（`skill_actions.json`）；`scripts/game_data/` 为生成文件，不手改 |
+| `scripts/sync_game_data.js` | 同步官网游戏数据/配方/技能计算器动作表（`skill_actions.json`）及盗窃目标/工具带加成（`thieving.json`）；`scripts/game_data/` 为生成文件，不手改 |
 | `scripts/advisor.mjs` | 只读计算某技能当前最优动作/怪物与唯一的下一个进阶阈值（战斗走官方模拟器，其余走官网技能动作表） |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |
 | `tests/test_planner.js` | 离线决策回归 |
@@ -70,7 +72,7 @@ CLI 仍保留在仓库中，但只是内部实现/人工应急，不是 Agent �
 
 - 决策改 `scripts/planner.js`，同步在 `tests/test_planner.js` 加断言。
 - 补给规则/阈值改 `data/plans.json`：禁止 `needs`/`raw`，配套 playbook 必须在 `data/ui_map.json`；详见 `references/plan-authoring.md`。
-- UI/playbook 改 `data/ui_map.json`（`playbooks` 只保留技能级条目；具体动作/停止/装弹模板放在该技能条目的 `actions`/`stop`/`equip` 内）；本地校准可用 `.runtime/ui_map.json` 覆盖；坐标流程见 `references/ui-playbook.md`。
+- UI/playbook 改 `data/ui_map.json`（`playbooks` 只保留技能级条目；具体动作/停止/装弹模板放在该技能条目的 `actions`/`stop`/`equip` 内；`actions.<id>.observe` 是可选的运行时模板观察区域，只服务采样/匹配）；本地校准可用 `.runtime/ui_map.json` 覆盖；坐标流程与模板缓存见 `references/ui-playbook.md`。
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。
 - 官网数据同步用 `melvor_game_data_sync`（内部脚本 `scripts/sync_game_data.js`）更新，不手写怪物/配方/经验表。
 - 摘要/状态在 `scripts/runner.js` 的 `buildSummary`/`appendHistory`/`refreshDecisionView` 维护：`.runtime/summary.md` 每轮覆盖，`.runtime/history.md` 追加并保留最近 500 行。

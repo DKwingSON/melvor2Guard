@@ -73,8 +73,11 @@
 
 - 扒窃页默认显示海滨港；顶部「选择地点」(340,108) → 面板中农贸集市「选择」(1197,382) → 农夫「开始」(494,368) 或草药师「开始」(493,592)。存档头分别为 `Thieving / Farmer` / `Thieving / Herbalist`；停止后 `ActiveActionName` 为空。
 - 失败会掉血，回血消耗食物槽成品（当前 Perch）。顶部绿色「进食」按钮 (1421,96) 每点一次吃 1 个；实测 164/370 → 370/370 消耗 3 个 Perch，满血点击不消耗。`thieving` 开始前连点 6 次进食补血。
-- 农贸集市草药师：要求扒窃 38，单次 2.85s，`skill_actions.json` 官方 xp=25，失败掉血、最大伤害 100；成功率随等级和隐匿变化（Lv41、隐匿81 时 53.55%）。
-- 农贸集市农夫：要求扒窃 25，单次 2.85s，官方 xp=19，失败掉血、最大伤害 72；Lv42、隐匿约82 时成功率约 66.18%，估算真实期望 XP/h 约 12,837，与草药师约 12,844 基本持平，但失败率、眩晕和食物消耗更低。自动训练现锁定农夫；草药师保留为显式动作但 `train_exclude`。若当前存档在偷其他同技能动作，planner 会先停止旧动作再切到配置动作。
+- 农贸集市草药师：要求扒窃 38，基础间隔 3000ms，官网基础 XP=25，失败掉血、界面最大伤害 100；感知 251。2026-12-28 截图（41 级、隐匿 81、地点修正后的界面值）成功率 53.55%。官网 Lv42、隐匿 82 加当前工具带 `+3% XP / -5% 眩晕` 时期望约 12,278 XP/h。
+- 农贸集市农夫：要求扒窃 25，基础间隔 3000ms，官网基础 XP=19，失败掉血、界面最大伤害 72；感知 185。Lv42、隐匿 82 加当前工具带时成功率约 63.86%，期望约 12,204 XP/h，略低于草药师。自动训练**不再固定农夫或排除草药师**；`scripts/thieving_policy.js` 按当前等级/工具带和官网目标数据实时算期望 XP/h，Lv42 当前选 Herbalist，隐匿变化时赢家可能切换为 Farmer。只有 `ui_map.playbooks.thieving.actions` 里已校准的动作参与候选。
+- 存档里可解析每个技能的 `Toolbelt` 字典（`scripts/core.js → readToolbelt`）。当前 Thieving 工具带为 `Helmet=Balaclava`、`Tool=Lockpick`、`Utility1=ThugChiefRing`，对应隐匿 `+15 +25`；加 Thieving 等级 42 得 82（界面当时显示 81 是 Lv41）。`ThugChiefRing` 还带 `+3% Thieving XP`、`-5% Thieving Stun interval`。官方装备 tooltip 加成同步在 `scripts/game_data/thieving.json`，带目标限定的加成（如各种钥匙的 `for Locked ... Chest only`）不会当作通用加成。
+- 官方公式：`success = min(1, (100 + Stealth) / (100 + 感知))`；`期望尝试时长 = 基础间隔 + (1 - success) × 眩晕时长`，官方 `skill-rates` 模块的眩晕常量为 2000ms；`Stealth = floor((等级 + 固定隐匿) × (1 + 百分比隐匿/100))`。期望 XP/h = `success × 每次成功 XP × 3600000 / 期望尝试时长`。感知/动作间隔/阶段数/XP 来自官网赚钱排行页内嵌数据，装备加成来自官网盗窃指南的 tooltip，眩晕来自官方 `skill-rates`。目标最大单次伤害不在这些官方数据里，因此未伪造或估计。
+- 地点干扰（例如农贸集市的 `Peculiar Tool` 用 `Farmer's Scythe` 解锁，给 `-5% Thieving Interval`）尚未从存档自动解析；如果页面/观测提供了可靠值，可通过 `state.thieving.interval_percent`、`target_perception_percent`、`stealth` 等字段覆盖。不能用固定值假装当前状态。离线测试覆盖了：等级 42 + 当前工具带时 Herbalist 胜出、隐匿 150 时 Farmer 胜出、30 级时 Herbalist 未解锁所以 Farmer 胜出。
 - 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100，当前食物槽 Perch；空闲且食物不足时自动烹饪/钓鱼补足。训练进行中不打断，所以食物可能在失败掉血时继续消耗到低位，待空闲再补。
 
 ## 进度口径

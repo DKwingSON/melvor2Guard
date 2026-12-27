@@ -2,7 +2,7 @@
 
 > **Agent 操作入口已改为 MCP 工具。** 本文用于内部实现与坐标校准；文中的 `node scripts/...` 命令只是内部/人工应急用法，不应作为 Agent 的操作方式（预演用 MCP `melvor_preview`，真实单次执行用 `melvor_playbook_run`）。
 
-> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（`cutting`/`mining`/`fishing`/`cooking`/`smithing`/`fletching`/`thieving`/`ranged`）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
+> 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（`cutting`/`mining`/`fishing`/`cooking`/`smithing`/`fletching`/`thieving`/`ranged`）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
 
 ## 1. 截屏与输入（锁屏可用，已实测）
 
@@ -57,10 +57,11 @@
 
 **扒窃 Thieving**（侧栏 45,920）
 - 进入后顶部左侧「选择地点」框中心约 **(340,108)**，点击打开地点选择面板（4 列网格）。面板内绿色 `选择` 按钮：下城区约 (528,382)、海滨港约 (861,382)、**农贸集市 (1197,382)**、强盗营地约 (527,638)。进页默认显示海滨港；离开页面后再点侧栏会回到默认地点，所以训练/停止 playbook 每次都要重新选地点。
-- 农贸集市页：NPC 列 `农夫` 绿色「开始」中心 **(494,368)**（要求扒窃 25；单次 2.85s；2026-12-28 用像素定位真实按钮 bbox x396–591/y350–385，成功 +19 XP、最大伤害 72），`草药师` 绿色「开始」中心 **(493,592)**（要求扒窃 38；单次 2.85s，成功 +25 XP，失败掉血，最大伤害 100）；摊位列 集市种子摊 (912,367)；上锁宝箱列 (1330,367) 需要撬锁器/钥匙，未自动化。
+- 农贸集市页：NPC 列 `农夫` 绿色「开始」中心 **(494,368)**（要求扒窃 25；单次基础 3.00s；2026-12-28 用像素定位真实按钮 bbox x396–591/y350–385，基础 XP 19、界面最大伤害 72），`草药师` 绿色「开始」中心 **(493,592)**（要求扒窃 38；单次基础 3.00s，基础 XP 25、界面最大伤害 100）；摊位列 集市种子摊 (912,367)；上锁宝箱列 (1330,367) 需要撬锁器/钥匙，未自动化。实际显示的感知/间隔和成功率受角色隐匿、地点干扰等状态影响，不写死在 UI 表里。
+- 两个动作的 `actions.<id>.observe.region` 是已审查的卡片观察区域（含 NPC 名称/头像与开始控件）；它只用于运行时模板缓存匹配和成功样本裁剪，不决定该练谁。其他动作没有显式 `observe` 时，解析器会自动以最后一个 click 为中心生成 180×60 的安全观察区（`search_margin:8`、`min_score:0.95`）；有名称/卡片的动作建议补显式 `observe`，匹配会更稳。
 - 顶部绿色 **进食** 按钮中心 **(1421,96)**（bbox 约 x1362–1481, y76–116），每次吃 1 个食物槽成品：实测 164/370 → 370/370 消耗 3 个 Perch；满血点击不消耗。
 - 点击 NPC「开始」后存档头为 `Thieving / Farmer` 或 `Thieving / Herbalist`（其他 NPC 同理，如 `Thieving / Craftsman`、`Thieving / Fisherman`）；当前卡片右侧变为「已启用」，原按钮位置变成红色 **停止**：农夫 **(494,368)**、草药师 **(493,592)**。`thieving --stop` 先侧栏 45,920 → 选择地点 → 农贸集市 (1197,382)，再由 `stop.buttons` 按当前存档动作选择对应停止按钮；未知动作明确拒绝，不盲点。
-- Playbook：`thieving`（侧栏 → 连点 6 次 `进食` 补血 → 选地点 → 农贸集市 → 当前计划动作开始）。默认自动训练现选 `Farmer`（`train.action_id=Farmer`），`Herbalist` 保留为显式动作但标 `train_exclude:true`，不参与自动选优。旧会话若仍在 `Herbalist`，planner 检测到显式动作不一致后先停止旧动作再切到农夫；其余 NPC/摊位未自动化。
+- Playbook：`thieving`（侧栏 → 连点 6 次 `进食` 补血 → 选地点 → 农贸集市 → 策略层选出的动作开始）。**训练目标不写在 UI 表或 plans 里**：`scripts/thieving_policy.js` 用官网目标参数和当前工具带/隐匿计算期望 XP/h，只在该技能 `actions` 已校准的模板中选满足等级/前置要求的最高者；planner 在 auto-train 的当前动作变化时先停止再切。其余 NPC/摊位未自动化。
 
 **生火 Firemaking**（侧栏 45,536）
 - 左侧类别图标：原木 **(214,144)**、提灯 **(214,192)**；原木类别下第一屏卡片（x≈400）：普通原木 y≈180、橡木 y≈272、柳木 y≈362、柚木 y≈450（已实测点击选卡，选中卡片变绿）。
@@ -153,7 +154,7 @@
 - 有了自动存档校验后，`runner.js tick` 已实测跑通：`cooking:Perch`（Cooking/Perch）→ 达标 `cooking --stop` → 空闲；`fishing:RawPerch`（Fishing/Dock Waters）→ 生料达标 `fishing --stop` → 空闲。
 - **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`ranged --stop`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`ranged --equip` 整套实测（见上「仓库/银行」）；`smithing --stop`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `fletching --stop`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`fletching:HeadlessArrows` → `fletching --stop` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `fletching --stop` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `smithing --stop` / `fletching --stop`。
 - **本轮（去 blocked 改造）新实测**：`cutting:NormalLog`→`Woodcutting/Normal Tree`、`cutting:OakLog`→`Woodcutting/Oak Tree`、`cutting --stop`→空闲、`mining:CopperOre`→`Mining/Copper Ore`、`mining --stop`→空闲、`fletching:NormalBow`→`Fletching/Normal Bow`、`ranged:Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`fletching:CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`fletching:ArrowShaft`→`Fletching/Arrow Shaft`、`fletching:HeadlessArrows`→`Fletching/Headless Arrow`、`smithing:CopperArrowtips`→`Smithing/Copper Arrowtips`、`smithing:CopperBar`→`Smithing/Copper Bar`、`smithing --stop`/`fletching --stop`→空闲、`ranged --equip`→箭袋 ×128→×313。一次真实 `runner.js tick` 完整跑通 **fletching --stop → ranged --equip → 开战**（3 动作，全 OK；后升级为动态 `ranged`）。
-- **扒窃与枫树实测（2026-12-28）**：历史实测 `thieving` → `Thieving / Herbalist`，`thieving --stop` → 空闲，`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。之后按真实期望收益把自动训练改为农夫：Lv42、隐匿约 82 时农夫成功率约 66.2%、约 12,837 XP/h，草药师约 53.85%、约 12,844 XP/h，经验基本持平但农夫失败率、最大伤害和食物消耗更低。农夫开始按钮由截图定位为 (494,368)；`Herbalist` 仍可显式选择。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
+- **扒窃与枫树实测（2026-12-28）**：历史实测 `thieving` → `Thieving / Herbalist`，`thieving --stop` → 空闲，`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。现在盗窃训练不固定 NPC：官网目标数据 + 当前等级/工具带计算期望 XP/h 后动态选择；当前已校准的 `Farmer`/`Herbalist` 两个模板都在自动候选池，`train_exclude` 和 `train.action_id` 已删除。按当前工具带（`Balaclava` + `ThugChiefRing`，隐匿 82）Herbalist 略高于 Farmer；隐匿变化时赢家会改变。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
 - **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`fletching:NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
@@ -166,9 +167,18 @@
 3. 失败时看 `.runtime/last_fail.png` 与 `.runtime/log.jsonl`；同一状态连续失败 2 次会写 `.runtime/fail.json` 并暂停自动操作——修好 playbook 后删除 `.runtime/fail.json` 再跑。
 4. 选卡类 playbook 建议在点「制作」前多留 wait；若卡片位置可能变，先在步骤里加 `{"op":"wheel", ... "notches": 20}` 回顶，再固定下滚格数。
 
+### 运行时 UI 模板缓存（`.runtime/ui_templates/`）
+
+- 目录：`.runtime/ui_templates/<skill>/<action>/`（随 `.runtime/` 被 Git 忽略）。`index.json` 保存样本元数据：`file`/`hash`、裁剪区域与尺寸、点击锚点、窗口尺寸、`action`/`skill`、`captured_at`/`last_seen_at`/`seen_count`、`confidence` 和 `validation:"save-matched"`；同名 `<hash>.png` 是成功前已确认的控件裁剪（不是失败截图，也不是决策依据）。
+- 采样时机：`scripts/runner.js` 在动作步骤执行到最后一个 click 前保留一张截图，等点击后**存档严格匹配** `expect_entity` 且 `match` 中至少一个动作关键词后才调用 `scripts/ui_templates.js` 写入样本。`verify()` 的“实体正确但动作名不一致”宽松回退不算成功，不会污染模板；`dry-run`、失败或普通空闲轮不采样。
+- 运行时优先缓存：`runPlaybook` 先执行 click 之前的导航步骤（例如切到盗窃页并选地点），再用当前截图在样本区域附近按 `observe.search_margin` 搜索。灰度指纹 NCC 分数达到 `observe.min_score` 时采用缓存样本的匹配锚点；缓存缺失、文件损坏或低分时退回 `data/ui_map.json` 的已审查坐标，成功后继续补采样。相同裁剪按 SHA-256 去重，最多保留 8 个样本（按置信度和最近时间）。
+- 边界：模板层只回答“这个控件在哪里、画面是否匹配”，并提供观察区域裁剪；策略层才决定练哪个目标。读取/匹配流程永远不会改写 `plans.json` 的训练目标，也不会改变 `actions` 候选顺序。
+- 所有通过 `actions.<id>` 解析出的动作都有观察区域：有显式 `observe` 用显式值，否则自动取最终 click 附近的小块控件。`thieving.actions.Farmer` 与 `thieving.actions.Herbalist` 使用更大的 NPC 卡片区域。没有 `steps`/click 的动作无法采样，这是模板结构限制，不影响其执行。
+
 ## 6. 已知限制
 
 - 分辨率/窗口尺寸/游戏版本 UI 改动会让所有坐标失效，需要重新校准。
+- 官网当前赚钱数据不含最大单次伤害，`thieving_policy.js` 不会伪造该项；期望 XP/h 使用官网感知/间隔/XP/阶段数和眩晕，掉血风险暂只作为已观测 UI 信息，不参与主排序。地点干扰等未进入存档的加成也未自动叠加，可用 `state.thieving` 的 `stealth`/`interval_percent`/`target_perception_percent` 等覆盖。
 - 配方网格位置固定，但新增/解锁分类可能改变列表高度；跨版本先截一张图确认。
 - 数量输入（一次做多少）和「设置停止条件」对话框未校准；当前靠库存水位 + `smithing --stop` / `fletching --stop` 控制产量。
 - 选怪已数据驱动：`ranged` 依据官网游戏数据算出的最优安全怪覆盖所有有怪战斗区域（由 `game_data_driver.LAYOUT` 映射 UI）；食物槽成品切换仍靠用户在战斗页弹窗选择。`ranged --stop` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
