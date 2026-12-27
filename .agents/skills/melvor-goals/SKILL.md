@@ -18,7 +18,7 @@ description: 设置、修改或清空 Melvor Idle 2 脚本值守的目标。目�
 
 ## 2. 把保底映射为 `--then`（可重复，按顺序组成链）
 
-- 持续干某个已有 playbook：`playbook:<name>`，如 `playbook:cut_NormalLog`、`playbook:hunt_Feathers`。
+- 持续干某个已有 playbook：`playbook:<name>` 或指定技能 playbook 内目标 `playbook:<name>:<item>`，如 `playbook:cutting:NormalLog`、`playbook:ranged:Feathers`；`cutting` 等是技能级 playbook，`NormalLog` 只是其中的动作模板参数。
 - 维持某技能某条补给规则：`supply:<Skill>:<rule>`，如 `supply:Ranged:arrows`（缺料沿官网配方自动补，达标时 `maintenance_ok` 待命）。
 - 再练另一个技能到某级：`skill:<Skill>:<level>`，后面必须继续跟 `--then`；**最后一环只能是 `playbook` 或 `supply`**。
 

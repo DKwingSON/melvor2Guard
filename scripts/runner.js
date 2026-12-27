@@ -24,6 +24,7 @@ const core = require('./core');
 const planner = require('./planner');
 const winio = require('./winio');
 const gameDataDriver = require('./game_data_driver');
+const skillPlaybooks = require('./skill_playbook_driver');
 const selfRepair = require('./self_repair');
 
 const R = module.exports = {};
@@ -155,10 +156,14 @@ function verify(pb, before, after) {
  * written in the first ~0.8s after the clicks may still carry the pre-click
  * state, so a failing check on such an early save keeps waiting.
  */
-function runPlaybook(name, uiMap, st, quiet = false, dry = false) {
-  const pb = ((uiMap || {}).playbooks || {})[name];
-  if (!pb) return [false, `ui_map 缺少 playbook: ${name}`, st];
-  if (dry) return [true, `[dry-run] 将执行 ${name}：${JSON.stringify(pb.steps)}`, st];
+function runPlaybook(name, uiMap, st, quiet = false, dry = false, request = null) {
+  let pb;
+  try {
+    pb = skillPlaybooks.resolve(uiMap, name, request || {}, st);
+  } catch (e) {
+    return [false, `playbook 解析失败：${e.message || e}`, st];
+  }
+  if (dry) return [true, `[dry-run] 将执行 ${name}（${pb.label || ''}）：${JSON.stringify(pb.steps)}`, st];
   const before = st;
   let mtime = saveMtime(st.save);
   say(`执行 ${name}（${pb.label || ''}）…`, quiet);
@@ -564,7 +569,7 @@ function _tick(dry = false, quiet = false) {
     let detail;
     let st2;
     try {
-      [ok, detail, st2] = R.runPlaybook(name, uiMap, st, quiet, dry);
+      [ok, detail, st2] = R.runPlaybook(name, uiMap, st, quiet, dry, act);
     } catch (exc) {
       const tb = exc && exc.stack ? exc.stack : String(exc);
       detail = `执行异常 ${exc.name || 'Error'}: ${exc.message}`;
@@ -608,7 +613,7 @@ function _tick(dry = false, quiet = false) {
     if (fs.existsSync(R.FAIL)) fs.unlinkSync(R.FAIL);
     const same = isDeepStrictEqual(st2.active, st.active);
     st = st2;
-    if (same && name !== 'equip_ammo') {
+    if (same && name !== 'ranged' && name !== 'equip_ammo') {
       break; // action already matched (idempotent ensure), no point looping
     }
   }
@@ -655,9 +660,9 @@ function _tick(dry = false, quiet = false) {
 function goalRequirementHint() {
   console.log('练级目标不完整：必须明确「技能 + 目标等级」和「达标后的保底任务」。');
   console.log('请先向用户确认这两项，再执行，例如：');
-  console.log('  node scripts/runner.js set-goals Ranged --to 60 --then playbook:cut_NormalLog');
+  console.log('  node scripts/runner.js set-goals Ranged --to 60 --then playbook:cutting:NormalLog');
   console.log('  node scripts/runner.js set-goals Ranged --to 60 --then supply:Ranged:arrows');
-  console.log('  node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:hunt_Feathers');
+  console.log('  node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:ranged:Feathers');
 }
 
 function cmdSetGoals(args) {
@@ -889,8 +894,12 @@ function cmdPlay(args) {
   const uiMap = planner.loadUiMap();
   selfRepair.ensureCanonicalEquip(uiMap);
   const st = core.readState();
-  gameDataDriver.injectDynamicTrain(uiMap, st);
-  const [ok, detail] = R.runPlaybook(args.playbook, uiMap, st, false, Boolean(args.dry_run));
+  gameDataDriver.injectDynamicTrain(uiMap, st, args.playbook === 'ranged' ? 'Ranged' : null);
+  const request = {
+    intent: args.stop ? 'stop' : (args.equip ? 'equip' : (args.item ? 'produce' : 'train')),
+  };
+  if (args.item) request.item = args.item;
+  const [ok, detail] = R.runPlaybook(args.playbook, uiMap, st, false, Boolean(args.dry_run), request);
   console.log((ok ? '[OK] ' : '[FAIL] ') + detail);
   return ok ? 0 : 1;
 }
@@ -1005,9 +1014,21 @@ function main(argv = process.argv.slice(2)) {
     if (cmd === 'play') {
       let playbook = null;
       let dryRun = false;
-      for (const a of rest) {
+      let item = null;
+      let stop = false;
+      let equip = false;
+      for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
         if (a === '--dry-run') dryRun = true;
-        else if (a.startsWith('-')) {
+        else if (a === '--stop') stop = true;
+        else if (a === '--equip') equip = true;
+        else if (a === '--item') {
+          item = rest[++i];
+          if (!item) {
+            console.log('参数错误：--item 需要物品 ID');
+            return 2;
+          }
+        } else if (a.startsWith('-')) {
           console.log(`未知参数：${a}`);
           return 2;
         } else if (playbook === null) playbook = a;
@@ -1020,7 +1041,7 @@ function main(argv = process.argv.slice(2)) {
         console.log('用法：node scripts/runner.js play <playbook> [--dry-run]');
         return 2;
       }
-      return cmdPlay({ playbook, dry_run: dryRun });
+      return cmdPlay({ playbook, dry_run: dryRun, item, stop, equip });
     }
     if (cmd === 'shot') {
       return cmdShot({ out: rest[0] || null });

@@ -4,6 +4,8 @@
 
 所有命令用 `node`（Node.js LTS ≥20；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。
 
+> **技能级 playbook（2026-12-28 重构）**：`data/ui_map.json → playbooks` 只保留每个技能一个高层 playbook：`cutting`（整个伐木：按目标选树）、`mining`、`fishing`、`cooking`、`smithing`、`fletching`、`thieving`、`ranged`。具体树/配方/NPC、停止和装弹步骤都在该技能的 `actions` / `stop` / `equip` 内部模板里，由 `scripts/skill_playbook_driver.js` 按 planner 的 `intent`（train/produce/stop/equip）+ `item` + 官网 `skill_actions.json` + 存档等级运行时解析。文中 `cutting:NormalLog` 表示 `cutting` 里产出 NormalLog 的动作模板（命令写 `play cutting --item NormalLog`；保底写 `playbook:cutting:NormalLog`），`ranged --equip` / `ranged --stop` 表示 `ranged` 的 equip/stop 内部模板。
+
 ## 一、自然语言交互：查询进度 / 设置或修改目标
 
 ### 查询进度
@@ -23,9 +25,9 @@
    - 用户只说“练远程”→ 问：“练到多少级？达标后保底做什么（继续某项干活 / 维持某条补给 / 再练另一个技能到几级）？”
    - 用户说“练远程到 60”但没提保底 → 问：“到 60 级后保底做什么？”
    - 保底是“再练伐木到 70”→ 继续问伐木 70 之后最终的保底干活任务（最后一环必须是持续任务）。
-   技能名中英文均可（`远程→Ranged`、`锻造→Smithing`、`弓匠→Fletching`… 全表见 `data/skills.json`）。不在 `data/plans.json` 的 `skills` 里 → 先按 `references/plan-authoring.md` 加方案和 playbook；训练能做自动就用数据驱动 playbook（Ranged 为 `train_Ranged_auto`），不能就标 `manual: true` 写好 `hint` 并告诉用户哪一步必须手动。
+   技能名中英文均可（`远程→Ranged`、`锻造→Smithing`、`弓匠→Fletching`… 全表见 `data/skills.json`）。不在 `data/plans.json` 的 `skills` 里 → 先按 `references/plan-authoring.md` 加方案和 playbook；训练能做自动就用数据驱动 playbook（Ranged 为 `ranged`），不能就标 `manual: true` 写好 `hint` 并告诉用户哪一步必须手动。
 2. **写入完整目标**：
-   `node scripts/runner.js set-goals Ranged --to 60 --then playbook:cut_NormalLog`
+   `node scripts/runner.js set-goals Ranged --to 60 --then playbook:cutting:NormalLog`
    - `--then` 可重复，按顺序组成保底链：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练另一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。
    - 缺 `--to` 或 `--then`、目标等级不高于当前等级、playbook/规则/技能方案不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
    - 重复调用覆盖旧目标（换目标即此命令）；用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
@@ -42,7 +44,7 @@
 ### 自动修复（`scripts/self_repair.js`）
 
 - 每次调用 `runner.js tick` 在执行动作前自动预检：读取 `.runtime/tick.log` 上次游标之后的新异常（游标保存在 `.runtime/auto_repair.json`），不会重复处理旧日志。
-- **方案自愈**：若本地 `.runtime/ui_map.json` 留有旧的固定首格盲选覆盖或蓝格启发式，tick 只在内存中恢复默认的 `equip_ammo`：搜索目标物品并用官方图标模板匹配物品格，绝不盲点第一个结果。每轮还会为贪心选中的消耗品动态生成带 `pick_icon` 的装弹步骤。
+- **方案自愈**：若本地 `.runtime/ui_map.json` 留有旧的固定首格盲选覆盖或蓝格启发式，tick 只在内存中恢复默认的 `ranged --equip`：搜索目标物品并用官方图标模板匹配物品格，绝不盲点第一个结果。每轮还会为贪心选中的消耗品动态生成带 `pick_icon` 的装弹步骤。
 - **识别失败**：`pick_icon_cell` 的抓图、模板缺失、低分或区分度不足都会记录在 `.runtime/auto_repair.json` 并等待下一轮重试或人工排查；旧的 `pick_blue_cell` 也仅记录。两者都不会自动降级为颜色猜测或固定首格盲选，也不会仅因识别失败自动清除失败计数。
 - **异常兜底**：动作抛异常时不再让整轮退出，会记录 `action_error`、失败计数、摘要和状态；连续两次同状态失败后按既有规则暂停自动点击。未预期异常会记录 `tick_error` 并刷新 `status.json` / `summary.md` / `history.md`，下一轮自动重试；未知异常只记录在 `auto_repair.json`，不会盲目重置游戏 UI、目标或补给配置。
 - 可单独运行只读预检：`node scripts/runner.js repair`（不点击游戏）；`runner.js status` 会显示最近一次自动修复，`status --json` 的 `auto_repair` 字段包含检测计数、最近错误与修复结果。修复能力有边界：游戏离线、配置缺失、UI 改版等未知/永久故障仍需人工处理，不会无限重试。
@@ -50,8 +52,8 @@
 ### 目标等级与保底阶段（`planner.resolveGoal()`）
 
 - 每轮沿保底链解析：技能等级 < 目标等级 → 继续练该技能；≥ 目标等级 → 进入 `fallback`。`fallback` 是 `skill` 时继续判断它的等级，直到 `playbook` / `supply` 终端任务。
-- 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `flee_combat`、Fletching → `stop_fletching`、Smithing → `stop_smithing`、Thieving → `stop_thieving`），下一次判定进入保底阶段。
-- `playbook` 保底（如 `{"type":"playbook","playbook":"cut_NormalLog"}`）：空闲或接管时执行该 playbook；存档动作命中 playbook 的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
+- 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `ranged --stop`、Fletching → `fletching --stop`、Smithing → `smithing --stop`、Thieving → `thieving --stop`），下一次判定进入保底阶段。
+- `playbook` 保底（如 `{"type":"playbook","playbook":"cutting","item":"NormalLog"}`）：空闲或接管时解析技能 playbook 的指定动作模板；存档动作命中该模板的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
 - `supply` 保底（如 `{"type":"supply","skill":"Ranged","rule":"arrows"}`）：只关注所选规则及其官网配方依赖；缺则沿现有补料链补齐；选中规则达标时 `maintenance_ok`（待命），不会 `blocked`。
 - 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；新目标达标却缺保底会 `blocked/fallback_config`。
 - 进度：`status`/摘要会显示当前练级节点的等级、目标等级、XP 进度百分比、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。
@@ -62,12 +64,12 @@
 |---|---|---|
 | 存档 >75s 没更新 / 窗口不在 | `offline` | 不动作，记日志 |
 | 空闲 | 第一条未达标的补给规则（`ensure` 按官网配方派生的依赖递归先补原料） | 执行链上第一个缺口的 playbook；全部达标 → 执行 `train` |
-| 空闲，官网模拟选出与当前不同的更优可用弹药（例如当前 CopperArrows、银行有 IronArrows），或当前箭袋 < `ammo.min` 且银行有可补的选定弹药 | `idle_action` | `equip_ammo`：搜索该物品 → 官方图标 `pick_icon` 识别物品格 → 全部 → 装备至：弹药。非消耗装备不动；装后等待存档精确校验物品 ID 与数量 |
-| 空闲，没有可立即装备的动态候选，且配置的目标弹药不足（如 `CopperArrows` 银行也没有） | `idle_action` | 回退到 `arrows` 规则按官网配方派生的依赖链补齐：缺无头箭→做无头箭（缺箭杆→做箭杆，缺原木→`cut_NormalLog` 伐木；缺羽毛→`hunt_Feathers` 打巨型鸡）；缺铜制箭头→做箭头（缺铜锭→熔铜锭→缺铜矿石→`mine_CopperOre` 采矿）→ 造铜箭 → 下轮 `equip_ammo` 装箭 |
+| 空闲，官网模拟选出与当前不同的更优可用弹药（例如当前 CopperArrows、银行有 IronArrows），或当前箭袋 < `ammo.min` 且银行有可补的选定弹药 | `idle_action` | `ranged --equip`：搜索该物品 → 官方图标 `pick_icon` 识别物品格 → 全部 → 装备至：弹药。非消耗装备不动；装后等待存档精确校验物品 ID 与数量 |
+| 空闲，没有可立即装备的动态候选，且配置的目标弹药不足（如 `CopperArrows` 银行也没有） | `idle_action` | 回退到 `arrows` 规则按官网配方派生的依赖链补齐：缺无头箭→做无头箭（缺箭杆→做箭杆，缺原木→`cutting:NormalLog` 伐木；缺羽毛→`ranged:Feathers` 打巨型鸡）；缺铜制箭头→做箭头（缺铜锭→熔铜锭→缺铜矿石→`mining:CopperOre` 采矿）→ 造铜箭 → 下轮 `ranged --equip` 装箭 |
 | 正在练目标技能（entity/action 命中 `train.actions`），箭袋弹药 ≥ `ammo.min` | `busy_ok` | 不打扰；若此刻食物不足会在 message 里追加 ⚠ 警告（不会打断战斗） |
-| 正在练 Ranged，但箭袋弹药 < `ammo.min`，或官方模拟发现更优可用弹药 | `idle_action` | 先 `flee_combat` 脱离战斗，随后同 tick 装弹/续练；不会在战斗中切换非消耗装备 |
+| 正在练 Ranged，但箭袋弹药 < `ammo.min`，或官方模拟发现更优可用弹药 | `idle_action` | 先 `ranged --stop` 脱离战斗，随后同 tick 装弹/续练；不会在战斗中切换非消耗装备 |
 | 正在做某条补给（伐木/采矿/熔炼/锻造/弓匠/烹饪/钓鱼/打巨型鸡）且该项仍未达标 | `busy_ok` | 让它继续，message 写“正在补齐 …” |
-| 正在做补给但该项已达标（含烹饪熟食够了 / 钓鱼生料够了 / 羽毛≥240 / 原木≥60 / 铜矿≥120 …） | `idle_action` | 点停止（`stop_playbook` / `stop_woodcutting` / `stop_mining` / `stop_smithing` / `stop_fletching` / `stop_cook` / `stop_fish` / 打鸡用 `flee_combat`），同 tick 继续判下一步，避免无限囤积 |
+| 正在做补给但该项已达标（含烹饪熟食够了 / 钓鱼生料够了 / 羽毛≥240 / 原木≥60 / 铜矿≥120 …） | `idle_action` | 点停止（`stop_playbook` / `cutting --stop` / `mining --stop` / `smithing --stop` / `fletching --stop` / `cooking --stop` / `fishing --stop` / 打鸡用 `ranged --stop`），同 tick 继续判下一步，避免无限囤积 |
 | 正在做与目标无关的事 | `busy_other` | 不干预；仅 `goals.interrupt_unrelated=true` 时接管 |
 | `kind=food` 没食物（熟食<min）：有生料 | `idle_action` | 执行 `cook_*` 烹饪 |
 | `kind=food` 没食物且没生料，或生料<raw_min | `idle_action` | 执行 `fish_*` 去钓鱼 |
@@ -82,52 +84,52 @@ food(Perch≥150 且 RawPerch≥40；生料由官网烹饪配方推导；缺→�
 arrows(CopperArrows≥300，含箭袋)            原料: 4 CopperArrowtips + 4 HeadlessArrows
 ├─ copper_arrowtips(≥240)                   原料: copper_bar
 │  └─ copper_bar(≥60)                       原料: copper_ore
-│     └─ copper_ore(≥120)                   → mine_CopperOre（采矿）→ stop_mining
+│     └─ copper_ore(≥120)                   → mining:CopperOre（采矿）→ mining --stop
 └─ headless_arrows(≥240)                    原料: arrow_shafts + feathers
    ├─ arrow_shafts(≥240)                    原料: normal_logs
-   │  └─ normal_logs(≥60)                   → cut_NormalLog（伐木）→ stop_woodcutting
-   └─ feathers(≥240)                        → hunt_Feathers（打巨型鸡）→ flee_combat
-bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstring 无 supply 规则，视为外部库存）→ 缺弓做普通弓 craft_NormalBow
+   │  └─ normal_logs(≥60)                   → cutting:NormalLog（伐木）→ cutting --stop
+   └─ feathers(≥240)                        → ranged:Feathers（打巨型鸡）→ ranged --stop
+bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstring 无 supply 规则，视为外部库存）→ 缺弓做普通弓 fletching:NormalBow
 ```
-每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方派生的依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`craft_CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
+每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方派生的依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`fletching:CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
 
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。
 - `state['equipment']['Equipment']['Ammo']` = 箭袋里的箭种，`state['equipment_counts']['Equipment']['Ammo']` = 堆叠数量（解析槽值前 4 字节 int32）。
-- `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: CopperArrows, equip_playbook: equip_ammo, flee_playbook: flee_combat}`；`equip_item`/`equip_playbook` 现在是动态推荐不可用时的安全回退，不再决定正常情况用哪种箭。
+- `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: "CopperArrows", equip_playbook: "ranged", flee_playbook: "ranged"}`；`equip_item`/`equip_playbook` 现在是动态推荐不可用时的安全回退，不再决定正常情况用哪种箭。
 - **统一贪心规则**：`choose_monster.mjs` 按当前装备的武器所需弹药类型（弓→Arrows、弩→Bolts）枚举**银行+当前箭袋中实际拥有**、且满足官网等级要求的同类型弹药；对每种候选分别用官网模拟器算最优安全怪与目标 XP/h，按 XP/h 降序、平局按更低弹药/小时排序。只有能立即使用的候选才可被选中：银行有库存，或当前已装备且箭袋 ≥ `ammo.min`。因此箭袋还有 200+ 支铜箭但银行有 668 支铁箭时，会选更高 XP/h 的铁箭（当前存档实测 IronArrows 9768 XP/h > CopperArrows 9311 > StoneArrows 8945）。库存为 0 或等级不够的候选自动剔除。
 - **不消耗装备不动**：模拟只替换副本中的 `Ammo`；计划器和动态 playbook 只生成弹药槽装弹步骤；`runner.verify()` 还要求装弹前后除 `Ammo` 外的所有 `Equipment` 槽一致。武器、工具、护甲永远不会因为“贪心”被自动替换。
-- **装弹选择与精确校验**：`game_data_driver.js` 为目标物品生成动态 `equip_ammo`，搜索词来自官网技能动作表的官方中文名（例如 IronArrows→「铁制箭」），`pick_icon` 用 `.runtime/icon_cache/<物品ID>.json` 的官方图标模板匹配候选格；按钮区高度随物品详情变化且按钮颜色会随数量变灰/变绿，`bank_equip_all` 从当前截图定位两字“全部”标签，再按相对偏移点击装备按钮，不使用固定 y，也不靠按钮填充颜色。点击后必须从存档读到 `Equipment.Ammo == expect_item` 且该物品数量增加、其他装备槽不变，否则本轮失败，不会把“装进另一种箭”当成功。
+- **装弹选择与精确校验**：`game_data_driver.js` 为目标物品生成动态 `ranged --equip`，搜索词来自官网技能动作表的官方中文名（例如 IronArrows→「铁制箭」），`pick_icon` 用 `.runtime/icon_cache/<物品ID>.json` 的官方图标模板匹配候选格；按钮区高度随物品详情变化且按钮颜色会随数量变灰/变绿，`bank_equip_all` 从当前截图定位两字“全部”标签，再按相对偏移点击装备按钮，不使用固定 y，也不靠按钮填充颜色。点击后必须从存档读到 `Equipment.Ammo == expect_item` 且该物品数量增加、其他装备槽不变，否则本轮失败，不会把“装进另一种箭”当成功。
 - **图标模板**：从 `https://melvor2.com/media/items/<物品ID>.webp` 下载；缓存按官网 `manifest.build` 和 7 天有效期刷新，刷新失败时使用上次有效缓存。模板保留 RGBA 颜色与透明通道，忽略右上/右下数量文字区域，在 24–80px 多个尺度匹配；默认要求最高分 ≥0.75 且领先第二名 ≥0.08，分数不足或区分度不足就报错并保存 `.runtime/icon_match.json`、`.runtime/icon_match_fail.png`，**不会盲点**。真实银行截图校准：选中高亮的 IronArrows 得分 0.8165，同屏 IronArrowtips 误配 0.6360（分差 0.1805）。手动预热：`node scripts/item_icons.js fetch IronArrows`。
-- **战斗中**：如果箭袋低于 `ammo.min`，或官方模拟选出更优且银行有库存的其他弹药，立刻 `flee_combat`，同 tick 继续装弹/续练（一次 tick 最多 3 动作）。
+- **战斗中**：如果箭袋低于 `ammo.min`，或官方模拟选出更优且银行有库存的其他弹药，立刻 `ranged --stop`，同 tick 继续装弹/续练（一次 tick 最多 3 动作）。
 - **补给回退**：没有可装备的动态候选时，仍走 `arrows` 铜箭规则及其官网配方依赖造箭。`arrows` 统计只含 `CopperArrows` + 箭袋（`include_equipment: true`），不混入其他箭种冒充目标物品；已经实际选中其他更好弹药时，旧铜箭规则不会被用来抢占训练，只有当铜箭重新成为选中/回退目标时才恢复。
 - **适用范围**：贪心选择、官方图标选择器、精确存档校验是通用机制；当前已校准并接入自动流程的只有 Ranged 的弹药槽。其他技能/药水/符文等若要自动切换，必须为对应槽位提供已校准的装备 playbook 并接入同一候选评估入口，不能直接复用 Ranged 的坐标或食物/符文库存假设。
 
 ### 远程自动训练（官网游戏数据计算最优怪，无写死表）
 
-`plans.json` 的 `skills.Ranged.train.playbook = "train_Ranged_auto"`，**没有 `tiers`、没有怪物名/等级阈值**。每轮按以下真实数据计算下一步该打什么：
+`plans.json` 的 `skills.Ranged.train.playbook = "ranged"`，**没有 `tiers`、没有怪物名/等级阈值**。每轮按以下真实数据计算下一步该打什么：
 1. `node scripts/sync_game_data.js` 从 `https://melvor2.com/zh/` 同步官网基于游戏文件（build 27559172）编译的数据模块到 `scripts/game_data/`（含 192 怪物、78 区域、741 装备、57 食物、9 姿态及完整战斗公式），同时把 9 个技能计算器页的配方数据抓成 `scripts/game_data/recipes.json`（1000+ 条 `data-ingredients` 配方）。监测到上游构建号变化（或 `recipes.json` 缺失）时自动更新。
 2. `scripts/recommend_monster.js` 从本地 `.sav` 读角色等级、当前装备（含武器/箭袋）、战斗食物、银行库存与已击杀怪物证据，调用 `scripts/choose_monster.mjs`（同一 Node 运行时）执行官网模拟器 `Ue()` 逐一评估所有已解锁区域的怪物：按官方姿态经验系数选最优姿态（Ranged = Accurate），算目标技能 XP/小时、击杀时间、敌人 DPS、食物/小时、弹药/小时，并取官网 `canIdle === true` 的安全怪按 XP/h 排序。随后对每个已拥有且等级达标的同类型弹药重复官方评估，输出 `consumable_choice.candidates/preferred/selected`。结果写入 `.runtime/recommendation.json`。
-3. `scripts/game_data_driver.js` 按推荐怪的官方 `area_id`/`area_index` 与实测 UI 布局公式（区域列表 `y = 372 + 43*位置`；怪物列表滚到顶首行 `y=328`、行距 208、下滚 6 格位移 374、战斗按钮 `x=1701`）动态生成 `train_Ranged_auto` 步骤；同时为贪心选中的消耗品生成动态 `equip_ammo`（官方图标 `pick_icon`、预期物品 ID、精确校验），两者都不落盘覆盖 ui_map。
+3. `scripts/game_data_driver.js` 按推荐怪的官方 `area_id`/`area_index` 与实测 UI 布局公式（区域列表 `y = 372 + 43*位置`；怪物列表滚到顶首行 `y=328`、行距 208、下滚 6 格位移 374、战斗按钮 `x=1701`）动态生成 `ranged` 步骤；同时为贪心选中的消耗品生成动态 `ranged --equip`（官方图标 `pick_icon`、预期物品 ID、精确校验），两者都不落盘覆盖 ui_map。
 4. 开战步骤：侧栏 远程 → 连点 6 次 `进食` 补满血 → 未选择区域 → 战斗区域页签 → 对应区域 → 滚轮归一化 → 点对应怪物绿色 `战斗`，以存档 `Combat / <官方怪名或 ID>` 校验成功。
-5. 若当前战斗的怪不是官网数据算出的最优目标，`planner.decide(..., preferred_monster=...)` 会先 `flee_combat` 脱战再按动态 playbook 切换；若发现更优可用弹药或箭袋低于 `ammo.min`，优先切弹药，再切推荐怪。目标技能正常训练时判 `busy_ok` 不重复点击。
-`hunt_Feathers` 同流程但去 腐化农田 (480,415) 点 `巨型鸡 lv7` 的 `战斗` (1702,536)，存档 `Combat / Giant Chicken`；它命中 `feathers` 规则的 `action_match: ["Chicken"]`，planner 先查 supply 规则再查训练，所以不会误判成“在训练 Ranged”；羽毛≥240 后 `stop_playbook: flee_combat` 自动脱战，再接着造箭/训练。
+5. 若当前战斗的怪不是官网数据算出的最优目标，`planner.decide(..., preferred_monster=...)` 会先 `ranged --stop` 脱战再按动态 playbook 切换；若发现更优可用弹药或箭袋低于 `ammo.min`，优先切弹药，再切推荐怪。目标技能正常训练时判 `busy_ok` 不重复点击。
+`ranged:Feathers` 同流程但去 腐化农田 (480,415) 点 `巨型鸡 lv7` 的 `战斗` (1702,536)，存档 `Combat / Giant Chicken`；它命中 `feathers` 规则的 `action_match: ["Chicken"]`，planner 先查 supply 规则再查训练，所以不会误判成“在训练 Ranged”；羽毛≥240 后 `stop_playbook: ranged --stop` 自动脱战，再接着造箭/训练。
 
 ### 伐木/采矿（缺原料自动补齐）
 
-- `cut_NormalLog`：侧栏 `伐木 (45,504)` → 普通树绿色 `砍伐` 中心 `(321,306)` → 存档 `Woodcutting / Normal Tree`；`cut_OakLog` 橡树按钮 `(321,492)` → `Woodcutting / Oak Tree`。
-- `mine_CopperOre`：侧栏 `采矿 (45,632)` → 铜矿石绿色 `开始采矿` 中心 `(897,539)` → 存档 `Mining / Copper Ore`。
-- 停止：`stop_woodcutting`（先回伐木页 → 右侧进行中面板红色按钮 `(1700,928)`）、`stop_mining`（先回采矿页 → `(1695,882)`），均 `expect_idle: true` 实测空闲。
+- `cutting:NormalLog`：侧栏 `伐木 (45,504)` → 普通树绿色 `砍伐` 中心 `(321,306)` → 存档 `Woodcutting / Normal Tree`；`cutting:OakLog` 橡树按钮 `(321,492)` → `Woodcutting / Oak Tree`。
+- `mining:CopperOre`：侧栏 `采矿 (45,632)` → 铜矿石绿色 `开始采矿` 中心 `(897,539)` → 存档 `Mining / Copper Ore`。
+- 停止：`cutting --stop`（先回伐木页 → 右侧进行中面板红色按钮 `(1700,928)`）、`mining --stop`（先回采矿页 → `(1695,882)`），均 `expect_idle: true` 实测空闲。
 
 ### 食物规则（`kind: "food"`）
 
 - **当前吃什么**：读存档 `Food` 块（`state['food']['default']`，现为 `Perch` 鲈鱼，即战斗页底部食物槽/进食显示的那种）；配装映射（`Loadout1→Mackerel` 等）另存仅展示。
 - **熟食水位** `min`（默认 150）：`bank[当前食物] >= min`。
 - **生料水位** `raw_min`（默认 40）：生料由官网 Cooking 配方推导（如 Perch←RawPerch），`bank[生料] >= raw_min`（仅当该食物配了 `fish` playbook 时参与判定）。
-- **自动处理顺序**（空闲时）：熟食不够 → 有生料就 `cook`（`cook_Perch`）；没生料 → `fish`（`fish_Perch` 去莱姆沃尔码头钓生鲈鱼）；熟食够但生料低于 `raw_min` → 也去 `fish`。钓够/煮熟后下一次判定自动 `stop_cook` / `stop_fish` 回空闲。
+- **自动处理顺序**（空闲时）：熟食不够 → 有生料就 `cook`（`cooking:Perch`）；没生料 → `fish`（`fishing:RawPerch` 去莱姆沃尔码头钓生鲈鱼）；熟食够但生料低于 `raw_min` → 也去 `fish`。钓够/煮熟后下一次判定自动 `cooking --stop` / `fishing --stop` 回空闲。
 - 想换战斗食物：在游戏战斗页点食物槽/进食按钮旁的弹窗选另一种成品（如 鲭鱼 Mackerel、牛肉 Beef 或鲈鱼 Perch），只要官网 Cooking 配方里有该成品且 `recipes` 配好 cook/fish playbook 就会自动按新食物补（生料自动推导）；缺配方或没配会 `blocked/food_config`。食物槽不是由脚本改的（当前已由用户/校准手动切到 Perch）。
-- 战斗开始前 `train_Ranged_auto` 会先点 6 次 `进食`（满血时点击不消耗食物，实测有效）；战斗进行中游戏自带的自动进食会在血量低时消耗食物槽成品。**战斗中 food 规则不达标只在 `message` 里带 ⚠ 警告，不打断**；战斗结束回到空闲后的第一个 tick 自动补。
+- 战斗开始前 `ranged` 会先点 6 次 `进食`（满血时点击不消耗食物，实测有效）；战斗进行中游戏自带的自动进食会在血量低时消耗食物槽成品。**战斗中 food 规则不达标只在 `message` 里带 ⚠ 警告，不打断**；战斗结束回到空闲后的第一个 tick 自动补。
 
 ## 三、命令速查
 
@@ -139,7 +141,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 | 手动真实执行一次 | `node scripts/runner.js tick` |
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
 | 某技能当前最有效率 + 下一个进阶阈值（只读） | `node scripts/advisor.mjs <Skill> --json` |
-| 单独测试一个 playbook | `node scripts/runner.js play craft_CopperArrows [--dry-run]`（另有 `equip_ammo` / `flee_combat`） |
+| 单独测试一个 playbook | `node scripts/runner.js play fletching --item CopperArrows [--dry-run]`（另有 `play ranged --equip` / `play ranged --stop` / `play cutting --item MapleLog`） |
 | 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot .runtime/shot.png`（或 `winio.js shot`） |
 | 清理目标与失败/状态记录 | `node scripts/runner.js clear-goals` |
 
@@ -154,10 +156,10 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为官网数据动态选怪自动开战（不再是 manual）。
 - **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
 - **`maintenance_ok`**：不是错误。表示 `supply` 保底任务的目标规则已达标，当前待命；缺料时会自动沿补料链补齐。
-- **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.js status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是当前武器所需弹药时角色会站着挨打。状态还会显示官方模拟的贪心选择与 XP/h；若当前选择不是想要的，看 `.runtime/recommendation.json` 的 `consumable_choice.candidates`（候选库存、等级、XP/h、ammo/h）。银行有更优可用弹药时会自动 `equip_ammo`；没有可立即装备的候选才按 `arrows` 铜箭链补齐。战斗中箭袋<200 或发现更优弹药会先 `flee_combat`。若装弹失败看 `.runtime/last_fail.png`、`.runtime/icon_match.json`、`.runtime/icon_match_fail.png`：图标下载失败/模板缺失/分数低只记录并重试，不会盲点；搜索框要先点进输入框再用 `winio.typeText` 输入中文，且只在当前页签 面板1 内过滤。
-- **自动伐木 / 采矿 / 打巨型鸡未生效**：`cut_NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mine_CopperOre`（(45,632) → 铜矿石 (897,539)）、`hunt_Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `stop_woodcutting` (1700,928)、`stop_mining` (1695,882)、`flee_combat` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
-- **自动开战没生效 / 选错怪 / 不切弹药**：先看 `.runtime/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play train_Ranged_auto --dry-run` 与 `runner.js play equip_ammo --dry-run` 打印的动态步骤。`equip_ammo` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `.runtime/tick.log` 的 `[WARN] dynamic train recommendation failed`。若 UI 改版或弹窗没滚到顶，看 `.runtime/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
-- **测试开战/补料流程**：`node scripts/runner.js play train_Ranged_auto`（或 `craft_CopperArrows` / `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
+- **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.js status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是当前武器所需弹药时角色会站着挨打。状态还会显示官方模拟的贪心选择与 XP/h；若当前选择不是想要的，看 `.runtime/recommendation.json` 的 `consumable_choice.candidates`（候选库存、等级、XP/h、ammo/h）。银行有更优可用弹药时会自动 `ranged --equip`；没有可立即装备的候选才按 `arrows` 铜箭链补齐。战斗中箭袋<200 或发现更优弹药会先 `ranged --stop`。若装弹失败看 `.runtime/last_fail.png`、`.runtime/icon_match.json`、`.runtime/icon_match_fail.png`：图标下载失败/模板缺失/分数低只记录并重试，不会盲点；搜索框要先点进输入框再用 `winio.typeText` 输入中文，且只在当前页签 面板1 内过滤。
+- **自动伐木 / 采矿 / 打巨型鸡未生效**：`cutting:NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mining:CopperOre`（(45,632) → 铜矿石 (897,539)）、`ranged:Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `cutting --stop` (1700,928)、`mining --stop` (1695,882)、`ranged --stop` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
+- **自动开战没生效 / 选错怪 / 不切弹药**：先看 `.runtime/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play ranged --dry-run` 与 `runner.js play ranged --equip --dry-run` 打印的动态步骤。`ranged --equip` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `.runtime/tick.log` 的 `[WARN] dynamic train recommendation failed`。若 UI 改版或弹窗没滚到顶，看 `.runtime/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
+- **测试开战/补料流程**：`node scripts/runner.js play ranged`（或 `play fletching --item CopperArrows` / `play cutting --item NormalLog` / `play mining --item CopperOre` / `play ranged --item Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
 - **`blocked/repeated_failure`**：看 `.runtime/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `.runtime/fail.json`，再 `runner.js play <name>` 验证。
  - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `.runtime/tick.log`（Node 路径、`node_modules` 等错误）、`.runtime/summary.md` 的生成时间和 `.runtime/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
@@ -171,8 +173,8 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**最终装弹/动作校验基于存档**；截图用于按官方图标模板定位待点击物品格（`pick_icon`）、校准坐标与失败排查，不能作为“装错物品仍成功”的依据。
 - 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
 - **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物槽配置错 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。
-- 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `flee_combat` 再补箭续练；羽毛规则达标后从打鸡 `flee_combat` 回来继续箭矢链/训练。
-- 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`stop_cook` / `stop_fish`），不会无限消耗生料。
+- 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；羽毛规则达标后从打鸡 `ranged --stop` 回来继续箭矢链/训练。
+- 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`cooking --stop` / `fishing --stop`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。
 

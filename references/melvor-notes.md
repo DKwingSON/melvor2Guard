@@ -56,23 +56,23 @@
 - 烹饪（Cooking）：`RawPerch→Perch`、`RawMackerel→Mackerel`、`RawBeef→Beef`，各约 3.00s/个；三道配方都在"基础食物 → 蛋白质"列表里（左列 虾/牛肉/鸡肉/鳟鱼/狗鱼、右列 沙丁鱼/鲱鱼/鲈鱼/鲭鱼/月光鲦鱼）。点卡片 → 底部绿色 `制作` (约 1315,983)；制作中右侧红色 `停止` 中心约 (1672,881)。存档头 `Cooking / <成品英文名>`（如 `Cooking / Perch`）。
 - 钓鱼（Fishing）：各钓点 100% 产出不同生鱼——`浅滩` 生沙丁鱼+生龙虾；`溪流` 生鳟鱼+生鲑鱼；`莱姆沃尔码头` 生鲈鱼 RawPerch 100%（5–14s/条）；`风啸海岸` 生鲭鱼 RawMackerel 100%（2–7s/条，消耗荧光鳟鱼饵 GlowfinBait）；`微光深海` 需钓鱼等级 73 锁定。存档头 `Fishing / <钓点英文名>`（`Dock Waters`、`Windswept Shores`）。
 - 钓鱼所得直接进银行（连续钓 76 条 RawMackerel 由 0→76 已验证）；钓点面板的"你拥有"= 该生鱼银行数量。
-- 自动补食物闭环：熟食不够 → 烹饪生料（`cook_*`）；没生料或生料低于下限 → 去对应钓点钓鱼（`fish_*`）；达标后 `stop_cook` / `stop_fish` 停止。
+- 自动补食物闭环：熟食不够 → 烹饪生料（`cook_*`）；没生料或生料低于下限 → 去对应钓点钓鱼（`fish_*`）；达标后 `cooking --stop` / `fishing --stop` 停止。
 
 ## 远程训练要点（存档数据 + 机制）
 
 - Ranged 已到 24 级（19:57 XP 7069）。姿态经验分配：Accurate 每 1000 伤害 400 Ranged XP；LongRange 只有 280（其余给 Defence）。当前姿态为 精准 Accurate。
 - 箭矢靠 Fletching 消耗 铜制箭头 + 无头箭 制作；铜制箭矢要求 Ranged 10（已满足）。箭头靠 Smithing 铜锭→铜制箭头。**注意合成配方是 4 铜制箭头 + 4 无头箭 → 5 铜制箭矢**（不是 1:1）。
-- **飞羽来源（原以为只能手动）**：腐化农田→巨型鸡 lv7（50 血）：50% 掉 40–70 羽毛（另掉生鸡肉等）。用远程打实测 20 秒 +113 羽毛 / 消耗 4 箭（≈ 5.6 羽毛/箭，净赚巨大）；`hunt_Feathers` playbook 自动来回。其他来源：狩猎野鸡（需陷阱）、牧场养鸡（4 羽毛/小时/只）。
+- **飞羽来源（原以为只能手动）**：腐化农田→巨型鸡 lv7（50 血）：50% 掉 40–70 羽毛（另掉生鸡肉等）。用远程打实测 20 秒 +113 羽毛 / 消耗 4 箭（≈ 5.6 羽毛/箭，净赚巨大）；`ranged:Feathers` playbook 自动来回。其他来源：狩猎野鸡（需陷阱）、牧场养鸡（4 羽毛/小时/只）。
 - **原木/铜矿来源**：普通树 Normal Tree → NormalLog（1 原木→21 箭杆；2 原木+1 弓弦→普通弓）；铜矿石 → CopperOre（→铜锭→铜制箭头）。银行现有库存足够起步（NormalLog 1196、CopperOre 9126、CopperBar 4449、Bowstring 132）。
 - 生产链（由官网配方自动推导，`plans.json` 不再写 needs）：CopperArrows ← CopperArrowtips×4 + HeadlessArrows×4；CopperArrowtips ← CopperBar ← CopperOre(采矿)；HeadlessArrows ← ArrowShaft + Feathers（ArrowShaft ← NormalLog 伐木；Feathers 打巨型鸡）；NormalBow ← NormalLog×2 + Bowstring。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
 - 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
-- **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
-- **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
+- **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `ranged`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
+- **战斗中的打断规则**：正常训练不打断；仅两种自动 `ranged --stop`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
 
 ## 扒窃要点（2026-12-28 实测）
 
 - 扒窃页默认显示海滨港；顶部「选择地点」(340,108) → 面板中农贸集市「选择」(1197,382) → 草药师「开始」(493,592)。存档头 `Thieving / Herbalist`；停止后 `ActiveActionName` 为空。
-- 失败会掉血，回血消耗食物槽成品（当前 Perch）。顶部绿色「进食」按钮 (1421,96) 每点一次吃 1 个；实测 164/370 → 370/370 消耗 3 个 Perch，满血点击不消耗。`train_Thieving_Herbalist` 开始前连点 6 次进食补血。
+- 失败会掉血，回血消耗食物槽成品（当前 Perch）。顶部绿色「进食」按钮 (1421,96) 每点一次吃 1 个；实测 164/370 → 370/370 消耗 3 个 Perch，满血点击不消耗。`thieving` 开始前连点 6 次进食补血。
 - 农贸集市草药师：要求扒窃 38，单次 2.85s，成功约 +26 XP；成功率随等级变化（40 级 53.25%、41 级 53.55%）。`skill_actions.json` 里其官方 xp 字段为 25。41 级到 60 级约需 26 万 XP。
 - 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100，当前食物槽 Perch；空闲且食物不足时自动烹饪/钓鱼补足。训练进行中不打断，所以食物可能在失败掉血时继续消耗到低位，待空闲再补。
 

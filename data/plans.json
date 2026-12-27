@@ -5,8 +5,8 @@
       "label": "远程",
       "train": {
         "label": "远程战斗（官网游戏数据自动选怪）",
-        "playbook": "train_Ranged_auto",
-        "stop_playbook": "flee_combat",
+        "playbook": "ranged",
+        "stop_playbook": "ranged",
         "manual": false,
         "actions": [
           "Ranged",
@@ -17,8 +17,8 @@
       "ammo": {
         "min": 200,
         "equip_item": "CopperArrows",
-        "equip_playbook": "equip_ammo",
-        "flee_playbook": "flee_combat",
+        "equip_playbook": "ranged",
+        "flee_playbook": "ranged",
         "note": "运行时由官网模拟器比较已拥有且等级达标的同类型弹药：按 XP/h 贪心选最高且可立即装备者，用官方图标模板定位银行物品格，装后存档精确校验；非消耗武器/护甲不动。equip_item=CopperArrows 仅是无动态推荐/需补货时的安全回退；没有可装候选才按 arrows 官配依赖链造铜箭。"
       },
       "supplies": [
@@ -30,15 +30,15 @@
           "raw_min": 40,
           "recipes": {
             "Perch": {
-              "cook": "cook_Perch",
-              "fish": "fish_Perch"
+              "cook": "cooking",
+              "fish": "fishing"
             },
             "Mackerel": {
-              "cook": "cook_Mackerel",
-              "fish": "fish_Mackerel"
+              "cook": "cooking",
+              "fish": "fishing"
             },
             "Beef": {
-              "cook": "cook_Beef"
+              "cook": "cooking"
             }
           },
           "entity_match": [
@@ -50,8 +50,8 @@
             "Dock Waters",
             "Windswept Shores"
           ],
-          "cook_stop": "stop_cook",
-          "fish_stop": "stop_fish",
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
           "stop_when_met": true,
           "note": "战斗食物取自存档 Food 槽（当前 Perch 鲈鱼）。熟食<150：有生料→烹饪，无生料→钓鱼；生料 RawPerch<40→去莱姆沃尔码头钓鱼；补齐后自动停止。"
         },
@@ -63,11 +63,11 @@
           ],
           "min": 300,
           "include_equipment": true,
-          "playbook": "craft_CopperArrows",
+          "playbook": "fletching",
           "action_match": [
             "Copper Arrows"
           ],
-          "stop_playbook": "stop_fletching",
+          "stop_playbook": "fletching",
           "note": "只认 CopperArrows（含箭袋）；少于 300 时常驻自动：先补齐无头箭与铜制箭头再合成铜箭。"
         },
         {
@@ -77,11 +77,11 @@
             "HeadlessArrows"
           ],
           "min": 240,
-          "playbook": "craft_HeadlessArrows",
+          "playbook": "fletching",
           "action_match": [
             "Headless Arrow"
           ],
-          "stop_playbook": "stop_fletching",
+          "stop_playbook": "fletching",
           "note": "箭杆+羽毛→无头箭"
         },
         {
@@ -91,11 +91,11 @@
             "Feathers"
           ],
           "min": 240,
-          "playbook": "hunt_Feathers",
+          "playbook": "ranged",
           "action_match": [
             "Chicken"
           ],
-          "stop_playbook": "flee_combat",
+          "stop_playbook": "ranged",
           "note": "自动打 腐化农田→巨型鸡 lv7（50% 掉 40–70 羽毛；实测 20s +113 羽毛 / 4 箭），达 240 后自动逃离战斗。"
         },
         {
@@ -105,11 +105,11 @@
             "ArrowShaft"
           ],
           "min": 240,
-          "playbook": "craft_ArrowShafts",
+          "playbook": "fletching",
           "action_match": [
             "Arrow Shaft"
           ],
-          "stop_playbook": "stop_fletching",
+          "stop_playbook": "fletching",
           "note": "1 普通原木→21 箭杆"
         },
         {
@@ -119,11 +119,11 @@
             "NormalLog"
           ],
           "min": 60,
-          "playbook": "cut_NormalLog",
+          "playbook": "cutting",
           "action_match": [
             "Normal Tree"
           ],
-          "stop_playbook": "stop_woodcutting",
+          "stop_playbook": "cutting",
           "note": "伐木页→普通树 砍伐按钮；缺木头自动伐木"
         },
         {
@@ -133,11 +133,11 @@
             "CopperArrowtips"
           ],
           "min": 240,
-          "playbook": "craft_CopperArrowtips",
+          "playbook": "smithing",
           "action_match": [
             "Copper Arrowtip"
           ],
-          "stop_playbook": "stop_smithing",
+          "stop_playbook": "smithing",
           "note": "1 铜锭→10 铜制箭头，2.00s"
         },
         {
@@ -147,11 +147,11 @@
             "CopperBar"
           ],
           "min": 60,
-          "playbook": "craft_CopperBar",
+          "playbook": "smithing",
           "action_match": [
             "Copper Bar"
           ],
-          "stop_playbook": "stop_smithing",
+          "stop_playbook": "smithing",
           "note": "铜矿石→铜锭，2.50s/块"
         },
         {
@@ -161,11 +161,11 @@
             "CopperOre"
           ],
           "min": 120,
-          "playbook": "mine_CopperOre",
+          "playbook": "mining",
           "action_match": [
             "Copper Ore"
           ],
-          "stop_playbook": "stop_mining",
+          "stop_playbook": "mining",
           "note": "采矿页→铜矿石 开始采矿；缺矿自动采矿"
         },
         {
@@ -183,11 +183,11 @@
           ],
           "min": 1,
           "include_equipment": true,
-          "playbook": "craft_NormalBow",
+          "playbook": "fletching",
           "action_match": [
             "Normal Bow"
           ],
-          "stop_playbook": "stop_fletching",
+          "stop_playbook": "fletching",
           "note": "普通弓 = 2 普通原木 + 1 弓弦（银行现有 132 弓弦）；已装备/在库即算满足，缺了自动造。"
         }
       ]
@@ -196,13 +196,14 @@
       "label": "弓匠",
       "train": {
         "label": "制作无头箭（练弓匠）",
-        "playbook": "craft_HeadlessArrows",
-        "stop_playbook": "stop_fletching",
+        "playbook": "fletching",
+        "stop_playbook": "fletching",
         "manual": false,
         "actions": [
           "Fletching",
           "Headless Arrow"
-        ]
+        ],
+        "item": "HeadlessArrows"
       },
       "supplies": [
         {
@@ -212,11 +213,11 @@
             "ArrowShaft"
           ],
           "min": 240,
-          "playbook": "craft_ArrowShafts",
+          "playbook": "fletching",
           "action_match": [
             "Arrow Shaft"
           ],
-          "stop_playbook": "stop_fletching",
+          "stop_playbook": "fletching",
           "note": "1 普通原木→21 箭杆"
         },
         {
@@ -226,11 +227,11 @@
             "NormalLog"
           ],
           "min": 60,
-          "playbook": "cut_NormalLog",
+          "playbook": "cutting",
           "action_match": [
             "Normal Tree"
           ],
-          "stop_playbook": "stop_woodcutting",
+          "stop_playbook": "cutting",
           "note": "缺木头自动伐木"
         },
         {
@@ -240,11 +241,11 @@
             "Feathers"
           ],
           "min": 240,
-          "playbook": "hunt_Feathers",
+          "playbook": "ranged",
           "action_match": [
             "Chicken"
           ],
-          "stop_playbook": "flee_combat",
+          "stop_playbook": "ranged",
           "note": "自动打巨型鸡补羽毛"
         }
       ]
@@ -253,12 +254,13 @@
       "label": "锻造",
       "train": {
         "label": "熔炼铜锭（练锻造）",
-        "playbook": "craft_CopperBar",
-        "stop_playbook": "stop_smithing",
+        "playbook": "smithing",
+        "stop_playbook": "smithing",
         "manual": false,
         "actions": [
           "Smithing"
-        ]
+        ],
+        "item": "CopperBar"
       },
       "supplies": [
         {
@@ -268,11 +270,11 @@
             "CopperOre"
           ],
           "min": 120,
-          "playbook": "mine_CopperOre",
+          "playbook": "mining",
           "action_match": [
             "Copper Ore"
           ],
-          "stop_playbook": "stop_mining",
+          "stop_playbook": "mining",
           "note": "缺矿自动采矿"
         }
       ]
@@ -281,8 +283,8 @@
       "label": "扒窃",
       "train": {
         "label": "扒窃训练·草药师（农贸集市）",
-        "playbook": "train_Thieving_Herbalist",
-        "stop_playbook": "stop_thieving",
+        "playbook": "thieving",
+        "stop_playbook": "thieving",
         "manual": false,
         "actions": [
           "Thieving"
@@ -298,15 +300,15 @@
           "raw_min": 100,
           "recipes": {
             "Perch": {
-              "cook": "cook_Perch",
-              "fish": "fish_Perch"
+              "cook": "cooking",
+              "fish": "fishing"
             },
             "Mackerel": {
-              "cook": "cook_Mackerel",
-              "fish": "fish_Mackerel"
+              "cook": "cooking",
+              "fish": "fishing"
             },
             "Beef": {
-              "cook": "cook_Beef"
+              "cook": "cooking"
             }
           },
           "entity_match": [
@@ -318,8 +320,8 @@
             "Dock Waters",
             "Windswept Shores"
           ],
-          "cook_stop": "stop_cook",
-          "fish_stop": "stop_fish",
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
           "stop_when_met": true,
           "note": "扒窃失败会掉血，游戏低血量自动进食会消耗食物槽成品（当前 Perch）。训练中不打断；掉线/眩晕空闲时若熟食<400 或生料<100，自动沿官网配方烹饪/钓鱼补足后再继续训练。"
         }

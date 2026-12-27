@@ -1,0 +1,184 @@
+'use strict';
+/**
+ * Skill-level playbook resolver.
+ *
+ * `data/ui_map.json → playbooks` contains one high-level playbook per skill
+ * (cutting, mining, fishing, cooking, smithing, fletching, thieving, ranged).
+ * Concrete UI templates (which tree / recipe / NPC to click, stop steps,
+ * equip steps) live inside that skill's `actions` / `stop` / `equip` catalog.
+ *
+ * The planner asks for a high-level playbook plus an intent
+ * (train / produce / stop / equip) and optional item. This module resolves
+ * that request against the official skill action table + save state and
+ * returns the concrete playbook (steps + save verification) for the runner.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SKILL_ACTIONS = path.join(__dirname, 'game_data', 'skill_actions.json');
+let skillActionsCache = null;
+
+function skillActions() {
+  if (!skillActionsCache) {
+    skillActionsCache = JSON.parse(fs.readFileSync(SKILL_ACTIONS, 'utf8'));
+  }
+  return skillActionsCache.skills || {};
+}
+
+function stopPlaybook(meta, name) {
+  const stop = meta.stop;
+  if (!stop || !Array.isArray(stop.steps) || !stop.steps.length) {
+    throw new Error(`${name} 没有配置 stop 模板`);
+  }
+  return {
+    label: `${meta.label || name}·停止`,
+    expect_idle: true,
+    steps: stop.steps,
+  };
+}
+
+function concreteFromEntry(meta, name, key, entry) {
+  if (!entry || !Array.isArray(entry.steps) || !entry.steps.length) {
+    throw new Error(`${name} 的动作模板 ${key} 缺少 steps`);
+  }
+  return {
+    label: `${meta.label || name}·${entry.label || (entry.item ? `${entry.item}（${key}）` : key)}`,
+    expect_entity: meta.expect_entity || meta.skill || '',
+    match: entry.match || [],
+    steps: entry.steps,
+    source: { skill: meta.skill || '', action: key, item: entry.item || null },
+  };
+}
+
+function findEntryByItem(meta, item) {
+  for (const [key, entry] of Object.entries(meta.actions || {})) {
+    if (key === item || (entry && entry.item === item)) return [key, entry];
+  }
+  return null;
+}
+
+/**
+ * Pick the best calibrated training action from the official skill action
+ * table and the current save level. No level threshold is hardcoded here:
+ * actions come from scripts/game_data/skill_actions.json (generated data).
+ */
+function selectTrainAction(meta, state) {
+  const skill = meta.skill;
+  const official = (skillActions()[skill] || {}).actions || [];
+  const level = Math.trunc(Number((((state || {}).skills || {})[skill] || {}).level) || 1);
+  const candidates = [];
+  for (const [key, entry] of Object.entries(meta.actions || {})) {
+    const act = official.find(a => a.id === key);
+    if (!act) continue;
+    if (Number(act.level) > level) continue;
+    if (/quest/i.test(String(act.category || ''))) continue;
+    if (entry && entry.train_exclude) continue;
+    const xph = Number(act.action_ms) > 0
+      ? (Number(act.xp) || 0) / Number(act.action_ms) * 3600000
+      : (Number(act.xp) || 0);
+    candidates.push({ key, entry, act, score: xph });
+  }
+  candidates.sort((a, b) => (b.score - a.score) || String(a.key).localeCompare(String(b.key)));
+  return candidates[0] || null;
+}
+
+function resolveCombat(uiMap, name, meta, request, st) {
+  const intent = request.intent || 'run';
+  if (intent === 'stop') return stopPlaybook(meta, name);
+  if (intent === 'equip') {
+    const gameDataDriver = require('./game_data_driver');
+    const choice = uiMap.consumableChoice || null;
+    let selected = choice && choice.selected ? { ...choice.selected } : null;
+    if (request.item && (!selected || selected.item !== request.item)) {
+      selected = { item: request.item };
+    }
+    if (!selected || !selected.item) {
+      selected = { item: (request.item || 'CopperArrows') };
+    }
+    const base = meta.equip;
+    if (!base || !Array.isArray(base.steps) || !base.steps.length) {
+      throw new Error(`${name} 缺少 equip 模板`);
+    }
+    const searchText = request.search_text || gameDataDriver.searchTextForItem(selected.item) ||
+      (selected.item === 'CopperArrows' ? '铜制箭' : null);
+    if (!searchText) throw new Error(`官方技能动作表缺少 ${selected.item} 的中文名，无法装弹`);
+    return gameDataDriver.buildEquipPlaybook(selected, base, searchText);
+  }
+  if (intent === 'produce' || (request.item && intent !== 'train')) {
+    const found = findEntryByItem(meta, request.item || request.action_id);
+    if (!found) throw new Error(`${name} 未校准产出 ${request.item || request.action_id || '?'}`);
+    return concreteFromEntry(meta, name, found[0], found[1]);
+  }
+  if (request.item || request.action_id) {
+    const found = request.action_id && meta.actions && meta.actions[request.action_id]
+      ? [request.action_id, meta.actions[request.action_id]]
+      : findEntryByItem(meta, request.item);
+    if (!found) throw new Error(`${name} 未校准训练动作 ${request.action_id || request.item}`);
+    return concreteFromEntry(meta, name, found[0], found[1]);
+  }
+  const gameDataDriver = require('./game_data_driver');
+  let out = uiMap.rangedRecommendation || null;
+  if (!out) {
+    try {
+      out = require('./recommend_monster').recommend('Ranged', st);
+    } catch (e) {
+      throw new Error(`Ranged 推荐计算失败：${e.message || e}`);
+    }
+  }
+  if (!out || !out.best) throw new Error('官方模拟没有给出可用的 Ranged 训练目标');
+  return gameDataDriver.buildTrainPlaybook(out.best, meta);
+}
+
+function resolveSkilling(uiMap, name, meta, request, st) {
+  const intent = request.intent || 'run';
+  if (intent === 'stop') return stopPlaybook(meta, name);
+  if (request.action_id && meta.actions && meta.actions[request.action_id]) {
+    return concreteFromEntry(meta, name, request.action_id, meta.actions[request.action_id]);
+  }
+  if (request.item) {
+    const found = findEntryByItem(meta, request.item);
+    if (!found) throw new Error(`${name} 未校准产出 ${request.item}`);
+    return concreteFromEntry(meta, name, found[0], found[1]);
+  }
+  const best = selectTrainAction(meta, st);
+  if (!best) throw new Error(`${name} 没有当前等级可用且已校准的训练动作`);
+  return concreteFromEntry(meta, name, best.key, best.entry);
+}
+
+/**
+ * Resolve a high-level skill playbook name + action request into a concrete
+ * playbook. A legacy concrete ui_map entry (explicit steps, no handler) is
+ * returned as-is so tests/old local overrides keep working.
+ */
+function resolve(uiMap, name, request, state) {
+  const meta = ((uiMap || {}).playbooks || {})[name];
+  if (!meta) throw new Error(`ui_map 缺少 playbook: ${name}`);
+  const req = request && typeof request === 'object' ? request : {};
+  if (!meta.handler && Array.isArray(meta.steps) && meta.steps.length) return meta;
+  if (meta.handler === 'combat' || name === 'ranged') return resolveCombat(uiMap, name, meta, req, state);
+  if (meta.handler === 'skilling' || meta.handler === 'thieving' || meta.actions) {
+    return resolveSkilling(uiMap, name, meta, req, state);
+  }
+  throw new Error(`playbook ${name} 无法解析（缺少 handler/actions）`);
+}
+
+/** Expected action-match for a fallback playbook, optionally narrowed by item. */
+function matchFor(uiMap, name, node = {}) {
+  const pb = ((uiMap || {}).playbooks || {})[name] || {};
+  const em = node.entity_match !== undefined
+    ? node.entity_match
+    : (pb.expect_entity ? [pb.expect_entity] : []);
+  let am = node.action_match;
+  if (am === undefined) {
+    am = pb.match || [];
+    if (node.item) {
+      const found = findEntryByItem(pb, node.item);
+      if (found) am = (found[1] || {}).match || am;
+    }
+  }
+  return [em || [], am || []];
+}
+
+module.exports = {
+  resolve, selectTrainAction, findEntryByItem, matchFor, skillActions,
+};

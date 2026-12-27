@@ -11,6 +11,14 @@
 
 `tick` 每轮还会写 `.runtime/summary.md`（现状摘要，覆盖）与 `.runtime/history.md`（一行/轮，保留最近 500 行）；脚本值守启动 tick 子进程，子进程标准输出/错误追加到 `.runtime/tick.log`。
 
+## 技能级 Playbook 架构（2026-12-28）
+
+- `data/ui_map.json → playbooks` 只放**每个技能一个高层 playbook**：`cutting`（Woodcutting）、`mining`、`fishing`、`cooking`、`smithing`、`fletching`、`thieving`、`ranged`。不再把 `cut_NormalLog` / `cut_OakLog` / `cook_Perch` 这类单个产物或单个动作当独立 playbook。
+- 每个技能 playbook 内部包含：`handler`、`skill`、`expect_entity`、`actions`（键=官网 `skill_actions.json` 的 action id，条目含 `item` 产出、`label`、`match`、`steps`）、`stop`（停止模板），`ranged` 另有 `equip`（基础装弹模板）。
+- 运行时由 `scripts/skill_playbook_driver.js` 解析：planner 只产出高层动作请求 `{playbook:'cutting', intent:'produce', item:'MapleLog'}` / `{playbook:'thieving', intent:'train'}` / `{intent:'stop'}` / `{playbook:'ranged', intent:'equip', item:'IronArrows'}`。driver 再根据 `skill_actions.json` 的官网动作表与存档等级/目标物品选择具体模板并生成点击步骤。
+- `intent:'train'` 且 plan 未指定 `item`/`action_id` 时，driver 从该技能**已校准的 actions** 中按官网等级门槛与 XP/h（无 `action_ms` 时按 xp）自动选最优；`intent:'produce'` 则按 `item` 精确匹配模板。未校准的动作目标会明确失败，不会盲点。
+- 保底语法：`--then playbook:<name>` 或带目标 `--then playbook:<name>:<item>`，例如 `playbook:cutting:MapleLog`（写入 goals 的 `playbook:"cutting", item:"MapleLog"`）。
+
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 
 ```json
@@ -18,14 +26,14 @@
   "target": "Ranged", "label": "远程",
   "target_level": 60, "start_level": 32, "start_xp": 12345.67,
   "created": "2026-12-27 13:10:00", "interrupt_unrelated": false, "note": "",
-  "fallback": {"type": "playbook", "playbook": "cut_NormalLog", "label": "持续砍普通树"}
+  "fallback": {"type": "playbook", "playbook": "cutting", "item": "NormalLog", "label": "伐木（技能级 playbook）·普通树（NormalLog）"}
 }
 ```
 
 - `target` 只有一个主练技能英文名；改目标用完整 `set-goals` 覆盖（旧字段 `targets: [...]` 仅作兼容读取第一项）。
 - `target_level` 必须显式给出且在成功后高于当前等级（游戏等级上限 99）；`start_level`/`start_xp` 是设置目标时的快照，用于计算 XP 进度百分比。
 - `fallback` 必填，支持三类节点：
-  - `{"type":"playbook","playbook":"cut_NormalLog","label":"..."}`：达标后持续执行该 playbook；可选 `entity_match`/`action_match` 覆盖默认的 `expect_entity`/`match` 匹配。用于“然后一直砍树 / 一直打羽毛”等。
+  - `{"type":"playbook","playbook":"cutting","item":"NormalLog","label":"..."}`：达标后持续执行该技能 playbook（可带 `item` 指定产出）；CLI 写成 `playbook:cutting:NormalLog`。可选 `entity_match`/`action_match` 覆盖默认的 `expect_entity`/`match` 匹配。不带 `item` 时按该技能的训练自动选动作。
   - `{"type":"supply","skill":"Ranged","rule":"arrows","label":"..."}`：达标后维持该技能某条补给规则（只用该规则及其官网配方依赖）；达标时 `maintenance_ok` 待命，缺料自动补齐。
   - `{"type":"skill","target":"Fletching","target_level":40,"start_level":...,"start_xp":...,"fallback":<下一节点>}`：再练另一个技能到指定等级，达到后继续它的 `fallback`。**最终一环必须是 `playbook` 或 `supply`**。
 - 新目标缺 `target_level` 或 `fallback`、保底链最后一环是 `skill`、playbook/规则/技能方案不存在 → `set-goals` 退出码 2，不写文件。
@@ -63,8 +71,8 @@
 "Ranged": {
   "label": "远程",
   "train": {
-    "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "train_Ranged_auto", "manual": false,
-    "stop_playbook": "flee_combat",                              // 达标后停旧训练用（Ranged=flee_combat，Fletching=stop_fletching，Smithing=stop_smithing，Thieving=stop_thieving）
+    "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "ranged", "manual": false,
+    "stop_playbook": "ranged",                                    // 同一技能 playbook；planner 发 intent:stop，driver 使用 stop 模板
     // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.js + choose_monster.mjs
     // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.js 动态生成步骤
     "actions": ["Ranged", "Combat"],                              // 存档 entity/action 命中即视为在练目标（busy_ok）
@@ -75,10 +83,10 @@
      "items": ["CopperArrows"],                                 // 只算铜箭；禁止把 IronArrows/SteelArrows 混入（会掩盖缺口）
      "min": 300,                                                // 低于此值算缺
      "include_equipment": true,                                 // true 时把已装备（任一 Loadout）/箭袋堆叠也算库存
-     "playbook": "craft_CopperArrows",                          // 缺货时执行的 playbook
+     "playbook": "fletching",                                   // 技能级 playbook；planner 传 item=items[0]（CopperArrows）与 intent=produce
      "action_match": ["Copper Arrows"],                        // 存档里 ActiveActionName 包含这些词即视为"正在补这项"
      "entity_match": [],                                        // 可选：ActiveEntityName 命中即视为"正在补这项"（如 ["Fishing"]）
-      "stop_playbook": "stop_fletching",                        // 达标后用于停止的 playbook（默认 stop_craft；锻造 stop_smithing，弓匠 stop_fletching）
+      "stop_playbook": "fletching",                             // 同一技能 playbook；planner 发 intent:stop
       "stop_when_met": true,                                     // 库存达标后是否自动停止（转入下一步）
                                                                  // 生产输入不写在这里：由官网配方（scripts/game_data/recipes.json）自动推导
       "note": "4 铜制箭头+4 无头箭→5 铜制箭矢"}
@@ -90,9 +98,9 @@
 - `scripts/game_data/recipes.json` 由 `node scripts/sync_game_data.js` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
 - 动态贪心选择没有可立即装备的候选、且配置的回退目标（`ammo.equip_item`，当前 `CopperArrows`）不足时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 
-- `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.js` 每轮调用 `game_data_driver.injectDynamicTrain()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
-- 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining` / `stop_thieving`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`cut_MapleLog`（枫树→MapleLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）；扒窃 `train_Thieving_Herbalist`（农贸集市草药师，要求扒窃 38）。
-- Thieving 方案（`plans.json → skills.Thieving`）的 `train.actions` 为 `["Thieving"]`，`supplies` 里带一条 `kind:"food"` 规则（熟食下限 400、生料下限 100，配方依赖官网 Cooking 数据）：扒窃失败掉血会消耗食物槽成品；空闲且熟食/生料不足时，规划器自动走 `cook_Perch`/`fish_Perch` 或对应 `*_Mackerel`/`cook_Beef` 补齐，达标后停止。当前只校准了草药师一个训练动作，未做跨 NPC 动态选优。
+- `train.playbook` 指向 `ranged`（`ui_map.json` 中技能级条目）：`runner.js` 每轮调用 `game_data_driver.injectDynamicTrain()` 计算官网推荐与贪心弹药候选，存入 `uiMap.rangedRecommendation` / `consumableChoice`（不再覆盖顶层 playbook）；真正执行时 `skill_playbook_driver.resolve()` 用推荐结果生成选怪步骤，`intent:stop` 用 `ranged.stop` 模板脱战，`intent:equip` 用 `ranged.equip` 模板生成官方图标装弹步骤。`planner.decide(..., preferred_monster=...)` 仍会在当前战斗不是最优怪时先 `ranged`（stop）再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
+- 现已配置的技能 playbook：`cutting`（内部 actions：`NormalTree→NormalLog`、`OakTree→OakLog`、`MapleTree→MapleLog`）、`mining`（`CopperOre`）、`fishing`（`DockWaters→RawPerch`、`WindsweptShores→RawMackerel`）、`cooking`（`Perch`/`Mackerel`/`Beef`）、`smithing`（`CopperBar`/`CopperArrowtips`）、`fletching`（`ArrowShaft`/`HeadlessArrows`/`CopperArrows`/`NormalBow`）、`thieving`（已校准 `Herbalist`）、`ranged`（训练动态选怪 + `Feathers` 打巨型鸡 + `stop` 脱战 + `equip` 装弹）。停止都用同一技能 playbook 的 `intent:stop`（`cutting/mining/fishing/cooking/smithing/fletching/thieving` 的 `stop` 模板；`ranged` 的 `stop` 是脱战）。
+- Thieving 方案（`plans.json → skills.Thieving`）的 `train.actions` 为 `["Thieving"]`，`supplies` 里带一条 `kind:"food"` 规则（熟食下限 400、生料下限 100，配方依赖官网 Cooking 数据）：扒窃失败掉血会消耗食物槽成品；空闲且熟食/生料不足时，规划器发出 `{playbook:'cooking', intent:'produce', item:'Perch'}` 或 `{playbook:'fishing', intent:'produce', item:'RawPerch'}` 等请求，达标后发 `{playbook:'cooking'|'fishing', intent:'stop'}`。当前只校准了草药师一个训练动作，未做跨 NPC 动态选优。
 
 ### 特殊规则 `kind: "food"`（战斗食物链）
 
@@ -100,13 +108,13 @@
 {"id": "food", "kind": "food", "label": "战斗食物（食物槽指定）",
  "min": 150, "raw_min": 40,                // 熟食下限 / 生料下限
  "recipes": {                              // key = 存档 Food 槽里显示的成品 id
-   "Perch":    {"cook": "cook_Perch",    "fish": "fish_Perch"},
-   "Mackerel": {"cook": "cook_Mackerel", "fish": "fish_Mackerel"},
-   "Beef":     {"cook": "cook_Beef"}     // 没配 fish 则 raw_min 不参与判定
+   "Perch":    {"cook": "cooking",    "fish": "fishing"},
+   "Mackerel": {"cook": "cooking",    "fish": "fishing"},
+   "Beef":     {"cook": "cooking"}          // 没配 fish 则 raw_min 不参与判定
  },
  "entity_match": ["Cooking", "Fishing"],  // 烹饪/钓鱼都算"正在补食物"
  "action_match": ["Perch", "Dock Waters", "Windswept Shores"],
- "cook_stop": "stop_cook", "fish_stop": "stop_fish",
+ "cook_stop": "cooking", "fish_stop": "fishing",
  "stop_when_met": true,
  "note": "..."}
 ```
@@ -133,22 +141,29 @@
 
 **blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（回退补给链本身缺失）、`icon_unavailable`（官方图标未下载/缓存不可用）、`consumable_ui_unavailable`（缺动态装弹步骤/官方中文名）、`consumable_choice_stale`（推荐与当前存档瞬时不一致，等待下一轮重算）。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
 
-## ui_map.json：`playbooks.<name>`
+## ui_map.json：`playbooks.<skill>`
 
 ```json
-"craft_CopperArrows": {
-  "label": "弓匠·箭矢·铜制箭矢",
-  "expect_entity": "Fletching",        // 存档 ActiveEntityName 校验（主判据）
-  "match": ["Copper Arrows"],          // ActiveActionName 关键词（辅助；对不上但实体正确只降级为警告）
-  "steps": [
-    {"op": "click", "xy": [45, 696], "wait": 1.0},
-    {"op": "click", "xy": [340, 195], "wait": 1.0},
-    {"op": "click", "xy": [860, 285], "wait": 0.8},
-    {"op": "click", "xy": [1315, 983], "wait": 0.3}
-  ]
+"fletching": {
+  "label": "弓匠（技能级 playbook）",
+  "skill": "Fletching", "expect_entity": "Fletching", "handler": "skilling", "_dynamic": true,
+  "actions": {
+    "CopperArrows": {
+      "label": "箭矢·铜制箭矢（CopperArrows）", "item": "CopperArrows", "match": ["Copper Arrows"],
+      "steps": [
+        {"op": "click", "xy": [45, 696], "wait": 1.0},
+        {"op": "click", "xy": [340, 195], "wait": 1.0},
+        {"op": "click", "xy": [860, 285], "wait": 0.8},
+        {"op": "click", "xy": [1315, 983], "wait": 0.3}
+      ]
+    }
+  },
+  "stop": {"steps": [ /* 先回弓匠页再点停止 */ ]}
 }
 ```
 
+- `actions` 的 key 必须是官网 `skill_actions.json` 的 action id；`item` 是该动作产物（无产物的 Thieving 训练动作为 null，按 action id 引用）。`intent:train` 时 driver 据此查官网等级/xp/action_ms；未校准的 action id 不会自动选用。
+- `stop` / `equip` 只是同一技能 playbook 的内部模板，不再是独立 playbook 名。
 - `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon` / `bank_equip_all`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `.runtime/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。`bank_equip_all` 在 `region` 指定的右侧按钮列定位亮色两字“全部”标签（按钮可能是灰色或绿色，不靠填充颜色识别），点击后按 `equip_dx`/`equip_dy`（当前 -311/+58）派生装备按钮坐标；标签位置随物品详情高度变化，禁止再用固定 y 坐标。
 - 停止类 playbook 用 `"expect_idle": true`（成功后要求 `ActiveActionName` 为空）。
 - `.runtime/ui_map.json` 只需写要新增/覆盖的 playbook，会覆盖合并 `data/ui_map.json`。
@@ -179,9 +194,9 @@
 
 1. 在 `data/plans.json → skills` 加条目（名字用存档/英文技能名，中文只作别名）。
 2. 写 `supplies`：只写库存水位（`items`/`min`）和补料 playbook，**不要写 `needs`**——生产输入由官网配方自动推导。给要自动补的原料建规则并写 playbook，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）；没有对应规则的原料视为外部库存。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
-3. 给每条规则写 playbook：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `.runtime/ui_map.json` → `node scripts/runner.js play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
-4. 采集类资源同样用 playbook 自动补（缺木头→`cut_NormalLog`，缺矿→`mine_CopperOre`，缺羽毛→`hunt_Feathers`）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
-5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_auto` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。
+3. 给规则引用技能级 playbook（如 `playbook:"cutting"`），并在该 playbook 的 `actions` 里加动作模板：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `.runtime/ui_map.json` 或 `data/ui_map.json` → `node scripts/runner.js play cutting --item NormalLog [--dry-run]` 验证（其他样例：`mining --item CopperOre`、`ranged --item Feathers`、`fletching --item NormalBow`）。
+4. 采集类资源同样用技能 playbook 自动补（缺木头→cutting 的 NormalLog；缺矿→mining 的 CopperOre；缺羽毛→ranged 的 Feathers）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
+5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（技能级 playbook 名）并把 `manual` 设为 false；optionally 用 `train.item` / `train.action_id` 指定训练动作（如 Fletching 的 `HeadlessArrows`、Smithing 的 `CopperBar`），否则由 driver 按已校准动作 + 官网数据自动选优。Ranged 的 `ranged` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。
 6. 改完跑 `node tests/test_planner.js`（离线决策回归）：会校验 plans 无手写 `needs`、官网配方派生的依赖有效、playbook 完整性、各缺口映射、以及“全链无 blocked”。
 
 
@@ -191,15 +206,15 @@
 "ammo": {
   "min": 200,                       // 箭袋（Equipment.Ammo）堆叠数低于此值算不足
   "equip_item": "CopperArrows",     // 动态推荐不可用时的安全回退目标，正常情况不再固定使用它
-  "equip_playbook": "equip_ammo",   // 基础装弹 playbook；运行时被替换为带 pick_icon/expect_item 的动态步骤
-  "flee_playbook": "flee_combat",   // 战斗中弹药不足时先脱离
+  "equip_playbook": "ranged",       // 技能级 playbook；planner 发 intent:equip，driver 用 ranged.equip 模板生成带 pick_icon/expect_item 的步骤
+  "flee_playbook": "ranged",        // 技能级 playbook；planner 发 intent:stop，driver 用 ranged.stop 模板脱战
   "note": "…"
 }
 ```
 
 - 统一贪心规则由 `choose_monster.mjs::evaluateConsumables()` 实现：只用当前装备武器要求的弹药类型；候选必须银行/箭袋有库存且满足官网等级要求；按目标技能 XP/h 取最高，平局比更低 ammo/h；只有“银行有库存或当前已装备且数量 ≥ min”的候选才会被 `selected`。结果写入 `run.consumable_choice`（完整候选、`preferred`、`selected`）及 `.runtime/recommendation.json`。
-- 当 `selected.item != 当前弹药` 且银行有 `selected`：即使箭袋高于 min，也先脱离战斗并执行动态 `equip_ammo`；当箭袋 < min 且当前候选无法续装时，使用按 XP/h 排序的下一个可装候选。
-- 动态 `equip_ammo` 由 `game_data_driver.buildEquipPlaybook()` 从基础 playbook 复制，保留点击坐标与装备至弹药的操作，只替换搜索词、`pick_icon.item`、`expect_item`。必须用 `pick_icon.item` 对应的官方图标模板；不得点击第一个结果、不得按颜色猜。装后 `runner.verify()` 要求精确物品 ID、数量增加、其他装备槽不变。
+- 当 `selected.item != 当前弹药` 且银行有 `selected`：即使箭袋高于 min，也先脱离战斗并执行 `ranged` 的 `equip` 请求；当箭袋 < min 且当前候选无法续装时，使用按 XP/h 排序的下一个可装候选。
+- 动态装弹由 `skill_playbook_driver` 调 `game_data_driver.buildEquipPlaybook()`，从 `ranged.equip` 基础模板复制，保留点击坐标与装备至弹药的操作，只替换搜索词、`pick_icon.item`、`expect_item`。必须用 `pick_icon.item` 对应的官方图标模板；不得点击第一个结果、不得按颜色猜。装后 `runner.verify()` 要求精确物品 ID、数量增加、其他装备槽不变。
 - 当没有可装备的动态候选时，才回退到 `ammo.equip_item` + `equip_playbook` / `supplies` 的原补给链；已选中其他更优弹药时，旧弹药补给规则（items 包含回退物品且不含选中物品）不会抢占训练。
 - 图标下载与缓存：`node scripts/item_icons.js fetch <物品ID...>`；缓存位于 gitignored 的 `.runtime/icon_cache/`，按官网构建号和 7 天 TTL 刷新，下载失败使用上次有效缓存。未缓存/匹配分数低于阈值/并列差距不足都会安全失败，不点击。
 - 非消耗槽位（武器/工具/护甲等）没有任何自动替换入口；不要为贪心消耗品去扩展 `expect_keep` 之外的装备槽。

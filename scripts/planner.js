@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const recipeData = require('./recipe_data');
+const skillPlaybooks = require('./skill_playbook_driver');
 
 const HERE = __dirname;
 const SKILL_DIR = path.dirname(HERE);
@@ -225,7 +226,8 @@ function describeFallback(fb, plans = null, uiMap = null, depth = 0) {
   if (t === 'playbook') {
     const name = fb.playbook || '';
     const pb = (((uiMap || {}).playbooks || {})[name]) || {};
-    return `保底任务：${fb.label || pb.label || name}（playbook:${name}）`;
+    const suffix = fb.item ? `:${fb.item}` : '';
+    return `保底任务：${fb.label || pb.label || name}（playbook:${name}${suffix}）`;
   }
   if (t === 'supply') {
     const sk = fb.skill;
@@ -307,8 +309,9 @@ function activeInjectTarget(state, goals, plans = null) {
   if (node.kind === 'supply') return node.skill || '';
   if (node.kind === 'playbook') {
     const name = node.playbook || '';
-    if (name.startsWith('train_') && name.endsWith('_auto')) {
-      return name.slice('train_'.length, -'_auto'.length);
+    if (name === 'ranged' || (name.startsWith('train_') && name.endsWith('_auto'))) return 'Ranged';
+    for (const [sk, plan] of Object.entries((plans || {}).skills || {})) {
+      if (plan && plan.train && plan.train.playbook === name) return sk;
     }
   }
   return '';
@@ -321,9 +324,13 @@ function parseThenSpecs(specs) {
     const s = String(raw || '').trim();
     if (!s) continue;
     if (s.startsWith('playbook:')) {
-      const name = s.split(':').slice(1).join(':').trim();
+      const parts = s.slice('playbook:'.length).split(':');
+      const name = (parts[0] || '').trim();
+      const item = parts.slice(1).join(':').trim() || null;
       if (!name) return [null, `保底 playbook 名字为空：${s}`];
-      nodes.push({ type: 'playbook', playbook: name });
+      const node = { type: 'playbook', playbook: name };
+      if (item) node.item = item;
+      nodes.push(node);
     } else if (s.startsWith('supply:')) {
       const parts = s.split(':');
       if (parts.length !== 3 || !parts[1].trim() || !parts[2].trim()) {
@@ -372,7 +379,13 @@ function buildFallback(specs, state, plans, uiMap) {
     if (n.type === 'playbook') {
       if (!(n.playbook in pbs)) return [null, `保底 playbook 不存在：${n.playbook}`];
       const pb = pbs[n.playbook] || {};
-      n.label = pb.label || n.playbook;
+      if (n.item) {
+        const found = skillPlaybooks.findEntryByItem(pb, n.item);
+        if (!found) return [null, `保底 playbook ${n.playbook} 没有已校准的目标：${n.item}`];
+        n.label = `${pb.label || n.playbook}·${(found[1] || {}).label || n.item}`;
+      } else {
+        n.label = pb.label || n.playbook;
+      }
     } else if (n.type === 'supply') {
       const skill = resolvedSkill(n.skill);
       n.skill = skill;
@@ -570,14 +583,14 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       kind: r.kind || 'item', playbook: r.playbook ?? null,
       action_match: r.action_match ?? [],
       entity_match: r.entity_match ?? [],
-      stop_playbook: r.stop_playbook || 'stop_craft',
+      stop_playbook: r.stop_playbook || null,
       stop_when_met: 'stop_when_met' in r ? r.stop_when_met : true,
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
       Object.assign(rule, evalFoodRule(state, r, cookingRecipes));
-      rule.cook_stop = r.cook_stop || 'stop_cook';
-      rule.fish_stop = r.fish_stop || 'stop_fish';
+      rule.cook_stop = r.cook_stop || 'cooking';
+      rule.fish_stop = r.fish_stop || 'fishing';
     } else {
       const have = stockOf(state, rule.items, r.include_equipment ?? false);
       rule.have = have;
@@ -704,7 +717,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const needsEquip = selected
       ? (selected.item !== ammoItem || ammoCount < minAmmo)
       : ammoCount < minAmmo;
-    const eqPb = ammoCfg.equip_playbook || 'equip_ammo';
+    const eqPb = ammoCfg.equip_playbook || 'ranged';
     const eqPbObj = ((uiMap || {}).playbooks || {})[eqPb] || null;
     ammoGuard = {
       choice: choiceForTarget, selected, targetItem, bankHave, needsEquip,
@@ -755,7 +768,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
     if (deficit && r.raw_have > 0 && cook && hasPb(cook)) {
       return ['supply', {
-        type: 'playbook', playbook: cook, rule: r.id, target: r.target,
+        type: 'playbook', playbook: cook, item: cur, intent: 'produce', skill: 'Cooking',
+        rule: r.id, target: r.target,
         why: `食物不足：${cur} ${r.have}/${r.need} → 烹饪（${raw} x${r.raw_have}）`,
       }];
     }
@@ -763,7 +777,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       const why = deficit ? `食物不足且没有生料 ${raw}`
         : `生料 ${raw} 储备偏低 ${r.raw_have}/${r.raw_min}`;
       return ['supply', {
-        type: 'playbook', playbook: fish, rule: r.id, target: r.target,
+        type: 'playbook', playbook: fish, item: raw, intent: 'produce', skill: 'Fishing',
+        rule: r.id, target: r.target,
         why: `${why} → 去钓鱼（${raw}）`,
       }];
     }
@@ -781,6 +796,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     if (r.playbook && hasPb(r.playbook)) {
       return ['supply', {
         type: 'playbook', playbook: r.playbook,
+        item: (r.items || [])[0] ?? null, intent: 'produce',
         why: `${r.label} 不足：${r.have}/${r.need} → ${r.playbook}`,
         rule: r.id, target: r.target,
       }];
@@ -864,7 +880,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
           : `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ ` +
             `从银行补装所选消耗品 ${g.targetItem} ×${g.bankHave}（官方模拟 ${g.selected.xp_per_hour} XP/h）`;
         return ['supply', {
-          type: 'playbook', playbook: g.eqPb, rule: 'ammo', target: ammoCfg.target, why,
+          type: 'playbook', playbook: g.eqPb, rule: 'ammo', target: ammoCfg.target,
+          item: g.targetItem, intent: 'equip', selected: g.selected, why,
         }];
       }
       // No usable dynamic selection (e.g. recommendation unavailable): retain
@@ -882,6 +899,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (bankHave > 0 && hasPb(eqPb)) {
         return ['supply', {
           type: 'playbook', playbook: eqPb, rule: 'ammo', target: ammoCfg.target,
+          item: eqItem, intent: 'equip',
           why: `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ 从银行补装备 ${eqItem} ×${bankHave}`,
         }];
       }
@@ -906,6 +924,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       const tier = trainInfo.tier;
       return ['train', {
         type: 'playbook', playbook: trainInfo.playbook,
+        item: trainInfo.item ?? null, action_id: trainInfo.action_id ?? null, intent: 'train',
         why: `补给已满足，开始练 ${trainInfo.label ?? trainInfo.target}${tier ? `（${tier}）` : ''}`,
         target: trainInfo.target,
       }];
@@ -950,7 +969,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (tr0) {
         const trNames = new Set([...(tr0.actions || []), tr0.target || '']);
         if (trNames.has(entity) || entity === 'Combat' || matchesAction(action, tr0.actions || [])) {
-          const fleePb = ammoCfg.flee_playbook || 'flee_combat';
+          const fleePb = ammoCfg.flee_playbook || 'ranged';
           if (hasPb(fleePb)) {
             const switching = ammoGuard.selected &&
               ammoGuard.selected.item !== ammoItem && ammoGuard.bankHave > 0;
@@ -960,7 +979,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
               : `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo} → 先脱离战斗，下步补箭/重装再续练`;
             res.mode = 'idle_action';
             res.action = {
-              type: 'playbook', playbook: fleePb, rule: 'ammo',
+              type: 'playbook', playbook: fleePb, rule: 'ammo', intent: 'stop',
               why,
             };
             res.pending = res.action;
@@ -1016,6 +1035,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       res.mode = 'idle_action';
       res.action = {
         type: 'playbook', playbook: stopName,
+        intent: 'stop',
         why: `${r.label} 已达标（${r.have}/${r.need}${r.kind === 'food'
           ? `，生料 ${r.raw_have || 0}/${r.raw_min || 0}` : ''}），停止并转入下一步`,
         then: payload,
@@ -1038,6 +1058,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     if (stopPb && hasPb(stopPb)) {
       const actionObj = {
         type: 'playbook', playbook: stopPb,
+        intent: 'stop',
         why: `${label} 已达到目标 lv${cNode.target_level} → 停止当前训练，转入下一阶段`,
       };
       if (kind === 'supply' || kind === 'train') actionObj.then = payload;
@@ -1075,10 +1096,11 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const cur = norm(action);
     const wanted = new Set([norm(preferredMonster.monster_id), norm(preferredMonster.monster_name)]);
     if (cur && !wanted.has(cur)) {
-      const fleePb = (ammoCfg || {}).flee_playbook || 'flee_combat';
+      const fleePb = (ammoCfg || {}).flee_playbook || 'ranged';
       if (hasPb(fleePb)) {
         const then = {
           type: 'playbook', playbook: trainInfo.playbook,
+          item: trainInfo.item ?? null, action_id: trainInfo.action_id ?? null, intent: 'train',
           why: `切换到数据推荐目标：${preferredMonster.area_name || ''} / ` +
             `${preferredMonster.monster_name || ''}（${preferredMonster.xp_per_hour ?? '?'} XP/h）`,
           target: trainInfo.target,
@@ -1086,7 +1108,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
         const why = `官方数据推荐 ${preferredMonster.monster_name || ''}` +
           `（${preferredMonster.xp_per_hour ?? '?'} XP/h），当前 ${action} 不是最优目标 → 脱离并切换`;
         res.mode = 'idle_action';
-        res.action = { type: 'playbook', playbook: fleePb, why, then };
+        res.action = { type: 'playbook', playbook: fleePb, intent: 'stop', why, then };
         res.pending = then;
         res.message = why;
         return res;
@@ -1151,14 +1173,19 @@ function decidePlaybookFallback(state, goals, node, resolved, plans, pbs, res) {
   }
   const entity = res.active.entity;
   const action = res.active.action;
-  let em = node.entity_match;
-  let am = node.action_match;
-  if (em === undefined && am === undefined) {
-    em = pb.expect_entity ? [pb.expect_entity] : [];
-    am = pb.match || [];
-  }
+  const [em, am] = skillPlaybooks.matchFor({ playbooks: pbs }, name, node);
   const matched = Boolean(action) && (matchesAction(action, am) || Boolean(entity && (em || []).includes(entity)));
   const label = node.label || pb.label || name;
+  const fallbackAction = (why) => {
+    const act = {
+      type: 'playbook', playbook: name,
+      intent: node.item ? 'produce' : (node.intent || 'run'),
+      why,
+    };
+    if (node.item) act.item = node.item;
+    if (node.action_id) act.action_id = node.action_id;
+    return act;
+  };
   if (matched) {
     res.mode = 'busy_ok';
     res.message = `保底任务执行中：${label}（${entity} / ${action}）`;
@@ -1172,13 +1199,11 @@ function decidePlaybookFallback(state, goals, node, resolved, plans, pbs, res) {
       res.mode = 'idle_action';
       res.action = {
         type: 'playbook', playbook: stopPb,
+        intent: 'stop',
         why: `${cNode.label || cNode.target} 已达到目标 lv${cNode.target_level} → ` +
           `停止当前训练，转入保底任务：${label}`,
       };
-      res.pending = {
-        type: 'playbook', playbook: name,
-        why: `目标阶段已完成，执行保底任务：${label}`,
-      };
+      res.pending = fallbackAction(`目标阶段已完成，执行保底任务：${label}`);
       res.message = res.action.why;
       return res;
     }
@@ -1186,7 +1211,7 @@ function decidePlaybookFallback(state, goals, node, resolved, plans, pbs, res) {
   if (!action || (goals && goals.interrupt_unrelated) || cHit) {
     const why = `目标阶段已完成 → 执行保底任务：${label}`;
     res.mode = 'idle_action';
-    res.action = { type: 'playbook', playbook: name, why };
+    res.action = fallbackAction(why);
     res.pending = res.action;
     res.message = why;
     return res;

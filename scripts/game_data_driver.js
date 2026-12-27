@@ -176,10 +176,18 @@ function buildEquipPlaybook(selected, base, searchText) {
   return pb;
 }
 
-/** Populate `train_Ranged_auto` (and write .runtime/recommendation.json). */
+/**
+ * Compute the Ranged recommendation / greedy consumable choice for this tick
+ * and write .runtime/recommendation.json. The concrete `ranged` steps are
+ * resolved from that recommendation by scripts/skill_playbook_driver.js at
+ * execution time; this function no longer replaces a top-level playbook.
+ */
 function injectDynamicTrain(uiMap, st, target = null) {
   const pbs = (uiMap || {}).playbooks || {};
-  if (uiMap) uiMap.consumableChoice = null;
+  if (uiMap) {
+    uiMap.consumableChoice = null;
+    uiMap.rangedRecommendation = null;
+  }
   const goalsPath = path.join(STATE, 'goals.json');
   if (target === null && fs.existsSync(goalsPath)) {
     try {
@@ -189,41 +197,36 @@ function injectDynamicTrain(uiMap, st, target = null) {
     }
   }
   target = target || 'Ranged';
-  const key = `train_${target}_auto`;
-  if (!(key in pbs)) return [uiMap, null];
+  if (target !== 'Ranged' || !pbs.ranged) return [uiMap, null];
   try {
-    const out = recommendMonster.recommend(target, st);
+    const out = recommendMonster.recommend('Ranged', st);
     const best = out.best;
     if (best) {
-      pbs[key] = buildTrainPlaybook(best, pbs[key]);
       if (out.consumable_choice) out.consumable_choice.target = target;
       const selected = out.consumable_choice && out.consumable_choice.selected;
       if (selected) {
         let plans = null;
         try { plans = JSON.parse(fs.readFileSync(PLANS, 'utf8')); } catch (e) { plans = null; }
         const ammoCfg = (((plans || {}).skills || {})[target] || {}).ammo || {};
-        const equipPb = ammoCfg.equip_playbook || 'equip_ammo';
+        const equipPb = ammoCfg.equip_playbook || 'ranged';
         const searchText = searchTextForItem(selected.item);
-        const basePb = pbs[equipPb];
+        const basePb = equipPb === 'ranged' ? (pbs.ranged && pbs.ranged.equip) : pbs[equipPb];
         if (!searchText) {
           selected.ui_ready = false;
           selected.ui_error = `官方技能动作表缺少 ${selected.item} 的中文名`;
-        } else if (!basePb) {
+        } else if (!basePb || !Array.isArray(basePb.steps) || !basePb.steps.length) {
           selected.ui_ready = false;
-          selected.ui_error = `缺少基础装备 playbook ${equipPb}`;
+          selected.ui_error = `缺少基础装备模板 ${equipPb}.equip`;
         } else {
-          try {
-            pbs[equipPb] = buildEquipPlaybook(selected, basePb, searchText);
-            selected.equip_playbook = equipPb;
-            selected.search_text = searchText;
-            selected.ui_ready = true;
-          } catch (e) {
-            selected.ui_ready = false;
-            selected.ui_error = String(e.message || e);
-          }
+          selected.equip_playbook = equipPb;
+          selected.search_text = searchText;
+          selected.ui_ready = true;
         }
       }
-      if (uiMap) uiMap.consumableChoice = out.consumable_choice || null;
+      if (uiMap) {
+        uiMap.consumableChoice = out.consumable_choice || null;
+        uiMap.rangedRecommendation = out;
+      }
       const rec = {
         updated: nowStr(), source: out.source, build: out.build, target,
         stance: out.stance, best,

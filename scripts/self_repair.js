@@ -114,7 +114,8 @@ function usesVisualPick(playbook) {
 
 function canonicalEquipPlaybook() {
   const base = readJson(S.DATA_UI_MAP, {}) || {};
-  return ((base.playbooks || {}).equip_ammo);
+  const ranged = ((base.playbooks || {}).ranged) || null;
+  return ranged && ranged.equip ? ranged : null;
 }
 
 /**
@@ -125,16 +126,21 @@ function canonicalEquipPlaybook() {
 function ensureCanonicalEquip(uiMap) {
   const pbs = (uiMap || {}).playbooks;
   if (!pbs || typeof pbs !== 'object' || Array.isArray(pbs)) return [false, 'missing_playbooks'];
-  const current = pbs.equip_ammo;
+  const current = pbs.ranged && pbs.ranged.equip;
   if (current && usesVisualPick(current)) return [false, 'already_safe'];
   const canonical = canonicalEquipPlaybook();
-  if (!canonical || !usesVisualPick(canonical)) return [false, 'canonical_not_safe'];
-  pbs.equip_ammo = deepCopy(canonical);
+  if (!canonical || !usesVisualPick(canonical.equip)) return [false, 'canonical_not_safe'];
+  if (!pbs.ranged) {
+    pbs.ranged = deepCopy(canonical);
+  } else {
+    pbs.ranged.equip = deepCopy(canonical.equip);
+  }
   return [true, current ? 'replaced_unsafe_non_visual' : 'restored_missing'];
 }
 
 function canonicalEquipActive(uiMap) {
-  const pb = (((uiMap || {}).playbooks || {}).equip_ammo);
+  const ranged = (((uiMap || {}).playbooks || {}).ranged) || {};
+  const pb = ranged.equip;
   return Boolean(pb) && usesVisualPick(pb);
 }
 
@@ -142,7 +148,8 @@ function archiveLegacyEquipFailure(now, state) {
   if (state.legacy_equip_failure_archived) return null;
   const fail = readJson(S.FAIL, null);
   if (!fail || typeof fail !== 'object' || Array.isArray(fail)) return null;
-  if (fail.playbook !== 'equip_ammo' || !String(fail.reason || '').includes('弹药未增加')) return null;
+  if (!['equip_ammo', 'ranged'].includes(fail.playbook) ||
+      !String(fail.reason || '').includes('弹药未增加')) return null;
   const backup = S.FAIL + '.pre-visual-pick-fix.bak';
   try {
     if (fs.existsSync(backup)) fs.unlinkSync(backup);

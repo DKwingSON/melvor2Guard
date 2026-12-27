@@ -18,6 +18,7 @@ const ROOT = path.dirname(__dirname);
 const planner = require(path.join(ROOT, 'scripts', 'planner'));
 const recipeData = require(path.join(ROOT, 'scripts', 'recipe_data'));
 const core = require(path.join(ROOT, 'scripts', 'core'));
+const skillPlaybooks = require(path.join(ROOT, 'scripts', 'skill_playbook_driver'));
 
 const GOALS = { target: 'Ranged', interrupt_unrelated: true };
 const PLANS = planner.loadPlans();
@@ -50,9 +51,45 @@ function decide(state, plans) {
   return planner.decide(state, GOALS, plans || PLANS, UI);
 }
 
+/** Map a high-level skill playbook request to the old concrete macro name for legacy assertions. */
+function legacyAction(a) {
+  if (!a) return null;
+  const stop = {
+    cutting: 'stop_woodcutting', mining: 'stop_mining', fishing: 'stop_fish',
+    cooking: 'stop_cook', smithing: 'stop_smithing', fletching: 'stop_fletching',
+    thieving: 'stop_thieving', ranged: 'flee_combat',
+  };
+  if (a.intent === 'stop') return stop[a.playbook] || a.playbook;
+  if (a.playbook === 'ranged') {
+    if (a.intent === 'equip') return 'equip_ammo';
+    if (a.item === 'Feathers') return 'hunt_Feathers';
+    return 'train_Ranged_auto';
+  }
+  if (a.playbook === 'fletching') {
+    return ({ CopperArrows: 'craft_CopperArrows', HeadlessArrows: 'craft_HeadlessArrows',
+      ArrowShaft: 'craft_ArrowShafts', NormalBow: 'craft_NormalBow' })[a.item] || 'fletching';
+  }
+  if (a.playbook === 'smithing') {
+    return ({ CopperBar: 'craft_CopperBar', CopperArrowtips: 'craft_CopperArrowtips' })[a.item] || 'smithing';
+  }
+  if (a.playbook === 'cutting') {
+    return ({ NormalLog: 'cut_NormalLog', OakLog: 'cut_OakLog', MapleLog: 'cut_MapleLog' })[a.item] ||
+      (a.item ? 'cutting' : 'cutting:auto');
+  }
+  if (a.playbook === 'mining') return a.item === 'CopperOre' ? 'mine_CopperOre' : 'mining';
+  if (a.playbook === 'fishing') {
+    return ({ RawPerch: 'fish_Perch', RawMackerel: 'fish_Mackerel' })[a.item] || 'fishing';
+  }
+  if (a.playbook === 'cooking') {
+    return ({ Perch: 'cook_Perch', Mackerel: 'cook_Mackerel', Beef: 'cook_Beef' })[a.item] || 'cooking';
+  }
+  if (a.playbook === 'thieving') return 'train_Thieving_Herbalist';
+  return a.playbook;
+}
+
 function actionOf(state, plans) {
   const d = decide(state, plans);
-  return [d.mode, (d.action || {}).playbook ?? null];
+  return [d.mode, legacyAction(d.action)];
 }
 
 function levelGoals(fallback, target = 'Ranged', targetLevel = 60) {
@@ -99,20 +136,33 @@ function test_plan_integrity() {
     }
   }
   const tr = PLANS.skills.Ranged.train;
-  assert.equal(tr.playbook, 'train_Ranged_auto', 'train must use data-driven playbook');
+  assert.equal(tr.playbook, 'ranged', 'range training must use the skill-level dynamic playbook');
   assert.ok(!tr.tiers, 'hardcoded monster tiers must be removed');
   assert.ok(PBS[tr.playbook]);
+  assert.deepEqual(Object.keys(PBS).sort(),
+    ['cooking', 'cutting', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
+    'ui_map.playbooks must contain only skill-level playbooks');
   for (const [name, pb] of Object.entries(PBS)) {
-    if (pb._dynamic) continue; // generated at runtime from official game data
-    assert.ok(pb.steps && pb.steps.length, `empty playbook ${name}`);
-    for (const st of pb.steps) {
-      if (['click', 'move', 'wheel', 'longpress'].includes(st.op)) {
-        const [x, y] = st.xy;
-        assert.ok(x >= 0 && x <= 1920 && y >= 0 && y <= 1080,
-          `${name} step out of screen: ${JSON.stringify(st)}`);
+    assert.ok(pb.handler && pb.skill, `skill playbook ${name} needs handler + skill`);
+    const sets = [];
+    for (const [key, entry] of Object.entries(pb.actions || {})) {
+      assert.ok(Array.isArray(entry.steps) && entry.steps.length,
+        `${name}.${key} has empty steps`);
+      sets.push([`${name}.${key}`, entry.steps]);
+    }
+    if (pb.stop) sets.push([`${name}.stop`, pb.stop.steps || []]);
+    if (pb.equip) sets.push([`${name}.equip`, pb.equip.steps || []]);
+    assert.ok(sets.length, `skill playbook ${name} has no action/stop/equip templates`);
+    for (const [label, steps] of sets) {
+      assert.ok(Array.isArray(steps) && steps.length, `${label} has empty steps`);
+      for (const st of steps) {
+        if (['click', 'move', 'wheel', 'longpress'].includes(st.op)) {
+          const [x, y] = st.xy;
+          assert.ok(x >= 0 && x <= 1920 && y >= 0 && y <= 1080,
+            `${label} step out of screen: ${JSON.stringify(st)}`);
+        }
       }
     }
-    if (pb.expect_idle) assert.ok(pb.steps && pb.steps.length, name);
   }
 }
 
@@ -252,14 +302,14 @@ function test_no_blocked_anywhere() {
     const d = decide(st);
     assert.ok(['idle_action', 'busy_ok'].includes(d.mode),
       JSON.stringify({ k, mode: d.mode, message: d.message }));
-    assert.ok(d.action && PBS[d.action.playbook], JSON.stringify({ k, action: d.action }));
+  assert.ok(d.action && PBS[d.action.playbook], JSON.stringify({ k, action: d.action }));
   }
   // bow missing and no logs: woodcutting first, never blocked
   const st = baseState({ bank: { NormalBow: 0, OakBow: 0, NormalLog: 0 }, quiver: 300 });
   for (const g of Object.values(st.equipment)) delete g.Weapon;
   delete st.equipment_counts.Equipment.Weapon;
   let d = decide(st);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_NormalLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_NormalLog', JSON.stringify(d));
   // food missing: cook if raw exists, fish otherwise
   let s2 = baseState({ bank: { Perch: 0, RawPerch: 50 }, quiver: 300 });
   assert.deepEqual(actionOf(s2), ['idle_action', 'cook_Perch']);
@@ -276,7 +326,7 @@ function test_ammo_guard_flees_only_while_fighting() {
   const st = baseState({ bank: { CopperArrows: 0 }, quiver: 150 });
   st.active = { entity: 'Combat', action: 'Hobgolbin' };
   let d = decide(st);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'flee_combat', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'flee_combat', JSON.stringify(d));
   // same ammo, idle: goes crafting instead of fleeing
   st.active = { entity: '', action: '' };
   assert.deepEqual(actionOf(st), ['idle_action', 'craft_CopperArrows']);
@@ -290,8 +340,8 @@ function test_preferred_monster_switch() {
   const st = baseState();
   st.active = { entity: 'Combat', action: 'Hobgolbin' };
   let d = planner.decide(st, GOALS, PLANS, UI, pref);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'flee_combat', JSON.stringify(d));
-  assert.equal(d.action.then.playbook, 'train_Ranged_auto');
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'flee_combat', JSON.stringify(d));
+  assert.equal(legacyAction(d.action.then), 'train_Ranged_auto');
   // Save uses the display name with spaces; normalized match must avoid loops.
   st.active = { entity: 'Combat', action: 'Jack O Lantern' };
   d = planner.decide(st, GOALS, PLANS, UI, pref);
@@ -303,8 +353,9 @@ function test_preferred_monster_switch() {
 
 function test_goal_chain_specs_and_progress() {
   const st = baseState();
-  let [fb, err] = planner.buildFallback(['playbook:cut_NormalLog'], st, PLANS, UI);
-  assert.ok(err === null && fb.type === 'playbook' && fb.playbook === 'cut_NormalLog', JSON.stringify(fb));
+  let [fb, err] = planner.buildFallback(['playbook:cutting:NormalLog'], st, PLANS, UI);
+  assert.ok(err === null && fb.type === 'playbook' && fb.playbook === 'cutting' &&
+    fb.item === 'NormalLog', JSON.stringify(fb));
   // a leveling requirement without a fallback task must be rejected
   [, err] = planner.buildFallback([], st, PLANS, UI);
   assert.ok(err, 'missing fallback must be rejected');
@@ -312,15 +363,17 @@ function test_goal_chain_specs_and_progress() {
   [, err] = planner.buildFallback(['skill:Fletching:40'], st, PLANS, UI);
   assert.ok(err, 'skill fallback without terminal task must be rejected');
   // chain: another skill to a level, then a terminal task
-  [fb, err] = planner.buildFallback(['skill:Fletching:40', 'playbook:cut_NormalLog'], st, PLANS, UI);
+  [fb, err] = planner.buildFallback(['skill:Fletching:40', 'playbook:cutting:NormalLog'], st, PLANS, UI);
   assert.ok(err === null && fb.type === 'skill' && fb.target === 'Fletching', JSON.stringify(fb));
-  assert.ok(fb.fallback.type === 'playbook' && fb.fallback.playbook === 'cut_NormalLog');
+  assert.ok(fb.fallback.type === 'playbook' && fb.fallback.playbook === 'cutting' &&
+    fb.fallback.item === 'NormalLog');
   // supply maintenance fallback
   [fb, err] = planner.buildFallback(['supply:Ranged:arrows'], st, PLANS, UI);
   assert.ok(err === null && fb.type === 'supply' && fb.rule === 'arrows', JSON.stringify(fb));
   for (const bad of [['playbook:nope'], ['supply:Ranged:nope'],
-    ['skill:Nope:40', 'playbook:cut_NormalLog'],
-    ['playbook:cut_NormalLog', 'supply:Ranged:arrows']]) {
+    ['skill:Nope:40', 'playbook:cutting:NormalLog'],
+    ['playbook:cutting:UnknownItem'],
+    ['playbook:cutting:NormalLog', 'supply:Ranged:arrows']]) {
     [, err] = planner.buildFallback(bad, st, PLANS, UI);
     assert.ok(err, JSON.stringify(bad));
   }
@@ -335,17 +388,17 @@ function test_goal_chain_specs_and_progress() {
 
 function test_target_level_switches_to_playbook_fallback() {
   const goals = levelGoals({
-    type: 'playbook', playbook: 'cut_NormalLog', label: '持续砍普通树',
+    type: 'playbook', playbook: 'cutting', item: 'NormalLog', label: '持续砍普通树',
   });
   const st = baseState();
   st.skills.Ranged = { level: 59, xp: 1.0 };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'train_Ranged_auto', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Ranged_auto', JSON.stringify(d));
   assert.ok(d.goal.stage === 'skill' && d.goal.percent !== null, JSON.stringify(d.goal));
 
   st.skills.Ranged = { level: 60, xp: 2.0 };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_NormalLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_NormalLog', JSON.stringify(d));
   assert.ok(d.target === '' && d.goal.stage === 'playbook', JSON.stringify(d.goal));
   assert.equal(d.goal.completed[0].target, 'Ranged');
 
@@ -355,33 +408,33 @@ function test_target_level_switches_to_playbook_fallback() {
 }
 
 function test_target_level_stops_running_training() {
-  const goals = levelGoals({ type: 'playbook', playbook: 'cut_NormalLog' });
+  const goals = levelGoals({ type: 'playbook', playbook: 'cutting', item: 'NormalLog' });
   const st = baseState();
   st.skills.Ranged = { level: 60, xp: 2.0 };
   st.active = { entity: 'Combat', action: 'Jack O Lantern' };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'flee_combat', JSON.stringify(d));
-  assert.equal(d.pending.playbook, 'cut_NormalLog');
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'flee_combat', JSON.stringify(d));
+  assert.equal(legacyAction(d.pending), 'cut_NormalLog');
   st.active = { entity: '', action: '' };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_NormalLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_NormalLog', JSON.stringify(d));
 }
 
 function test_fallback_skill_chain() {
   const goals = levelGoals({
     type: 'skill', target: 'Fletching', target_level: 30,
-    fallback: { type: 'playbook', playbook: 'cut_NormalLog' },
+    fallback: { type: 'playbook', playbook: 'cutting', item: 'NormalLog' },
   });
   const st = baseState();
   st.skills.Ranged = { level: 60, xp: 2.0 };
   st.skills.Fletching = { level: 10, xp: 0.0 };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'craft_HeadlessArrows', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'craft_HeadlessArrows', JSON.stringify(d));
   assert.ok(d.target === 'Fletching' && d.goal.is_fallback, JSON.stringify(d.goal));
 
   st.skills.Fletching = { level: 30, xp: 0.0 };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_NormalLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_NormalLog', JSON.stringify(d));
 }
 
 function test_supply_fallback() {
@@ -395,26 +448,26 @@ function test_supply_fallback() {
   st = baseState({ bank: { CopperArrows: 0 }, quiver: 150 });
   st.skills.Ranged = { level: 60, xp: 2.0 };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'craft_CopperArrows', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'craft_CopperArrows', JSON.stringify(d));
   st.active = { entity: 'Fletching', action: 'Copper Arrows' };
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'busy_ok' && d.message.includes('正在补齐'), JSON.stringify(d));
   st.active = { entity: 'Fletching', action: 'Copper Arrows' };
   st.equipment_counts.Equipment.Ammo = 300;
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'stop_fletching', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_fletching', JSON.stringify(d));
 }
 
 function test_thieving_plan_trains_and_falls_back_to_maple() {
   const goals = {
     target: 'Thieving', target_level: 60, start_level: 41, start_xp: 41511.81,
-    fallback: { type: 'playbook', playbook: 'cut_MapleLog', label: '砍枫树' },
+    fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog', label: '砍枫树' },
     interrupt_unrelated: false,
   };
   let st = baseState();
   st.skills.Thieving = { level: 41, xp: 41511.81 };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'train_Thieving_Herbalist',
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_Herbalist',
     JSON.stringify(d));
   assert.equal(d.goal.target, 'Thieving');
   assert.equal(d.goal.target_level, 60);
@@ -427,19 +480,19 @@ function test_thieving_plan_trains_and_falls_back_to_maple() {
   st = baseState({ bank: { Perch: 0 } });
   st.skills.Thieving = { level: 41, xp: 41511.81 };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cook_Perch', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cook_Perch', JSON.stringify(d));
 
   // Target reached while still pickpocketing → stop first, then run the Maple fallback.
   st = baseState();
   st.skills.Thieving = { level: 60, xp: 2.0 };
   st.active = { entity: 'Thieving', action: 'Herbalist' };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'stop_thieving', JSON.stringify(d));
-  assert.equal(d.pending.playbook, 'cut_MapleLog');
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_thieving', JSON.stringify(d));
+  assert.equal(legacyAction(d.pending), 'cut_MapleLog');
 
   st.active = { entity: '', action: '' };
   d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_MapleLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_MapleLog', JSON.stringify(d));
   assert.equal(d.goal.stage, 'playbook');
 
   st.active = { entity: 'Woodcutting', action: 'Maple Tree' };
@@ -451,7 +504,7 @@ function test_legacy_goal_still_trains_without_level() {
   const st = baseState();
   st.skills.Ranged = { level: 60, xp: 2.0 };
   let d = planner.decide(st, GOALS, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'train_Ranged_auto', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Ranged_auto', JSON.stringify(d));
   assert.ok(d.goal.stage === 'skill' && (d.goal.target_level === null), JSON.stringify(d.goal));
   // legacy/corrupt goal without fallback reaching its level is an explicit error,
   // never silent idle and never a loop
@@ -539,8 +592,74 @@ function test_legacy_windows_scheduler_removed() {
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'scheduler.js')));
 }
 
+function test_skill_playbook_resolution_engine() {
+  const st = baseState();
+  st.skills.Woodcutting = { level: 64, xp: 0 };
+  let pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'produce', item: 'MapleLog' }, st);
+  assert.equal(pb.expect_entity, 'Woodcutting');
+  assert.deepEqual(pb.match, ['Maple Tree']);
+  assert.ok(pb.steps.some(s => s.op === 'click' && s.xy[0] === 321 && s.xy[1] === 865),
+    'cutting:MapleLog must resolve to the calibrated Maple click');
+
+  // Training selection is data-driven from skill_actions.json and the save level.
+  pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'train' }, st);
+  assert.deepEqual(pb.match, ['Maple Tree'], 'lv64 should pick the calibrated highest XP/h tree');
+  st.skills.Woodcutting.level = 10;
+  pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'train' }, st);
+  assert.deepEqual(pb.match, ['Oak Tree'], 'lv10 cannot use Maple (lv45) and picks Oak');
+  pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'stop' }, st);
+  assert.equal(pb.expect_idle, true);
+
+  st.skills.Thieving = { level: 42, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Thieving');
+  assert.deepEqual(pb.match, ['Herbalist']);
+  assert.equal(skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, st).expect_idle, true);
+
+  pb = skillPlaybooks.resolve(UI, 'cooking', { intent: 'produce', item: 'Beef' }, st);
+  assert.deepEqual(pb.match, ['Beef']);
+  pb = skillPlaybooks.resolve(UI, 'fishing', { intent: 'produce', item: 'RawMackerel' }, st);
+  assert.deepEqual(pb.match, ['Windswept']);
+  pb = skillPlaybooks.resolve(UI, 'fletching', { intent: 'produce', item: 'CopperArrows' }, st);
+  assert.deepEqual(pb.match, ['Copper Arrows']);
+  pb = skillPlaybooks.resolve(UI, 'smithing', { intent: 'produce', item: 'CopperArrowtips' }, st);
+  assert.deepEqual(pb.match, ['Copper Arrowtip']);
+
+  pb = skillPlaybooks.resolve(UI, 'ranged', { intent: 'produce', item: 'Feathers' }, st);
+  assert.equal(pb.expect_entity, 'Combat');
+  assert.deepEqual(pb.match, ['Chicken']);
+  assert.equal(skillPlaybooks.resolve(UI, 'ranged', { intent: 'stop' }, st).expect_idle, true);
+
+  const uiEquip = structuredClone(UI);
+  uiEquip.consumableChoice = {
+    target: 'Ranged', slot: 'Ammo',
+    selected: {
+      item: 'IronArrows', name: 'Iron Arrows', xp_per_hour: 9768,
+      ammo_per_hour: 1012.1, monster_name: 'Jack O Lantern',
+      ui_ready: true, requires_equip: true,
+    },
+    icon_ready: true,
+  };
+  const equipPb = skillPlaybooks.resolve(uiEquip, 'ranged', { intent: 'equip', item: 'IronArrows' }, st);
+  assert.equal(equipPb.expect_ammo, true);
+  assert.equal(equipPb.expect_item, 'IronArrows');
+  assert.ok(equipPb.steps.some(s => s.op === 'pick_icon' && s.item === 'IronArrows'));
+  assert.ok(equipPb.steps.some(s => s.op === 'type' && s.text === '铁制箭'));
+
+  // Planner exposes the skill-level request; concrete steps are resolved later.
+  const goals = {
+    target: 'Thieving', target_level: 60, start_level: 41, start_xp: 41511.81,
+    fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog' },
+    interrupt_unrelated: false,
+  };
+  st.skills.Thieving = { level: 41, xp: 41511.81 };
+  const d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'thieving');
+  assert.equal(d.action.intent, 'train');
+}
+
 function test_equip_ammo_uses_official_icon_selection() {
-  const pb = PBS.equip_ammo;
+  const pb = PBS.ranged.equip;
   const ops = pb.steps.map(s => s.op);
   assert.ok(ops.includes('pick_icon'), 'equip_ammo must identify the result with the official item icon');
   assert.ok(!ops.includes('pick_blue'), 'the production path must not rely on blue-pixel heuristics');
@@ -581,7 +700,7 @@ function test_self_repair_restores_icon_equip_and_records_capture_failure() {
       reason: '执行异常 Error: pick_icon_cell: 未识别到官方图标 IronArrows scores=[0.1, 0] best=0.1 < 0.8',
     }), 'utf8');
     const staleUi = structuredClone(UI);
-    staleUi.playbooks.equip_ammo = {
+    staleUi.playbooks.ranged.equip = {
       label: 'unsafe legacy blue-pixel fallback',
       steps: [
         { op: 'type', text: '铜制箭', wait: 1.2 },
@@ -589,7 +708,7 @@ function test_self_repair_restores_icon_equip_and_records_capture_failure() {
       ],
     };
     const result = selfRepair.preflight(staleUi, '2026-12-27 23:40:00');
-    assert.deepEqual(staleUi.playbooks.equip_ammo, UI.playbooks.equip_ammo);
+    assert.deepEqual(staleUi.playbooks.ranged.equip, UI.playbooks.ranged.equip);
     const kinds = result.repairs.map(r => r.kind);
     assert.ok(kinds.includes('equip_ammo_visual_pick'), JSON.stringify(result));
     assert.ok(!kinds.includes('pick_icon_capture'), 'capture failures are not auto-fixed by a blind fallback');
@@ -736,7 +855,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   const search = driver.searchTextForItem('IronArrows');
   assert.equal(search, '铁制箭');
   const ui = structuredClone(UI);
-  const pb = driver.buildEquipPlaybook(selected, ui.playbooks.equip_ammo, search);
+  const pb = driver.buildEquipPlaybook(selected, ui.playbooks.ranged.equip, search);
   assert.equal(pb.expect_ammo, true);
   assert.equal(pb.expect_item, 'IronArrows');
   assert.equal(pb._dynamic_equip, true);
@@ -747,7 +866,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   assert.ok(!pb.steps.some(s => s.op === 'pick_blue'));
   assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy &&
     s.xy[0] === 265 && s.xy[1] === 260), 'dynamic selection must not click the first result blindly');
-  ui.playbooks.equip_ammo = pb;
+  ui.playbooks.ranged.equip = pb;
   ui.consumableChoice = {
     target: 'Ranged', slot: 'Ammo', required_ammo_type: 'Arrows', ammo_min: 200,
     preferred: selected, selected, candidates: [selected],
@@ -764,7 +883,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   const beforeEquipment = structuredClone(st.equipment.Equipment);
   let d = planner.decide(st, GOALS, PLANS, ui);
   assert.equal(d.mode, 'idle_action', JSON.stringify(d));
-  assert.equal(d.action.playbook, 'equip_ammo');
+  assert.equal(legacyAction(d.action), 'equip_ammo');
   assert.ok(d.action.why.includes('IronArrows') && d.action.why.includes('XP/h'), d.action.why);
   assert.equal(d.ammo.selected_item, 'IronArrows');
   assert.deepEqual(st.equipment.Equipment, beforeEquipment, 'planner decisions must not mutate equipment');
@@ -773,7 +892,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   st.active = { entity: 'Combat', action: 'Jack O Lantern' };
   d = planner.decide(st, GOALS, PLANS, ui);
   assert.equal(d.mode, 'idle_action', JSON.stringify(d));
-  assert.equal(d.action.playbook, 'flee_combat');
+  assert.equal(legacyAction(d.action), 'flee_combat');
   assert.ok(d.action.why.includes('IronArrows'), d.action.why);
   assert.ok(d.action.why.includes('非消耗装备保持不变'));
 
@@ -784,7 +903,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   st.equipment_counts.Equipment.Ammo = 300;
   d = planner.decide(st, GOALS, PLANS, ui);
   assert.equal(d.mode, 'idle_action', JSON.stringify(d));
-  assert.equal(d.action.playbook, 'train_Ranged_auto');
+  assert.equal(legacyAction(d.action), 'train_Ranged_auto');
 
   // A missing official icon/template is a safe block, never a guessed click.
   const uiNoIcon = structuredClone(ui);
@@ -1063,16 +1182,16 @@ function test_tick_catches_action_exception_and_persists_error_state() {
     assert.equal(rc, 1);
     const status = runner.readJson(runner.STATUS) || {};
     assert.equal(status.last_result.ok, false);
-    assert.equal(status.last_result.playbook, 'equip_ammo');
+    assert.equal(status.last_result.playbook, 'ranged');
     assert.equal(status.last_error.type, 'RuntimeError');
     assert.ok(status.last_error.message.includes('simulated action failure'));
     const fail = runner.readJson(runner.FAIL) || {};
     assert.equal(fail.count, 1);
-    assert.equal(fail.playbook, 'equip_ammo');
+    assert.equal(fail.playbook, 'ranged');
     const events = fs.readFileSync(runner.LOG, 'utf8').split('\n')
       .filter(l => l.trim()).map(l => JSON.parse(l));
-    assert.ok(events.some(e => e.event === 'action_error' && e.playbook === 'equip_ammo'));
-    assert.ok(fs.readFileSync(runner.HISTORY, 'utf8').includes('FAIL equip_ammo'));
+    assert.ok(events.some(e => e.event === 'action_error' && e.playbook === 'ranged'));
+    assert.ok(fs.readFileSync(runner.HISTORY, 'utf8').includes('FAIL ranged'));
   } finally {
     for (const n of names) runner[n] = saved[n];
     runner.runPlaybook = oldRun;
@@ -1165,6 +1284,7 @@ const TESTS = {
   test_self_repair_archives_one_time_legacy_equip_failure,
   test_self_repair_records_unknown_error_without_blind_reset,
   test_self_repair_restores_icon_equip_and_records_capture_failure,
+  test_skill_playbook_resolution_engine,
   test_supply_fallback,
   test_target_level_stops_running_training,
   test_target_level_switches_to_playbook_fallback,

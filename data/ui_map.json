@@ -1,1071 +1,1105 @@
 {
-  "_comment": "UI playbooks: ordered background click/wheel steps. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7 (see references/ui-playbook.md). expect_entity = ActiveEntityName after start; match = substrings expected in ActiveActionName. train_Ranged_auto is _dynamic: generated at runtime from melvor2.com game data + save state by scripts/game_data_driver.js. equip_ammo is also regenerated at runtime for the greedy consumable choice using official item icons; the base playbook is the safe CopperArrows fallback.",
+  "_comment": "Skill-level playbooks only. One playbook per skill (cutting/mining/fishing/cooking/smithing/fletching/thieving/ranged); concrete UI action templates, stop steps and equip templates live inside each skill entry and are resolved at runtime by scripts/skill_playbook_driver.js from official skill_actions.json + save state. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7.",
   "playbooks": {
-    "craft_CopperBar": {
-      "label": "锻造·冶炼·铜锭",
-      "expect_entity": "Smithing",
-      "match": [
-        "Copper Bar"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            664
+    "cutting": {
+      "label": "伐木（技能级 playbook）",
+      "skill": "Woodcutting",
+      "expect_entity": "Woodcutting",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "NormalTree": {
+          "label": "普通树（NormalLog）",
+          "item": "NormalLog",
+          "match": [
+            "Normal Tree"
           ],
-          "wait": 1.0
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                504
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                321,
+                306
+              ],
+              "wait": 0.4
+            }
+          ]
         },
-        {
-          "op": "click",
-          "xy": [
-            290,
-            203
+        "OakTree": {
+          "label": "橡树（OakLog）",
+          "item": "OakLog",
+          "match": [
+            "Oak Tree"
           ],
-          "wait": 1.0
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                504
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                321,
+                492
+              ],
+              "wait": 0.4
+            }
+          ]
         },
-        {
-          "op": "move",
-          "xy": [
-            800,
-            600
+        "MapleTree": {
+          "label": "枫树（MapleLog）",
+          "item": "MapleLog",
+          "match": [
+            "Maple Tree"
           ],
-          "wait": 0.1
-        },
-        {
-          "op": "wheel",
-          "xy": [
-            800,
-            600
-          ],
-          "notches": 20,
-          "gap": 0.04,
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            640,
-            385
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                504
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                321,
+                865
+              ],
+              "wait": 0.4
+            }
+          ]
         }
-      ]
-    },
-    "craft_CopperArrowtips": {
-      "label": "锻造·铜制装备·部件·铜制箭头",
-      "expect_entity": "Smithing",
-      "match": [
-        "Copper Arrowtip"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            664
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            290,
-            275
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "move",
-          "xy": [
-            800,
-            600
-          ],
-          "wait": 0.1
-        },
-        {
-          "op": "wheel",
-          "xy": [
-            800,
-            600
-          ],
-          "notches": 20,
-          "gap": 0.04,
-          "wait": 0.3
-        },
-        {
-          "op": "wheel",
-          "xy": [
-            800,
-            600
-          ],
-          "notches": -6,
-          "gap": 0.1,
-          "wait": 0.5
-        },
-        {
-          "op": "click",
-          "xy": [
-            630,
-            945
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "craft_ArrowShafts": {
-      "label": "弓匠·箭矢·箭杆",
-      "expect_entity": "Fletching",
-      "match": [
-        "Arrow Shaft"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            696
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            340,
-            195
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            600,
-            160
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "craft_HeadlessArrows": {
-      "label": "弓匠·箭矢·无头箭",
-      "expect_entity": "Fletching",
-      "match": [
-        "Headless Arrow"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            696
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            340,
-            195
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            860,
-            160
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "craft_CopperArrows": {
-      "label": "弓匠·箭矢·铜制箭矢",
-      "expect_entity": "Fletching",
-      "match": [
-        "Copper Arrows"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            696
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            340,
-            195
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            860,
-            285
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "cook_Perch": {
-      "label": "烹饪·鲈鱼（生鲈鱼→鲈鱼）",
-      "expect_entity": "Cooking",
-      "match": [
-        "Perch"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            600
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            940,
-            415
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "cook_Mackerel": {
-      "label": "烹饪·鲭鱼（生鲭鱼→鲭鱼）",
-      "expect_entity": "Cooking",
-      "match": [
-        "Mackerel"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            600
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            940,
-            503
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "cook_Beef": {
-      "label": "烹饪·牛肉（生牛肉→牛肉）",
-      "expect_entity": "Cooking",
-      "match": [
-        "Beef"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            600
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            640,
-            320
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "stop_cook": {
-      "label": "停止烹饪（烹饪页 制作中 红色停止按钮）",
-      "expect_entity": "",
-      "match": [],
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            600
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1672,
-            881
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "fish_Perch": {
-      "label": "钓鱼·莱姆沃尔码头（生鲈鱼 100%）",
-      "expect_entity": "Fishing",
-      "match": [
-        "Dock"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            568
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            960,
-            150
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            1560,
-            725
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "fish_Mackerel": {
-      "label": "钓鱼·风啸海岸（生鲭鱼 100%）",
-      "expect_entity": "Fishing",
-      "match": [
-        "Windswept"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            568
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            1227,
-            150
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            1560,
-            725
-          ],
-          "wait": 0.3
-        }
-      ]
-    },
-    "stop_fish": {
-      "label": "停止钓鱼（钓鱼页 停止钓鱼 红色按钮）",
-      "expect_entity": "",
-      "match": [],
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            568
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1520,
-            728
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "stop_craft": {
-      "label": "停止当前制作（制作中面板的红色停止按钮）",
-      "expect_entity": "",
-      "match": [],
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            1676,
-            732
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "stop_smithing": {
-      "label": "锻造页·停止制作（先切到锻造页，再点制作中面板红色停止）",
-      "expect_entity": "",
-      "match": [],
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            664
-          ],
-          "wait": 0.9
-        },
-        {
-          "op": "click",
-          "xy": [
-            1676,
-            732
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "stop_fletching": {
-      "label": "弓匠页·停止制作（先切到弓匠页，再点制作中面板红色停止）",
-      "expect_entity": "",
-      "match": [],
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            696
-          ],
-          "wait": 0.9
-        },
-        {
-          "op": "click",
-          "xy": [
-            1676,
-            732
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "equip_ammo": {
-      "label": "银行搜索铜制箭→官方图标识别 CopperArrows→全部→装备至：弹药（装入箭袋）",
-      "expect_ammo": true,
-      "expect_item": "CopperArrows",
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            244
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            497,
-            40
-          ],
-          "wait": 1.2
-        },
-        {
-          "op": "click",
-          "xy": [
-            255,
-            160
-          ],
-          "wait": 0.7
-        },
-        {
-          "op": "click",
-          "xy": [
-            1295,
-            99
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1170,
-            100
-          ],
-          "wait": 0.5
-        },
-        {
-          "op": "type",
-          "text": "铜制箭",
-          "gap": 0.1,
-          "wait": 1.2
-        },
-        {
-          "op": "pick_icon",
-          "item": "CopperArrows",
-          "boxes": [
-            [
-              222,
-              225,
-              308,
-              295
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              504
             ],
-            [
-              308,
-              225,
-              388,
-              295
-            ]
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "bank_equip_all",
-          "region": [
-            1835,
-            300,
-            1890,
-            760
-          ],
-          "equip_dx": -311,
-          "equip_dy": 58,
-          "button_wait": 0.4,
-          "wait": 0.9
-        },
-        {
-          "op": "click",
-          "xy": [
-            1295,
-            99
-          ],
-          "wait": 0.4
-        },
-        {
-          "op": "click",
-          "xy": [
-            45,
-            244
-          ],
-          "wait": 1.0
-        }
-      ]
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1700,
+              928
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "伐木页·停止砍伐（右侧进行中面板红色按钮）"
+      }
     },
-    "flee_combat": {
-      "label": "战斗中脱离：点底部红色 逃离战斗",
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            244
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1513,
-            983
-          ],
-          "wait": 0.5
-        }
-      ]
-    },
-    "hunt_Feathers": {
-      "label": "远程·自动开战：腐化农田→巨型鸡 lv7（50% 掉 40-70 羽毛）",
-      "expect_entity": "Combat",
-      "match": [
-        "Chicken"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            244
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.15
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.15
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.15
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.15
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.15
-        },
-        {
-          "op": "click",
-          "xy": [
-            795,
-            988
-          ],
-          "wait": 0.4
-        },
-        {
-          "op": "click",
-          "xy": [
-            1160,
-            995
-          ],
-          "wait": 1.2
-        },
-        {
-          "op": "click",
-          "xy": [
-            915,
-            148
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            480,
-            415
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1702,
-            536
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "cut_NormalLog": {
-      "label": "伐木·普通树（NormalLog；原木→箭杆/普通弓原料）",
-      "expect_entity": "Woodcutting",
-      "match": [
-        "Normal Tree"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            504
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            321,
-            306
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "cut_OakLog": {
-      "label": "伐木·橡树（OakLog，备用；弓用普通原木）",
-      "expect_entity": "Woodcutting",
-      "match": [
-        "Oak Tree"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            504
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            321,
-            492
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "cut_MapleLog": {
-      "label": "伐木·枫树（MapleLog）",
-      "expect_entity": "Woodcutting",
-      "match": [
-        "Maple Tree"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            504
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            321,
-            865
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "stop_woodcutting": {
-      "label": "伐木页·停止砍伐（右侧进行中面板红色按钮）",
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            504
-          ],
-          "wait": 0.9
-        },
-        {
-          "op": "click",
-          "xy": [
-            1700,
-            928
-          ],
-          "wait": 0.4
-        }
-      ]
-    },
-    "mine_CopperOre": {
-      "label": "采矿·铜矿石（CopperOre；熔铜锭→铜制箭头）",
+    "mining": {
+      "label": "采矿（技能级 playbook）",
+      "skill": "Mining",
       "expect_entity": "Mining",
-      "match": [
-        "Copper Ore"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            632
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "CopperOre": {
+          "label": "铜矿石（CopperOre）",
+          "item": "CopperOre",
+          "match": [
+            "Copper Ore"
           ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            897,
-            539
-          ],
-          "wait": 0.4
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                632
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                897,
+                539
+              ],
+              "wait": 0.4
+            }
+          ]
         }
-      ]
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              632
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1695,
+              882
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "采矿页·停止采矿（右侧进行中面板红色按钮）"
+      }
     },
-    "stop_mining": {
-      "label": "采矿页·停止采矿（右侧进行中面板红色按钮）",
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            632
+    "fishing": {
+      "label": "钓鱼（技能级 playbook）",
+      "skill": "Fishing",
+      "expect_entity": "Fishing",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "DockWaters": {
+          "label": "莱姆沃尔码头（RawPerch）",
+          "item": "RawPerch",
+          "match": [
+            "Dock"
           ],
-          "wait": 0.9
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                568
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                960,
+                150
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1560,
+                725
+              ],
+              "wait": 0.3
+            }
+          ]
         },
-        {
-          "op": "click",
-          "xy": [
-            1695,
-            882
+        "WindsweptShores": {
+          "label": "风啸海岸（RawMackerel）",
+          "item": "RawMackerel",
+          "match": [
+            "Windswept"
           ],
-          "wait": 0.4
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                568
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1227,
+                150
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1560,
+                725
+              ],
+              "wait": 0.3
+            }
+          ]
         }
-      ]
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              568
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1520,
+              728
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "停止钓鱼（钓鱼页 停止钓鱼 红色按钮）"
+      }
     },
-    "craft_NormalBow": {
-      "label": "弓匠·弓·普通弓（2 普通原木 + 1 弓弦）",
+    "cooking": {
+      "label": "烹饪（技能级 playbook）",
+      "skill": "Cooking",
+      "expect_entity": "Cooking",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "Perch": {
+          "label": "鲈鱼（Perch）",
+          "item": "Perch",
+          "match": [
+            "Perch"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                600
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                940,
+                415
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "Mackerel": {
+          "label": "鲭鱼（Mackerel）",
+          "item": "Mackerel",
+          "match": [
+            "Mackerel"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                600
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                940,
+                503
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "Beef": {
+          "label": "牛肉（Beef）",
+          "item": "Beef",
+          "match": [
+            "Beef"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                600
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                640,
+                320
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              600
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1672,
+              881
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "停止烹饪（烹饪页 制作中 红色停止按钮）"
+      }
+    },
+    "smithing": {
+      "label": "锻造（技能级 playbook）",
+      "skill": "Smithing",
+      "expect_entity": "Smithing",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "CopperBar": {
+          "label": "铜锭（CopperBar）",
+          "item": "CopperBar",
+          "match": [
+            "Copper Bar"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                664
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                290,
+                203
+              ],
+              "wait": 1
+            },
+            {
+              "op": "move",
+              "xy": [
+                800,
+                600
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                800,
+                600
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                640,
+                385
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "CopperArrowtips": {
+          "label": "铜制箭头（CopperArrowtips）",
+          "item": "CopperArrowtips",
+          "match": [
+            "Copper Arrowtip"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                664
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                290,
+                275
+              ],
+              "wait": 1
+            },
+            {
+              "op": "move",
+              "xy": [
+                800,
+                600
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                800,
+                600
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.3
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                800,
+                600
+              ],
+              "notches": -6,
+              "gap": 0.1,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                630,
+                945
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              664
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1676,
+              732
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "锻造页·停止制作（先切到锻造页，再点制作中面板红色停止）"
+      }
+    },
+    "fletching": {
+      "label": "弓匠（技能级 playbook）",
+      "skill": "Fletching",
       "expect_entity": "Fletching",
-      "match": [
-        "Normal Bow"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            696
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "ArrowShaft": {
+          "label": "箭杆（ArrowShaft）",
+          "item": "ArrowShaft",
+          "match": [
+            "Arrow Shaft"
           ],
-          "wait": 1.0
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                696
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                195
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                600,
+                160
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
         },
-        {
-          "op": "click",
-          "xy": [
-            283,
-            128
+        "HeadlessArrows": {
+          "label": "无头箭（HeadlessArrows）",
+          "item": "HeadlessArrows",
+          "match": [
+            "Headless Arrow"
           ],
-          "wait": 1.0
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                696
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                195
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                860,
+                160
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
         },
-        {
-          "op": "click",
-          "xy": [
-            587,
-            187
+        "CopperArrows": {
+          "label": "铜制箭矢（CopperArrows）",
+          "item": "CopperArrows",
+          "match": [
+            "Copper Arrows"
           ],
-          "wait": 0.8
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                696
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                195
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                860,
+                285
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
         },
-        {
-          "op": "click",
-          "xy": [
-            1315,
-            983
+        "NormalBow": {
+          "label": "普通弓（NormalBow）",
+          "item": "NormalBow",
+          "match": [
+            "Normal Bow"
           ],
-          "wait": 0.3
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                696
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                283,
+                128
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                587,
+                187
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
         }
-      ]
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              696
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1676,
+              732
+            ],
+            "wait": 0.4
+          }
+        ],
+        "label": "弓匠页·停止制作（先切到弓匠页，再点制作中面板红色停止）"
+      }
     },
-    "train_Thieving_Herbalist": {
-      "label": "扒窃·农贸集市·草药师（开始前自动进食补血）",
+    "thieving": {
+      "label": "扒窃（技能级 playbook）",
+      "skill": "Thieving",
       "expect_entity": "Thieving",
-      "match": [
-        "Herbalist"
-      ],
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            920
+      "handler": "thieving",
+      "_dynamic": true,
+      "actions": {
+        "Herbalist": {
+          "label": "农贸集市·草药师",
+          "item": null,
+          "match": [
+            "Herbalist"
           ],
-          "wait": 1.2
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            1421,
-            96
-          ],
-          "wait": 0.3
-        },
-        {
-          "op": "click",
-          "xy": [
-            340,
-            108
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1197,
-            382
-          ],
-          "wait": 1.5
-        },
-        {
-          "op": "click",
-          "xy": [
-            493,
-            592
-          ],
-          "wait": 0.6
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1197,
+                382
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                493,
+                592
+              ],
+              "wait": 0.6
+            }
+          ]
         }
-      ]
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              920
+            ],
+            "wait": 1
+          },
+          {
+            "op": "click",
+            "xy": [
+              340,
+              108
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1197,
+              382
+            ],
+            "wait": 1
+          },
+          {
+            "op": "click",
+            "xy": [
+              493,
+              592
+            ],
+            "wait": 0.6
+          }
+        ],
+        "label": "扒窃页·农贸集市·草药师→停止（先切到该地点再点卡片停止）"
+      }
     },
-    "stop_thieving": {
-      "label": "扒窃页·农贸集市·草药师→停止（先切到该地点再点卡片停止）",
-      "expect_idle": true,
-      "steps": [
-        {
-          "op": "click",
-          "xy": [
-            45,
-            920
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            340,
-            108
-          ],
-          "wait": 0.8
-        },
-        {
-          "op": "click",
-          "xy": [
-            1197,
-            382
-          ],
-          "wait": 1.0
-        },
-        {
-          "op": "click",
-          "xy": [
-            493,
-            592
-          ],
-          "wait": 0.6
-        }
-      ]
-    },
-    "train_Ranged_auto": {
-      "label": "远程·数据驱动自动开战（运行时由 game_data_driver 生成）",
+    "ranged": {
+      "label": "远程（技能级 playbook）",
+      "skill": "Ranged",
       "expect_entity": "Combat",
-      "steps": [],
-      "_dynamic": true
+      "handler": "combat",
+      "_dynamic": true,
+      "actions": {
+        "GiantChicken": {
+          "label": "腐化农田·巨型鸡（掉羽毛）",
+          "item": "Feathers",
+          "match": [
+            "Chicken"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                244
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.15
+            },
+            {
+              "op": "click",
+              "xy": [
+                795,
+                988
+              ],
+              "wait": 0.4
+            },
+            {
+              "op": "click",
+              "xy": [
+                1160,
+                995
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                915,
+                148
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                480,
+                415
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1702,
+                536
+              ],
+              "wait": 0.4
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "click",
+            "xy": [
+              1513,
+              983
+            ],
+            "wait": 0.5
+          }
+        ],
+        "label": "战斗中脱离：点底部红色 逃离战斗"
+      },
+      "equip": {
+        "label": "银行搜索铜制箭→官方图标识别 CopperArrows→全部→装备至：弹药（装入箭袋）",
+        "expect_ammo": true,
+        "expect_item": "CopperArrows",
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 1
+          },
+          {
+            "op": "click",
+            "xy": [
+              497,
+              40
+            ],
+            "wait": 1.2
+          },
+          {
+            "op": "click",
+            "xy": [
+              255,
+              160
+            ],
+            "wait": 0.7
+          },
+          {
+            "op": "click",
+            "xy": [
+              1295,
+              99
+            ],
+            "wait": 0.3
+          },
+          {
+            "op": "click",
+            "xy": [
+              1170,
+              100
+            ],
+            "wait": 0.5
+          },
+          {
+            "op": "type",
+            "text": "铜制箭",
+            "gap": 0.1,
+            "wait": 1.2
+          },
+          {
+            "op": "pick_icon",
+            "item": "CopperArrows",
+            "boxes": [
+              [
+                222,
+                225,
+                308,
+                295
+              ],
+              [
+                308,
+                225,
+                388,
+                295
+              ]
+            ],
+            "wait": 0.8
+          },
+          {
+            "op": "bank_equip_all",
+            "region": [
+              1835,
+              300,
+              1890,
+              760
+            ],
+            "equip_dx": -311,
+            "equip_dy": 58,
+            "button_wait": 0.4,
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1295,
+              99
+            ],
+            "wait": 0.4
+          },
+          {
+            "op": "click",
+            "xy": [
+              45,
+              244
+            ],
+            "wait": 1
+          }
+        ]
+      }
     }
   }
 }
