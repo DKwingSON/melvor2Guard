@@ -290,7 +290,7 @@ def _ammo_brief(st):
 def build_summary(st, goals, dec, actions, blocked, last_result):
     """Human-readable snapshot for state/summary.md (overwritten every tick)."""
     act = st.get('active', {}) or {}
-    lines = ['# Melvor Idle 值守摘要', '']
+    lines = ['# Melvor Idle guard 模式摘要', '']
     lines.append('- 生成时间   : %s' % now())
     lines.extend(goal_summary_lines(dec.get('goal')))
     sp_line = save_progress_line(dec)
@@ -342,7 +342,7 @@ def append_history(st, dec, actions, blocked):
     try:
         if not os.path.exists(HISTORY):
             with open(HISTORY, 'w', encoding='utf-8') as f:
-                f.write('# Melvor Idle 值守历史（每 5 分钟一轮，最新在下）\n\n')
+                f.write('# Melvor Idle guard 模式历史（每 5 分钟一轮，最新在下）\n\n')
         act = st.get('active', {}) or {}
         acts = '；'.join('%s %s->%s' % ('OK' if a['ok'] else 'FAIL', a['playbook'], a['detail']) for a in actions) or '无'
         line = '- %s | [%s] %s | 当前 %s/%s | 操作 %s\n' % (

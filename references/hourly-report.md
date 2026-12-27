@@ -1,6 +1,6 @@
-# 每 5 分钟进度巡检
+# guard 模式每 5 分钟进度巡检
 
-Windows 计划任务负责每 5 分钟执行 `tick` 并操作游戏；DSH 原生定时任务也每 5 分钟触发，但只做只读巡检和汇报，不点击游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
+guard 模式由 Windows 计划任务每 5 分钟执行 `tick` 并操作游戏；DSH 原生定时任务也每 5 分钟触发，但只做只读巡检和汇报，不点击游戏。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
@@ -32,4 +32,4 @@ python scripts/hourly_report.py context
 
 ## 与 Windows 计划的关系
 
-核心自动循环仍完全由 Windows 计划任务和本地确定性脚本运行；DSH 定时任务只是可选的只读观察者，停掉它不影响 Windows 每 5 分钟的执行。
+核心 guard 模式仍完全由 Windows 计划任务和本地确定性脚本运行；DSH 定时任务只是可选的只读观察者，停掉它不影响 Windows 每 5 分钟的执行。

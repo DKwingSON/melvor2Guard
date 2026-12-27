@@ -1,18 +1,18 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的自动值守工作区：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时用于按自然语言查询进度，以及启动或修改值守目标。完整使用手册见 [SKILL.md](SKILL.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的 guard 模式工作区。**guard 模式**指由 Windows 计划任务每 5 分钟触发的定时自动运行：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及启动或修改 guard 模式目标。完整使用手册见 [SKILL.md](SKILL.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。Python 3 依赖见 `requirements.txt`；`recommend_monster.py` 调用 PATH 上的 `node` 运行 `choose_monster.mjs`；`sync_game_data.py` 用 `curl`，失败回退 `urllib`。无构建步骤。可选在仓库根建 `.venv` 并安装 `requirements.txt`，调度脚本会优先使用它。
-- 主循环：`core.read_state()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.run_steps()` → 等下一次自动存档校验结果 → 写 `state/`；Windows 计划任务每 5 分钟跑一次 `runner.py tick --quiet`，每个 tick 最多 3 个动作。
+- guard 模式主循环：`core.read_state()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.run_steps()` → 等下一次自动存档校验结果 → 写 `state/`；Windows 计划任务每 5 分钟跑一次 `runner.py tick --quiet`，每个 tick 最多 3 个动作。
 
 ## 硬约束
 
 - **自包含**：运行和开发不依赖其他 agent 宿主或其功能，不写死外部绝对路径；缺少的依赖文件必须放进本仓库。文档、代码、生成脚本与状态只用相对仓库根的路径或运行时自定位（`__file__`/`%~dp0`），不得硬编码盘符或用户目录。
 - **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只解析存档并向游戏窗口 `PostMessage`。判定基于存档而非截图，截图只用于坐标校准和失败排查。
-- **目标必须完整**：用户要求练级、启动或修改值守时，必须先确认三件事：主练技能、目标等级（`--to`，且高于当前等级）、达标后的保底任务（`--then`，至少一个）。缺任一项时 `set-goals` 会拒绝写入；不要替用户臆造目标或保底，先问清楚。保底链可用 `skill:<Skill>:<level>` 继续练另一个技能，但最后一环必须是 `playbook:<name>` 或 `supply:<Skill>:<rule>`；不能把“再练一个技能”当作最终保底。
+- **目标必须完整**：用户要求练级、启动或修改 guard 模式时，必须先确认三件事：主练技能、目标等级（`--to`，且高于当前等级）、达标后的保底任务（`--then`，至少一个）。缺任一项时 `set-goals` 会拒绝写入；不要替用户臆造目标或保底，先问清楚。保底链可用 `skill:<Skill>:<level>` 继续练另一个技能，但最后一环必须是 `playbook:<name>` 或 `supply:<Skill>:<rule>`；不能把“再练一个技能”当作最终保底。
 - **保底执行**：达到目标等级后由 `planner.resolve_goal()` 自动进入保底阶段，并先用该技能的 `train.stop_playbook` 停掉仍在进行的旧训练。`playbook` 保底持续执行该任务；`supply` 保底沿现有补料链维持该规则（达标时 `maintenance_ok` 待命）。旧目标（`goals.json` 中没有 `target_level`/`fallback`）仍按原逻辑无限训练，保持兼容；新 `set-goals` 必须带等级与保底。
 - **进度查询**：先用 `python scripts/runner.py status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.derive_supply_needs()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
