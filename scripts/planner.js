@@ -675,15 +675,70 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   }
   let ammoItem = null;
   let ammoCount = 0;
+  let ammoGuard = null;
   if (ammoCfg) {
     const eq = ((state.equipment || {}).Equipment) || {};
     const it = eq.Ammo;
-    if (it && String(it).endsWith('Arrows') && !String(it).includes('Headless')) {
+    if (it) {
       ammoItem = it;
       const counts = ((state.equipment_counts || {}).Equipment) || {};
       ammoCount = Math.trunc(Number(counts.Ammo ?? 1) || 1);
     }
-    res.ammo = { item: ammoItem, count: ammoCount, min: Math.trunc(Number(ammoCfg.min || 0)) };
+    const minAmmo = Math.trunc(Number(ammoCfg.min || 0));
+    const choice = (uiMap && uiMap.consumableChoice) || null;
+    const choiceForTarget = choice && choice.target === target &&
+      (!choice.slot || choice.slot === 'Ammo') ? choice : null;
+    let selected = choiceForTarget && choiceForTarget.selected
+      ? { ...choiceForTarget.selected } : null;
+    if (selected) {
+      const selectedBank = Math.max(0, Number((state.bank || {})[selected.item]) || 0);
+      // Re-check usability against the save at decision time. Bank stock can
+      // disappear between the recommendation and this decision.
+      const usable = selectedBank > 0 ||
+        (selected.item === ammoItem && ammoCount >= minAmmo);
+      if (!usable) selected = null;
+      else selected.bank_available = selectedBank;
+    }
+    const targetItem = selected ? selected.item : (ammoCfg.equip_item || 'CopperArrows');
+    const bankHave = Math.max(0, Number((state.bank || {})[targetItem]) || 0);
+    const needsEquip = selected
+      ? (selected.item !== ammoItem || ammoCount < minAmmo)
+      : ammoCount < minAmmo;
+    const eqPb = ammoCfg.equip_playbook || 'equip_ammo';
+    const eqPbObj = ((uiMap || {}).playbooks || {})[eqPb] || null;
+    ammoGuard = {
+      choice: choiceForTarget, selected, targetItem, bankHave, needsEquip,
+      eqPb, eqPbObj, minAmmo,
+    };
+    res.ammo = {
+      item: ammoItem, count: ammoCount, min: minAmmo,
+      selected_item: selected ? selected.item : null,
+      selected_name: selected ? selected.name : null,
+      selected_xp_per_hour: selected ? selected.xp_per_hour : null,
+      selected_ammo_per_hour: selected ? selected.ammo_per_hour : null,
+      selected_monster: selected ? selected.monster_name : null,
+      greedy_preferred: choiceForTarget && choiceForTarget.preferred
+        ? choiceForTarget.preferred.item : null,
+    };
+  }
+
+  // The old configured ammo supply rule (e.g. CopperArrows) must not force
+  // crafting/priority over an actively selected better consumable. Keep it
+  // available when that item is selected again or no usable alternative exists.
+  if (ammoCfg && ammoGuard && ammoGuard.selected &&
+      ammoGuard.selected.item !== (ammoCfg.equip_item || 'CopperArrows')) {
+    const legacyItem = ammoCfg.equip_item || 'CopperArrows';
+    const chosenItem = ammoGuard.selected.item;
+    const suppressed = new Set(activeRules.filter(r =>
+      r.kind === 'item' &&
+      (r.items || []).includes(legacyItem) && !(r.items || []).includes(chosenItem)
+    ).map(r => r.id));
+    if (suppressed.size) {
+      activeRules = activeRules.filter(r => !suppressed.has(r.id));
+      if (pendingRule && suppressed.has(pendingRule.id)) {
+        pendingRule = activeRules.find(r => !r.ok) || null;
+      }
+    }
   }
 
   const foodAction = (r) => {
@@ -763,30 +818,84 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       }
       return ['maintenance_ok', null];
     }
-    if (ammoCfg) {
-      const minAmmo = Math.trunc(Number(ammoCfg.min || 0));
-      if (ammoCount < minAmmo) {
-        const eqPb = ammoCfg.equip_playbook || 'equip_ammo';
-        const eqItem = ammoCfg.equip_item || 'CopperArrows';
-        const bankHave = (state.bank || {})[eqItem] || 0;
-        if (bankHave > 0 && hasPb(eqPb)) {
-          return ['supply', {
-            type: 'playbook', playbook: eqPb, rule: 'ammo', target: ammoCfg.target,
-            why: `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ 从银行补装备 ${eqItem} ×${bankHave}`,
-          }];
-        }
-        const ar = uniq.find(x => (x.items || []).includes(eqItem)) || null;
-        if (ar !== null) {
-          const [k, p] = ensure(ar);
-          if (k) return [k, p];
-        }
-        if (pendingRule === null && bankHave <= 0 && !hasPb(eqPb)) {
+    if (ammoCfg && ammoGuard && ammoGuard.needsEquip) {
+      const g = ammoGuard;
+      const minAmmo = g.minAmmo;
+      if (g.selected) {
+        if (g.bankHave <= 0) {
           return ['blocked', {
-            kind: 'ammo_no_route', rule: 'ammo',
-            message: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo}，` +
-              `但银行没有可装备的 ${eqItem}（或缺少 ${eqPb} playbook）`,
+            kind: 'consumable_choice_stale', rule: 'ammo',
+            message: `贪心消耗品 ${g.targetItem} 的银行库存已变化，本轮不装弹；下一轮会按最新存档重新计算`,
           }];
         }
+        if (g.selected.icon_ready !== true) {
+          return ['blocked', {
+            kind: 'icon_unavailable', rule: 'ammo',
+            message: `已选择更优消耗品 ${g.targetItem}（${g.selected.xp_per_hour ?? '?'} XP/h），` +
+              `但官方图标未就绪${g.selected.icon_error ? `：${g.selected.icon_error}` : ''}；` +
+              '不会盲点物品格，下一轮会重试下载/识别',
+          }];
+        }
+        if (g.selected.ui_ready !== true) {
+          return ['blocked', {
+            kind: 'consumable_ui_unavailable', rule: 'ammo',
+            message: `已贪心选择 ${g.targetItem}，但无法安全生成装弹步骤` +
+              `${g.selected.ui_error ? `：${g.selected.ui_error}` : ''}`,
+          }];
+        }
+        if (g.eqPbObj && g.eqPbObj._dynamic_equip && g.eqPbObj.expect_item !== g.targetItem) {
+          return ['blocked', {
+            kind: 'consumable_choice_stale', rule: 'ammo',
+            message: `动态装弹步骤目标是 ${g.eqPbObj.expect_item}，与当前选择 ${g.targetItem} 不一致；` +
+              '为避免装错，等待下一轮重新计算',
+          }];
+        }
+        if (!hasPb(g.eqPb) || !g.eqPbObj) {
+          return ['blocked', {
+            kind: 'consumable_equip_missing', rule: 'ammo',
+            message: `银行有贪心选择的 ${g.targetItem} ×${g.bankHave}，但缺少可执行的装弹 playbook ${g.eqPb}`,
+          }];
+        }
+        const better = g.selected.item !== ammoItem;
+        const why = better
+          ? `消耗品贪心选择 ${g.targetItem}（${g.selected.xp_per_hour} XP/h，` +
+            `${g.selected.monster_name || '官方模拟'}，${g.selected.ammo_per_hour.toFixed(1)} 支/小时）` +
+            `优于当前 ${ammoItem || '无'}；从银行装弹 ×${g.bankHave}，非消耗装备保持不变`
+          : `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ ` +
+            `从银行补装所选消耗品 ${g.targetItem} ×${g.bankHave}（官方模拟 ${g.selected.xp_per_hour} XP/h）`;
+        return ['supply', {
+          type: 'playbook', playbook: g.eqPb, rule: 'ammo', target: ammoCfg.target, why,
+        }];
+      }
+      // No usable dynamic selection (e.g. recommendation unavailable): retain
+      // the calibrated legacy refill/craft chain and never switch other slots.
+      const eqItem = ammoCfg.equip_item || 'CopperArrows';
+      const eqPb = g.eqPb;
+      const bankHave = Math.max(0, Number((state.bank || {})[eqItem]) || 0);
+      if (g.eqPbObj && g.eqPbObj._dynamic_equip && g.eqPbObj.expect_item !== eqItem) {
+        return ['blocked', {
+          kind: 'consumable_choice_stale', rule: 'ammo',
+          message: `动态装弹步骤目标是 ${g.eqPbObj.expect_item}，但当前没有可用选择；` +
+            '为避免装错，等待下一轮重新计算',
+        }];
+      }
+      if (bankHave > 0 && hasPb(eqPb)) {
+        return ['supply', {
+          type: 'playbook', playbook: eqPb, rule: 'ammo', target: ammoCfg.target,
+          why: `箭袋不足（${ammoItem || '空'} ×${ammoCount}/${minAmmo}）→ 从银行补装备 ${eqItem} ×${bankHave}`,
+        }];
+      }
+      const ar = uniq.find(x => (x.items || []).includes(eqItem)) || null;
+      if (ar !== null) {
+        const [k, p] = ensure(ar);
+        if (k) return [k, p];
+      }
+      if (pendingRule === null && bankHave <= 0 && !hasPb(eqPb)) {
+        return ['blocked', {
+          kind: 'ammo_no_route', rule: 'ammo',
+          message: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo}，` +
+            `但银行没有可装备的 ${eqItem}（或缺少 ${eqPb} playbook）`,
+        }];
       }
     }
     if (pendingRule) {
@@ -834,19 +943,25 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   }
 
   // ---------------- busy: ammo guard for combat training (never shoot/swing dry)
-  if (ammoCfg) {
-    const minAmmo = Math.trunc(Number(ammoCfg.min || 0));
-    if (ammoCount < minAmmo) {
+  if (ammoCfg && ammoGuard) {
+    const minAmmo = ammoGuard.minAmmo;
+    if (ammoGuard.needsEquip) {
       const tr0 = trains.find(tr => tr.target === ammoCfg.target) || null;
       if (tr0) {
         const trNames = new Set([...(tr0.actions || []), tr0.target || '']);
         if (trNames.has(entity) || entity === 'Combat' || matchesAction(action, tr0.actions || [])) {
           const fleePb = ammoCfg.flee_playbook || 'flee_combat';
           if (hasPb(fleePb)) {
+            const switching = ammoGuard.selected &&
+              ammoGuard.selected.item !== ammoItem && ammoGuard.bankHave > 0;
+            const why = switching
+              ? `发现更优消耗品 ${ammoGuard.targetItem}（${ammoGuard.selected.xp_per_hour} XP/h）` +
+                `优于当前 ${ammoItem || '无'} → 先脱离战斗再切换，非消耗装备保持不变`
+              : `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo} → 先脱离战斗，下步补箭/重装再续练`;
             res.mode = 'idle_action';
             res.action = {
               type: 'playbook', playbook: fleePb, rule: 'ammo',
-              why: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo} → 先脱离战斗，下步补箭/重装再续练`,
+              why,
             };
             res.pending = res.action;
             res.message = res.action.why;

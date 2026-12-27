@@ -8,12 +8,17 @@
  * or "best monster" tables are hardcoded here.
  *
  * stdin: JSON with the character state read from the local .sav file:
- *   { target, levels, equipment, ammo_count, bank, food, stance?, known_monsters? }
+ *   { target, levels, equipment, ammo_count, ammo_stock?, ammo_min?, bank,
+ *     food, stance?, known_monsters? }
+ *   `ammo_stock` is the explicit total owned ammo for one simulated loadout
+ *   (used by evaluateConsumables so bank + quiver are not counted twice).
+ *   `ammo_min` is the refill floor from plans.json (config, not a game table).
  * stdout: JSON with ranking + recommended monster.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import itemIcons from './item_icons.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(HERE, 'game_data');
@@ -105,7 +110,9 @@ export function evaluateMonsters(inp) {
       const foodPerHour = Number(r.foodPerHour) || 0;
       const ammoPerHour = Number(r.consumables?.ammo?.perHour || 0) ||
         (mon.stances?.length ? 0 : 0);
-      const ammoStock = (ammoId ? (bank[ammoId] || 0) + (Number(inp.ammo_count) || 0) : 0);
+      const ammoStock = inp.ammo_stock !== undefined && inp.ammo_stock !== null
+        ? Math.max(0, Number(inp.ammo_stock) || 0)
+        : (ammoId ? (bank[ammoId] || 0) + (Number(inp.ammo_count) || 0) : 0);
       const foodStock = (foodId ? (bank[foodId] || 0) : 0);
       rows.push({
         monster_id: mon.id,
@@ -152,9 +159,134 @@ export function evaluateMonsters(inp) {
   };
 }
 
+function requirementsMet(item, levels) {
+  return (item.requirements || []).every(req =>
+    req.type !== 'level' || (Number(levels[req.skill]) || 1) >= Number(req.level));
+}
+
+function requiredAmmoType(equipment) {
+  for (const slot of ['Weapon', 'Offhand']) {
+    const weapon = items[equipment[slot]] && items[equipment[slot]].weapon;
+    if (weapon && weapon.requiredAmmoType) return weapon.requiredAmmoType;
+  }
+  return null;
+}
+
+/**
+ * Rank consumable ammo candidates using the same official combat simulator.
+ *
+ * Only the Ammo slot is varied. The equipped weapon / armour / tools are read
+ * from `inp.equipment` and never changed here or by the UI playbook. A
+ * candidate must be owned (bank + currently equipped stack) and meet its
+ * official level requirements. "Selected" is the highest-XP/h candidate that
+ * can actually be used now: either it has bank stock to equip, or it is the
+ * current stack and still has at least `ammo_min` rounds.
+ */
+export function evaluateConsumables(inp) {
+  const levels = inp.levels || {};
+  const equipment = inp.equipment || {};
+  const bank = inp.bank || {};
+  const currentItem = equipment.Ammo || null;
+  const currentEquipped = currentItem ? Math.max(0, Math.trunc(Number(inp.ammo_count) || 0)) : 0;
+  const ammoMin = Math.max(0, Math.trunc(Number(inp.ammo_min) || 0));
+  const ammoType = requiredAmmoType(equipment);
+  const base = {
+    slot: 'Ammo',
+    kind: 'ammo',
+    required_ammo_type: ammoType,
+    current_item: currentItem,
+    current_equipped: currentEquipped,
+    current_bank: currentItem ? Math.max(0, Number(bank[currentItem]) || 0) : 0,
+    ammo_min: ammoMin,
+    candidates: [],
+    preferred: null,
+    selected: null,
+    icon_required: false,
+    icon_ready: null,
+    icon_status: null,
+    skipped: [],
+  };
+  if (!ammoType) return base;
+  const pool = Object.values(items).filter(it =>
+    it && it.type === 'Ammo' && it.ammoType === ammoType &&
+    requirementsMet(it, levels));
+  for (const it of pool) {
+    const equipped = it.id === currentItem ? currentEquipped : 0;
+    const bankStock = Math.max(0, Math.trunc(Number(bank[it.id]) || 0));
+    const total = equipped + bankStock;
+    if (total <= 0) continue;
+    let out;
+    try {
+      out = evaluateMonsters({
+        ...inp,
+        equipment: { ...equipment, Ammo: it.id },
+        // Inventory is explicit here so bank stock is counted exactly once.
+        ammo_stock: total,
+      });
+    } catch (e) {
+      base.skipped.push({ item: it.id, reason: 'sim:' + (e.message || e) });
+      continue;
+    }
+    const best = out.best;
+    if (!best) {
+      base.skipped.push({ item: it.id, reason: 'no_safe_monster' });
+      continue;
+    }
+    base.candidates.push({
+      item: it.id,
+      name: it.name,
+      ammo_type: it.ammoType,
+      strength_bonus: it.stats?.RangedStrengthBonus ?? null,
+      equipped,
+      bank: bankStock,
+      inventory: total,
+      can_equip_from_bank: bankStock > 0,
+      xp_per_hour: Number(best.xp_per_hour) || 0,
+      ammo_per_hour: Number(best.ammo_per_hour) || 0,
+      ammo_hours: best.ammo_hours ?? null,
+      monster_id: best.monster_id,
+      monster_name: best.monster_name,
+      area_id: best.area_id,
+      area_name: best.area_name,
+      can_idle: Boolean(best.can_idle),
+    });
+  }
+  base.candidates.sort((a, b) =>
+    b.xp_per_hour - a.xp_per_hour ||
+    a.ammo_per_hour - b.ammo_per_hour ||
+    String(a.item).localeCompare(String(b.item)));
+  base.preferred = base.candidates[0] || null;
+  const usableNow = base.candidates.filter(c =>
+    c.can_equip_from_bank || (c.item === currentItem && c.equipped >= ammoMin));
+  base.selected = usableNow[0] || null;
+  if (base.selected) {
+    base.icon_required = base.selected.item !== currentItem || base.selected.equipped < ammoMin;
+    base.selected = {
+      ...base.selected,
+      requires_equip: base.icon_required,
+    };
+  }
+  return base;
+}
+
 const isMain = Boolean(process.argv[1]) &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const inp = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
-  process.stdout.write(JSON.stringify(evaluateMonsters(inp), null, 2) + '\n');
+  const out = evaluateMonsters(inp);
+  out.consumable_choice = evaluateConsumables(inp);
+  const selected = out.consumable_choice.selected;
+  if (selected && out.consumable_choice.icon_required) {
+    try {
+      const prepared = await itemIcons.prepareIcon(selected.item);
+      out.consumable_choice.icon_ready = true;
+      out.consumable_choice.icon_status = prepared.status;
+      if (prepared.warning) out.consumable_choice.icon_warning = prepared.warning;
+    } catch (e) {
+      out.consumable_choice.icon_ready = false;
+      out.consumable_choice.icon_status = 'missing';
+      out.consumable_choice.icon_error = String(e.message || e);
+    }
+  }
+  process.stdout.write(JSON.stringify(out, null, 2) + '\n');
 }

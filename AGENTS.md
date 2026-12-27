@@ -5,18 +5,18 @@
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
-- 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 用 `curl`，失败回退 Node `fetch`。无构建步骤。
+- 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
 - 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `state/`；常驻运行由 `node scripts/scheduler.js start` 启动，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，不操作游戏；异常时按 [references/hourly-report.md](references/hourly-report.md) 排障、在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）。
 
 ## 硬约束
 
 - **自包含**：运行和开发不依赖其他 agent 宿主或其功能，不写死外部绝对路径；缺少的依赖文件必须放进本仓库。文档、代码、生成脚本与状态只用相对仓库根的路径或运行时自定位（`__dirname`/`%~dp0`），不得硬编码盘符或用户目录。
-- **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只解析存档并向游戏窗口 `PostMessage`。判定基于存档而非截图，截图只用于坐标校准和失败排查。
+- **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只解析存档并向游戏窗口 `PostMessage`。最终动作校验基于存档；截图用于按官方道具图标定位候选物品格、坐标校准和失败排查。
 - **目标必须完整**：用户要求练级、启动或修改 guard 模式时，必须先确认三件事：主练技能、目标等级（`--to`，且高于当前等级）、达标后的保底任务（`--then`，至少一个）。缺任一项时 `set-goals` 会拒绝写入；不要替用户臆造目标或保底，先问清楚。保底链可用 `skill:<Skill>:<level>` 继续练另一个技能，但最后一环必须是 `playbook:<name>` 或 `supply:<Skill>:<rule>`；不能把“再练一个技能”当作最终保底。
 - **保底执行**：达到目标等级后由 `planner.resolveGoal()` 自动进入保底阶段，并先用该技能的 `train.stop_playbook` 停掉仍在进行的旧训练。`playbook` 保底持续执行该任务；`supply` 保底沿现有补料链维持该规则（达标时 `maintenance_ok` 待命）。旧目标（`goals.json` 中没有 `target_level`/`fallback`）仍按原逻辑无限训练，保持兼容；新 `set-goals` 必须带等级与保底。
 - **进度查询**：先用 `node scripts/runner.js status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
-- **Ranged 弹药守卫**：箭袋低于 `ammo.min`（200）时，战斗中先 `flee_combat`；空闲时有铜箭就 `equip_ammo`，否则沿官网配方派生的依赖链生产；箭袋统计只含 `CopperArrows`+箭袋，不混入其他箭。
+- **消耗品贪心、非消耗不动**：消耗品（当前已校准 Ranged 的弹药槽）由官网模拟器在“当前已拥有且等级达标”的候选中按目标技能 XP/h 贪心选择；库存为 0 或等级不够的候选被排除，平局取更低消耗。银行有更优候选时，即使箭袋高于 `ammo.min` 也先 `flee_combat` 再切换；箭袋低于 `ammo.min` 且当前候选无法续装时选下一个可装候选。装弹必须通过官方图标模板匹配选中精确物品格，并由存档校验 `Equipment.Ammo == expect_item`、数量增加、其他装备槽不变。武器、工具、护甲等非消耗装备绝不自动切换。`equip_item`/`equip_playbook` 只是无动态推荐时的安全回退；不能把不同箭种混入同一个补给统计里冒充目标物品。
 - **运行态不手改**：`state/` 为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore；`state/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
@@ -53,10 +53,11 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 |---|---|
 | `scripts/scheduler.js` | 脚本值守进程（Node.js 原生每分钟定时，PID/心跳/子进程管理） |
 | `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
-| `scripts/self_repair.js` | 按需 tick 的日志预检、规范蓝格装弹方案恢复（禁止固定首格盲选） |
+| `scripts/self_repair.js` | 按需 tick 的日志预检、官方图标装弹方案恢复（禁止固定首格盲选和旧蓝格启发式） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
-| `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图与后台输入 |
-| `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | Ranged 动态选怪与 playbook 生成 |
+| `scripts/core.js`、`scripts/winio.js` | 只读存档解析；窗口截图、后台输入与图标选格 |
+| `scripts/item_icons.js` | 官方道具图标下载、构建号/有效期缓存、多尺度 RGBA 模板匹配 |
+| `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | 官网数据评估怪物与消耗品候选；动态生成选怪/装弹 playbook |
 | `scripts/sync_game_data.js` | 同步官网游戏数据/配方/技能计算器动作表（`skill_actions.json`）；`scripts/game_data/` 为生成文件，不手改 |
 | `scripts/advisor.mjs` | 只读计算某技能当前最优动作/怪物与唯一的下一个进阶阈值（战斗走官方模拟器，其余走官网技能动作表） |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |

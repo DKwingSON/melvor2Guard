@@ -19,7 +19,7 @@
         "equip_item": "CopperArrows",
         "equip_playbook": "equip_ammo",
         "flee_playbook": "flee_combat",
-        "note": "箭袋（Equipment.Ammo）数量低于 min：战斗中先逃离，空闲时从银行装 CopperArrows 入弹药槽（装备至：弹药 → 全部）；银行没铜箭时按 arrows 规则由官网配方自动派生的依赖链采矿→熔锭→箭头→箭杆(伐木)→无头箭(羽毛)→铜箭（永不阻塞）。"
+        "note": "运行时由官网模拟器比较已拥有且等级达标的同类型弹药：按 XP/h 贪心选最高且可立即装备者，用官方图标模板定位银行物品格，装后存档精确校验；非消耗武器/护甲不动。equip_item=CopperArrows 仅是无动态推荐/需补货时的安全回退；没有可装候选才按 arrows 官配依赖链造铜箭。"
       },
       "supplies": [
         {

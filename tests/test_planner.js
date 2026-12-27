@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { pathToFileURL } = require('node:url');
 
 const ROOT = path.dirname(__dirname);
 const planner = require(path.join(ROOT, 'scripts', 'planner'));
@@ -465,18 +466,21 @@ function test_legacy_windows_scheduler_removed() {
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'scheduler.js')));
 }
 
-function test_equip_ammo_uses_blue_pixel_selection() {
+function test_equip_ammo_uses_official_icon_selection() {
   const pb = PBS.equip_ammo;
   const ops = pb.steps.map(s => s.op);
-  assert.ok(ops.includes('pick_blue'), 'equip_ammo must identify the blue arrow result cell');
+  assert.ok(ops.includes('pick_icon'), 'equip_ammo must identify the result with the official item icon');
+  assert.ok(!ops.includes('pick_blue'), 'the production path must not rely on blue-pixel heuristics');
   assert.ok(pb.steps.some(s => s.op === 'type' && s.text === '铜制箭'));
-  const pick = pb.steps.find(s => s.op === 'pick_blue');
+  const pick = pb.steps.find(s => s.op === 'pick_icon');
+  assert.equal(pb.expect_item, 'CopperArrows');
+  assert.equal(pick.item, 'CopperArrows');
   assert.deepEqual(pick.boxes, [[222, 225, 308, 295], [308, 225, 388, 295]]);
   assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy && s.xy[0] === 265 && s.xy[1] === 260),
     'equip_ammo must not blindly click the first bank result cell');
 }
 
-function test_self_repair_restores_visual_equip_and_records_capture_failure() {
+function test_self_repair_restores_icon_equip_and_records_capture_failure() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const selfRepair = require(path.join(ROOT, 'scripts', 'self_repair'));
   const tmp = mkTmp('_repair_test_');
@@ -486,31 +490,34 @@ function test_self_repair_restores_visual_equip_and_records_capture_failure() {
   selfRepair.REPAIR_STATE = path.join(tmp, 'auto_repair.json');
   selfRepair.FAIL = path.join(tmp, 'fail.json');
   const tracebackText = [
-    'Error: pick_blue_cell: 未识别到蓝羽箭矢单元格 scores=[0, 0]',
-    '    at pickBlueCell (scripts/winio.js:240:11)',
+    'Error: pick_icon_cell: 未识别到官方图标 IronArrows scores=[0.1, 0] best=0.1 < 0.8',
+    '    at pickIconCell (scripts/winio.js:300:11)',
     '',
   ].join('\n');
   try {
     fs.writeFileSync(selfRepair.TICK_LOG, tracebackText, 'utf8');
     fs.writeFileSync(selfRepair.FAIL, JSON.stringify({
       playbook: 'equip_ammo', count: 2, sig: 'equip_ammo||',
-      reason: '执行异常 Error: pick_blue_cell: 未识别到蓝羽箭矢单元格',
+      reason: '执行异常 Error: pick_icon_cell: 未识别到官方图标 IronArrows scores=[0.1, 0] best=0.1 < 0.8',
     }), 'utf8');
     const staleUi = structuredClone(UI);
     staleUi.playbooks.equip_ammo = {
-      label: 'unsafe fixed first-cell fallback',
-      steps: [{ op: 'type', text: '铜制箭矢', wait: 1.2 }, { op: 'click', xy: [265, 260], wait: 0.8 }],
+      label: 'unsafe legacy blue-pixel fallback',
+      steps: [
+        { op: 'type', text: '铜制箭', wait: 1.2 },
+        { op: 'pick_blue', boxes: [[222, 225, 308, 295], [308, 225, 388, 295]], wait: 0.8 },
+      ],
     };
     const result = selfRepair.preflight(staleUi, '2026-12-27 23:40:00');
     assert.deepEqual(staleUi.playbooks.equip_ammo, UI.playbooks.equip_ammo);
     const kinds = result.repairs.map(r => r.kind);
     assert.ok(kinds.includes('equip_ammo_visual_pick'), JSON.stringify(result));
-    assert.ok(!kinds.includes('pick_blue_capture'), 'capture failures are not auto-fixed by a blind fallback');
+    assert.ok(!kinds.includes('pick_icon_capture'), 'capture failures are not auto-fixed by a blind fallback');
     assert.ok(fs.existsSync(selfRepair.FAIL), 'capture failure marker is not cleared without a safe fix');
     assert.ok(!fs.existsSync(selfRepair.FAIL + '.repaired'));
     const state = selfRepair.loadState();
     assert.equal(state.tick_log_offset, fs.statSync(selfRepair.TICK_LOG).size);
-    assert.equal(state.last_detection.kind, 'pick_blue_capture');
+    assert.equal(state.last_detection.kind, 'pick_icon_capture');
     assert.equal(state.last_detection.ok, false);
     assert.equal(state.last_detection.action, 'record_only');
     assert.equal(state.needs_attention_total, 1);
@@ -581,6 +588,300 @@ function test_self_repair_archives_one_time_legacy_equip_failure() {
     assert.ok(fs.existsSync(selfRepair.FAIL), 'a repeat failure must still count toward the pause guard');
   } finally {
     [selfRepair.STATE, selfRepair.TICK_LOG, selfRepair.REPAIR_STATE, selfRepair.FAIL] = saved;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function test_consumable_greedy_uses_official_simulation() {
+  const { evaluateConsumables } = await import(
+    pathToFileURL(path.join(ROOT, 'scripts', 'choose_monster.mjs')).href);
+  const makeInput = () => ({
+    target: 'Ranged',
+    levels: { Ranged: 35, Hitpoints: 35 },
+    equipment: { Ammo: 'CopperArrows', Weapon: 'WillowBow', Offhand: 'WillowBow' },
+    ammo_count: 207,
+    ammo_min: 200,
+    bank: { CopperArrows: 0, IronArrows: 668, StoneArrows: 518 },
+    food: null,
+    stance: 'Accurate',
+    known_monsters: [],
+  });
+  const input = makeInput();
+  const originalEquipment = structuredClone(input.equipment);
+  const out = evaluateConsumables(input);
+  assert.equal(out.required_ammo_type, 'Arrows');
+  assert.deepEqual(out.candidates.map(c => c.item), ['IronArrows', 'CopperArrows', 'StoneArrows']);
+  assert.equal(out.candidates[0].inventory, 668, 'bank stock is counted once, not duplicated');
+  assert.equal(out.preferred.item, 'IronArrows');
+  assert.equal(out.selected.item, 'IronArrows');
+  assert.equal(out.icon_required, true);
+  assert.deepEqual(input.equipment, originalEquipment, 'simulation must not mutate equipment');
+
+  // The highest-XP item can become unusable once its bank is empty AND the
+  // equipped stack is below the refill floor. Pick the next best usable one.
+  const depleted = makeInput();
+  depleted.equipment.Ammo = 'IronArrows';
+  depleted.ammo_count = 199;
+  depleted.bank = { CopperArrows: 0, IronArrows: 0, StoneArrows: 518 };
+  const next = evaluateConsumables(depleted);
+  assert.equal(next.preferred.item, 'IronArrows');
+  assert.equal(next.selected.item, 'StoneArrows');
+
+  // Official level requirements filter candidates (IronArrows needs Ranged 20).
+  const lowLevel = makeInput();
+  lowLevel.levels = { Ranged: 15, Hitpoints: 35 };
+  lowLevel.equipment.Ammo = 'StoneArrows';
+  lowLevel.ammo_count = 0;
+  lowLevel.bank = { IronArrows: 668, CopperArrows: 100, StoneArrows: 518 };
+  const low = evaluateConsumables(lowLevel);
+  assert.ok(!low.candidates.some(c => c.item === 'IronArrows'), JSON.stringify(low.candidates));
+  assert.ok(low.candidates.some(c => c.item === 'CopperArrows'));
+
+  const empty = makeInput();
+  empty.equipment.Ammo = 'StoneArrows';
+  empty.ammo_count = 0;
+  empty.bank = {};
+  const none = evaluateConsumables(empty);
+  assert.equal(none.candidates.length, 0);
+  assert.equal(none.selected, null);
+}
+
+function test_consumable_greedy_planner_and_icon_equip_playbook() {
+  const driver = require(path.join(ROOT, 'scripts', 'game_data_driver'));
+  const selected = {
+    item: 'IronArrows', name: 'Iron Arrows', xp_per_hour: 9768,
+    ammo_per_hour: 1012.1, monster_name: 'Jack O Lantern',
+    icon_ready: true, ui_ready: true, requires_equip: true,
+  };
+  const search = driver.searchTextForItem('IronArrows');
+  assert.equal(search, '铁制箭');
+  const ui = structuredClone(UI);
+  const pb = driver.buildEquipPlaybook(selected, ui.playbooks.equip_ammo, search);
+  assert.equal(pb.expect_ammo, true);
+  assert.equal(pb.expect_item, 'IronArrows');
+  assert.equal(pb._dynamic_equip, true);
+  assert.ok(pb.steps.some(s => s.op === 'type' && s.text === search));
+  const pick = pb.steps.find(s => s.op === 'pick_icon');
+  assert.ok(pick && pick.item === 'IronArrows', 'icon picker must target the chosen consumable');
+  assert.ok(!pb.steps.some(s => s.op === 'pick_blue'));
+  assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy &&
+    s.xy[0] === 265 && s.xy[1] === 260), 'dynamic selection must not click the first result blindly');
+  ui.playbooks.equip_ammo = pb;
+  ui.consumableChoice = {
+    target: 'Ranged', slot: 'Ammo', required_ammo_type: 'Arrows', ammo_min: 200,
+    preferred: selected, selected, candidates: [selected], icon_required: true,
+  };
+  const st = baseState({
+    bank: { ...GOOD_BANK, CopperArrows: 0, IronArrows: 668, StoneArrows: 518 },
+    quiver: 300, ammoItem: 'CopperArrows',
+  });
+  st.skills.Ranged.level = 35;
+  st.equipment.Equipment.Weapon = 'WillowBow';
+  st.equipment.Equipment.Offhand = 'WillowBow';
+  st.equipment.Equipment.Helmet = 'HardLeatherCowl';
+  const beforeEquipment = structuredClone(st.equipment.Equipment);
+  let d = planner.decide(st, GOALS, PLANS, ui);
+  assert.equal(d.mode, 'idle_action', JSON.stringify(d));
+  assert.equal(d.action.playbook, 'equip_ammo');
+  assert.ok(d.action.why.includes('IronArrows') && d.action.why.includes('XP/h'), d.action.why);
+  assert.equal(d.ammo.selected_item, 'IronArrows');
+  assert.deepEqual(st.equipment.Equipment, beforeEquipment, 'planner decisions must not mutate equipment');
+
+  // Even with a healthy quiver, a clearly better bank consumable is loaded.
+  st.active = { entity: 'Combat', action: 'Jack O Lantern' };
+  d = planner.decide(st, GOALS, PLANS, ui);
+  assert.equal(d.mode, 'idle_action', JSON.stringify(d));
+  assert.equal(d.action.playbook, 'flee_combat');
+  assert.ok(d.action.why.includes('IronArrows'), d.action.why);
+  assert.ok(d.action.why.includes('非消耗装备保持不变'));
+
+  // Once IronArrows is equipped, the legacy CopperArrows supply rule must not
+  // take priority and send the character crafting copper instead of training.
+  st.active = { entity: '', action: '' };
+  st.equipment.Equipment.Ammo = 'IronArrows';
+  st.equipment_counts.Equipment.Ammo = 300;
+  d = planner.decide(st, GOALS, PLANS, ui);
+  assert.equal(d.mode, 'idle_action', JSON.stringify(d));
+  assert.equal(d.action.playbook, 'train_Ranged_auto');
+
+  // A missing official icon/template is a safe block, never a guessed click.
+  const uiNoIcon = structuredClone(ui);
+  uiNoIcon.consumableChoice = {
+    ...uiNoIcon.consumableChoice,
+    selected: { ...selected, icon_ready: false, icon_error: 'offline' },
+  };
+  st.equipment.Equipment.Ammo = 'CopperArrows';
+  st.equipment_counts.Equipment.Ammo = 300;
+  d = planner.decide(st, GOALS, PLANS, uiNoIcon);
+  assert.equal(d.mode, 'blocked', JSON.stringify(d));
+  assert.equal(d.blocked.kind, 'icon_unavailable');
+  assert.equal(d.action, null);
+}
+
+function test_runner_verify_requires_exact_ammo_and_preserves_other_equipment() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const state = (ammo, count, extra = {}) => ({
+    equipment: {
+      Equipment: {
+        Ammo: ammo, Weapon: 'WillowBow', Offhand: 'WillowBow',
+        Helmet: 'HardLeatherCowl', Torso: 'HardLeatherBody', ...extra,
+      },
+    },
+    equipment_counts: { Equipment: { Ammo: count } },
+  });
+  const before = state('CopperArrows', 300);
+  const iron = state('IronArrows', 668);
+  const pb = { expect_ammo: true, expect_item: 'IronArrows' };
+  let [ok, detail] = runner.verify(pb, before, iron);
+  assert.equal(ok, true, detail);
+  assert.ok(detail.includes('IronArrows') && detail.includes('×0 → ×668'), detail);
+
+  const wrong = state('StoneArrows', 668);
+  [ok, detail] = runner.verify(pb, before, wrong);
+  assert.equal(ok, false, 'another valid arrow type must not count as success');
+  assert.ok(detail.includes('装弹物品不符') && detail.includes('IronArrows'), detail);
+
+  const noIncrease = state('IronArrows', 300);
+  [ok, detail] = runner.verify(pb, state('IronArrows', 300), noIncrease);
+  assert.equal(ok, false);
+  assert.ok(detail.includes('弹药未增加'), detail);
+
+  const changedWeapon = state('IronArrows', 668, { Weapon: 'OakBow' });
+  [ok, detail] = runner.verify(pb, before, changedWeapon);
+  assert.equal(ok, false, 'non-consumable equipment must remain untouched');
+  assert.ok(detail.includes('非消耗装备发生变化') && detail.includes('Weapon'), detail);
+
+  const noExpected = runner.verify({ expect_ammo: true }, before, iron);
+  assert.equal(noExpected[0], false);
+  assert.ok(noExpected[1].includes('expect_item'));
+}
+
+async function test_icon_templates_pick_only_the_identified_item() {
+  const sharp = require('sharp');
+  const itemIcons = require(path.join(ROOT, 'scripts', 'item_icons'));
+  const winio = require(path.join(ROOT, 'scripts', 'winio'));
+  const W = 32;
+  const H = 32;
+
+  function makeIcon(kind) {
+    const buf = Buffer.alloc(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x - (W - 1) / 2;
+        const dy = y - (H - 1) / 2;
+        if (dx * dx + dy * dy > 13 * 13) continue;
+        let r, g, b;
+        if (kind === 'target') {
+          r = (x * 8 + 30) & 255; g = (y * 8 + 70) & 255; b = ((x + y) * 5 + 20) & 255;
+          if ((x + y) % 7 < 2) { r = 245; g = 220; b = 40; }
+        } else if (kind === 'decoy') {
+          r = 250 - x * 4; g = 50 + y * 3; b = 30 + x * 2;
+          if ((x - y + 64) % 6 < 2) { r = 25; g = 205; b = 230; }
+        } else {
+          r = 30 + x * 2; g = 250 - y * 5; b = 100 + ((x * y) % 110);
+          if (y % 7 < 3) { r = 230; g = 35; b = 180; }
+        }
+        const o = (y * W + x) * 4;
+        buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 255;
+      }
+    }
+    return buf;
+  }
+
+  async function cacheIcon(id, raw) {
+    const png = await sharp(raw, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+    const record = await itemIcons.buildTemplatesFromBuffer(png, id, { scales: [32] });
+    fs.writeFileSync(itemIcons.cacheFile(id), JSON.stringify(record), 'utf8');
+    return raw;
+  }
+
+  function screenshot() {
+    const bgra = Buffer.alloc(200 * 100 * 4);
+    for (let i = 0; i < bgra.length; i += 4) {
+      bgra[i] = 26; bgra[i + 1] = 30; bgra[i + 2] = 28; bgra[i + 3] = 255;
+    }
+    return bgra;
+  }
+
+  function draw(bgra, rgba, atX, atY) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const s = (y * W + x) * 4;
+        const a = rgba[s + 3] / 255;
+        if (!a) continue;
+        const o = ((atY + y) * 200 + atX + x) * 4;
+        bgra[o] = Math.round(rgba[s + 2] * a + bgra[o] * (1 - a));
+        bgra[o + 1] = Math.round(rgba[s + 1] * a + bgra[o + 1] * (1 - a));
+        bgra[o + 2] = Math.round(rgba[s] * a + bgra[o + 2] * (1 - a));
+        bgra[o + 3] = 255;
+      }
+    }
+  }
+
+  function overlayCount(bgra, x, y) {
+    for (let yy = y; yy < y + 6; yy++) {
+      for (let xx = x; xx < x + 12; xx++) {
+        const o = (yy * 200 + xx) * 4;
+        bgra[o] = 240; bgra[o + 1] = 240; bgra[o + 2] = 240;
+      }
+    }
+  }
+
+  const oldCache = itemIcons.CACHE_DIR;
+  const tmp = mkTmp('_icon_test_');
+  itemIcons.CACHE_DIR = tmp;
+  try {
+    const target = await cacheIcon('Target', makeIcon('target'));
+    const decoy = await cacheIcon('Decoy', makeIcon('decoy'));
+    await cacheIcon('Other', makeIcon('other'));
+    assert.equal(itemIcons.iconIsFresh(itemIcons.loadTemplates('Target')), true);
+    const prepared = await itemIcons.prepareIcon('Target');
+    assert.equal(prepared.status, 'cached', 'a fresh cached icon must not trigger a network refresh');
+    const boxes = [[0, 0, 90, 90], [100, 0, 190, 90]];
+    const bgra = screenshot();
+    draw(bgra, decoy, 20, 25);
+    draw(bgra, target, 120, 30);
+    overlayCount(bgra, 141, 30);
+    const image = { width: 200, height: 100, bgra };
+    let clicked = null;
+    const idx = winio.pickIconCell(boxes, 'Target', {
+      image, record: false, min_score: 0.8, min_margin: 0.04,
+      click: (x, y) => { clicked = [x, y]; },
+    });
+    assert.equal(idx, 1, 'must click the box containing the identified icon');
+    assert.deepEqual(clicked, [145, 45], 'must click the matched cell, not a fixed first result');
+
+    clicked = null;
+    assert.throws(() => winio.pickIconCell(boxes, 'Other', {
+      image, record: false, click: (x, y) => { clicked = [x, y]; },
+    }), /pick_icon_cell:.*未识别到官方图标|pick_icon_cell:.*区分度不足/);
+    assert.equal(clicked, null, 'a weak/missing match must never click');
+
+    const same = screenshot();
+    draw(same, target, 20, 25);
+    draw(same, target, 120, 30);
+    assert.throws(() => winio.pickIconCell(boxes, 'Target', {
+      image: { width: 200, height: 100, bgra: same }, record: false,
+      min_score: 0.5, min_margin: 0.04, click: () => { throw new Error('must not click'); },
+    }), /区分度不足/);
+
+    const black = Buffer.alloc(200 * 100 * 4);
+    assert.throws(() => winio.pickIconCell(boxes, 'Target', {
+      image: { width: 200, height: 100, bgra: black }, record: false,
+      click: () => { throw new Error('must not click a black capture'); },
+    }), /pick_icon_cell:/);
+
+    let seen = null;
+    winio.runSteps([
+      { op: 'pick_icon', item: 'Target', boxes, wait: 0, min_score: 0.9 },
+    ], null, {
+      pickIconCell: (b, item, opts) => { seen = { b, item, opts }; return 1; },
+    });
+    assert.deepEqual(seen.b, boxes);
+    assert.equal(seen.item, 'Target');
+    assert.equal(seen.opts.min_score, 0.9);
+  } finally {
+    itemIcons.CACHE_DIR = oldCache;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
@@ -712,10 +1013,13 @@ function test_tick_outer_exception_updates_status_and_releases_lock() {
 const TESTS = {
   test_ammo_guard_flees_only_while_fighting,
   test_busy_supply_actions,
-  test_equip_ammo_uses_blue_pixel_selection,
+  test_consumable_greedy_planner_and_icon_equip_playbook,
+  test_consumable_greedy_uses_official_simulation,
+  test_equip_ammo_uses_official_icon_selection,
   test_fallback_skill_chain,
   test_goal_chain_specs_and_progress,
   test_idle_chain_never_blocked,
+  test_icon_templates_pick_only_the_identified_item,
   test_legacy_goal_still_trains_without_level,
   test_legacy_windows_scheduler_removed,
   test_native_scheduler_keeps_timer_after_tick_failure,
@@ -724,9 +1028,10 @@ const TESTS = {
   test_official_recipe_dependencies,
   test_plan_integrity,
   test_preferred_monster_switch,
+  test_runner_verify_requires_exact_ammo_and_preserves_other_equipment,
   test_self_repair_archives_one_time_legacy_equip_failure,
   test_self_repair_records_unknown_error_without_blind_reset,
-  test_self_repair_restores_visual_equip_and_records_capture_failure,
+  test_self_repair_restores_icon_equip_and_records_capture_failure,
   test_supply_fallback,
   test_target_level_stops_running_training,
   test_target_level_switches_to_playbook_fallback,

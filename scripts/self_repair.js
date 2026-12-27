@@ -8,9 +8,10 @@
  * known-safe repairs:
  *
  * * a stale/non-canonical `equip_ammo` override: restore the canonical
- *   blue-pixel selection flow. Never downgrade to fixed first-cell blind click.
- * * `pick_blue_cell` capture failures: record for diagnostics/retry; do not
- *   guess at an unsafe fallback.
+ *   official-icon selection flow. Never downgrade to fixed first-cell blind
+ *   clicks or legacy colour heuristics.
+ * * `pick_icon_cell` / legacy `pick_blue_cell` failures: record for
+ *   diagnostics/retry; do not guess at an unsafe fallback.
  * * unknown exceptions: record them for diagnostics; never guess at UI clicks.
  *
  * Never sends input, touches game files, changes goals/plans/tasks, or deletes
@@ -30,11 +31,16 @@ S.FAIL = path.join(S.STATE, 'fail.json');
 S.DATA_UI_MAP = path.join(S.ROOT, 'data', 'ui_map.json');
 
 const CAPTURE_MARKERS = [
+  'pick_icon_cell',
+  '未识别到官方图标',
+  '官方图标匹配区分度不足',
+  '缺少官方图标模板',
+  '读取官方图标模板失败',
   'pick_blue_cell',
   '未识别到蓝羽箭矢单元格',
   '未识别到蓝羽箭矢',
 ];
-const VISUAL_OPS = ['pick_blue'];
+const ICON_VISUAL_OPS = ['pick_icon'];
 // Node exception lines look like "TypeError: ..." / "Error: ..." / "ValueError: ...".
 // Accept plain "Error" as well (the Python regex required a *Error suffix longer than 1 char).
 const ERROR_LINE = /^((?:[A-Za-z_][A-Za-z0-9_.]*)?(?:Error|Exception))\s*:\s*(.+)$/;
@@ -103,7 +109,7 @@ function isCaptureError(err) {
 
 function usesVisualPick(playbook) {
   const steps = (playbook || {}).steps || [];
-  return steps.some(step => (step || {}).op && VISUAL_OPS.includes(step.op));
+  return steps.some(step => (step || {}).op && ICON_VISUAL_OPS.includes(step.op) && step.item);
 }
 
 function canonicalEquipPlaybook() {
@@ -168,7 +174,7 @@ function preflight(uiMap, now = null) {
         kind: 'equip_ammo_visual_pick',
         action: why,
         ok: true,
-        detail: '已恢复带蓝格识别的装弹方案，移除不安全的固定首格盲选',
+        detail: '已恢复官方图标识别的装弹方案，移除固定首格盲选和旧蓝格启发式',
       });
     }
     const canonicalActive = canonicalEquipActive(uiMap);
@@ -201,15 +207,18 @@ function preflight(uiMap, now = null) {
       let record;
       if (capture) {
         ok = false;
+        const legacyBlue = /pick_blue_cell|蓝羽箭矢/.test(err.context || '');
         record = {
           t: ts,
-          kind: 'pick_blue_capture',
+          kind: legacyBlue ? 'pick_blue_capture' : 'pick_icon_capture',
           error: sig,
           action: 'record_only',
           ok: false,
           detail: canonicalActive
-            ? '截图或蓝格识别失败，保留记录等待下一轮重试/人工排查；不再降级为固定首格盲选'
-            : '装弹方案不是规范的蓝格识别流程，需人工检查',
+            ? (legacyBlue
+              ? '旧蓝格识别失败，保留记录等待下一轮重试/人工排查；不会再降级为固定首格盲选'
+              : '官方图标抓图/匹配失败，保留记录等待下一轮重试/人工排查；绝不盲点物品格')
+            : '装弹方案不是规范的官方图标识别流程，需人工检查',
         };
       } else {
         ok = false;
@@ -271,7 +280,7 @@ function preflight(uiMap, now = null) {
 }
 
 Object.assign(S, {
-  CAPTURE_MARKERS, VISUAL_OPS,
+  CAPTURE_MARKERS, VISUAL_OPS: ICON_VISUAL_OPS,
   extractErrors, isCaptureError, usesVisualPick, canonicalEquipPlaybook,
   ensureCanonicalEquip, canonicalEquipActive, loadState, preflight,
 });

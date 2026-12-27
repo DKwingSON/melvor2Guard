@@ -4,7 +4,7 @@ Windows 下的 Melvor Idle 2 guard 工作区：只读解析本地存档，按官
 
 ## 快速开始
 
-- 仅支持 Windows；需要 Node.js LTS（≥20）。在仓库根执行 `npm ci` 安装依赖（`koffi`，见 `package.json` / `package-lock.json`）。无构建步骤。
+- 仅支持 Windows；需要 Node.js LTS（≥20）。在仓库根执行 `npm ci` 安装依赖（`koffi`、`sharp`，见 `package.json` / `package-lock.json`）。无构建步骤。
 - `sync_game_data.js` 使用 `curl`，失败时回退 Node `fetch`；所有脚本直接使用 PATH 上的 `node`。
 - 以下命令均在仓库根执行：
 
@@ -20,7 +20,9 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 `tick`（不带 `--dry-run`）、`play`、`set-goals` 都会产生副作用，只在用户明确要求并确认“主练技能 + 目标等级 + 保底任务”后执行。完整规则见 [references/manual.md](references/manual.md) 与 [AGENTS.md](AGENTS.md)。
 
-每次调用 `tick` 时会自动预检新异常日志：发现旧的非视觉盲选装弹覆盖会恢复为默认的蓝格识别方案；`pick_blue_cell` 抓图失败只记录并等待重试/人工排查，不再降级为固定首格盲选。动作异常会记录并刷新状态，连续失败两次暂停而不是崩溃刷屏。可用 `node scripts/runner.js repair` 手动执行同一预检（不点击游戏）。
+每次调用 `tick` 时会自动预检新异常日志：发现旧的固定首格盲选或蓝格覆盖会恢复为默认的官方图标识别装弹方案；`pick_icon_cell` 抓图/匹配失败只记录并等待重试/人工排查，不再降级为颜色猜测或固定首格盲选。动作异常会记录并刷新状态，连续失败两次暂停而不是崩溃刷屏。可用 `node scripts/runner.js repair` 手动执行同一预检（不点击游戏）。
+
+消耗品按统一规则自动选择：`scripts/choose_monster.mjs` 用官网战斗模拟器比较当前已拥有且等级达标的候选项，取 XP/h 最高者；`scripts/winio.js` 的 `pick_icon` 用官网道具图标做模板匹配定位物品格；装备后由存档精确校验物品 ID 与数量，并确认除弹药外的装备槽未变化。非消耗的武器、工具、护甲不会被自动切换。当前只校准了 Ranged 的弹药槽自动装弹，其他技能/槽位复用同一套选择与图标机制时需要各自的装备 playbook。
 
 ## 当前运行方式
 
@@ -32,7 +34,7 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 
 | 路径 | 说明 |
 |---|---|
-| `scripts/` | CLI、决策、补给推导、窗口操作与定时Agent汇报脚本；`scripts/game_data/` 为官网同步产物，不手改 |
+| `scripts/` | CLI、决策、补给推导、官方图标缓存/匹配、窗口操作与定时Agent汇报脚本；`scripts/game_data/` 为官网同步产物，不手改 |
 | `scripts/scheduler.js` | 脚本值守进程（Node.js 原生）：每分钟驱动 tick，维护 PID/心跳/上次结果 |
 | `data/` | `plans.json`（方案与阈值）、`ui_map.json`（playbook 步骤）、`skills.json`（技能元数据） |
 | `references/` | 完整手册、定时Agent汇报模板、方案编写、UI 校准、存档机制与汇报流程说明 |
@@ -42,13 +44,13 @@ node scripts/scheduler.js start       # 启动脚本值守（每 60 秒自动检
 | `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 MR”段，没有待修复问题时填“无”），被汇报流程、脚本与文档直接引用 |
 | `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
 | `state/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.js` 追加） |
-| `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`，`node_modules/` 不入库） |
+| `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`，`node_modules/` 不入库） |
 
 本地工具目录 `.worktrees/` 与 `.acl-recovery/` 已加入 `.gitignore`：前者是临时 Git worktree，后者是文件权限修复的可回滚备份，确认无需回滚后再删除。
 
 ## 安全边界
 
-- **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只向游戏窗口发送后台输入，判定基于存档而非截图。
+- **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只向游戏窗口发送后台输入。最终动作校验基于存档；截图仅用于按官方图标定位候选物品格与失败排查。
 - **目标完整**：主练技能、目标等级（`--to`）与达标后的保底任务（`--then`）缺一不可，不写入半截目标。
 - **运行态不入库**：`state/` 与定时Agent汇报记录均为本地运行时文件。
 - **不依赖外部宿主**：代码与文档只使用相对仓库根的路径或运行时自定位。

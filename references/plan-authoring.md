@@ -88,7 +88,7 @@
 
 - **`needs` 由官网配方自动推导（`recipe_data.deriveSupplyNeeds` + `planner.ensure`）**：`plans.json` 中不再手写 `needs`。对每条 supply 规则，取 `items` 里第一个在 `scripts/game_data/recipes.json` 中有官网配方的产物，读取该配方的 `ingredients`，再把每个原料映射到同 `supplies` 中 `items` 包含该原料的规则 id。某规则 `ok=false` 时，先按派生出的依赖顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←copper_arrowtips←copper_bar←copper_ore` + `arrows←headless_arrows←(arrow_shafts←normal_logs, feathers)`、`bow←normal_logs`；`Bowstring` 没有对应 supply 规则，视为外部库存。官方配方里没有配方的产物（如打怪掉的 Feathers、采集的 NormalLog/CopperOre）是叶子节点。`tests/test_planner.js` 断言 plans 里不能出现手写 `needs`，且派生边必须指向同技能真实规则。
 - `scripts/game_data/recipes.json` 由 `node scripts/sync_game_data.js` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
-- 箭袋弹药低（`ammo`）且银行没有 `equip_item` 时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
+- 动态贪心选择没有可立即装备的候选、且配置的回退目标（`ammo.equip_item`，当前 `CopperArrows`）不足时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 
 - `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.js` 每轮调用 `game_data_driver.injectDynamicTrain()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
 - 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
@@ -128,9 +128,9 @@
      - 已达标但没有停止 playbook → `busy_ok`。
    - 命中该目标 `train.actions`（entity 或 action 名，或 action 包含关键词）→ `busy_ok`（正在练目标技能；若食物规则不满足会在 message 追加 ⚠ 警告但不打断）。
    - 都不是 → `busy_other`（默认不干预）；`interrupt_unrelated=true` 时直接执行下一步 playbook。
-3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫（箭袋<min：银行有 `equip_item` 就 `equip_playbook`，没有就 `ensure(含该物品的规则)`）；再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（动态 playbook 由官网数据生成后执行）。全程递归，正常永不 `blocked`。
+3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫：有官方推荐的贪心候选且银行有货（或当前箭袋<min 需补装）时先做图标识别装弹（即使箭袋还高于 min，只要银行有更优候选也会切换）；没有可立即装备的候选时才回退到对 `ensure(含回退物品的规则)`，再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（动态 playbook 由官网数据生成后执行）。装弹/图标未就绪时明确 `blocked`，绝不盲点。
 
-**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（仅当 `equip_playbook` 本身缺失才会出现）。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
+**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（回退补给链本身缺失）、`icon_unavailable`（官方图标未下载/缓存不可用）、`consumable_ui_unavailable`（缺动态装弹步骤/官方中文名）、`consumable_choice_stale`（推荐与当前存档瞬时不一致，等待下一轮重算）。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
 
 ## ui_map.json：`playbooks.<name>`
 
@@ -148,7 +148,7 @@
 }
 ```
 
-- `op`: `click` / `move` / `wheel` / `sleep`。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`。
+- `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `state/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。
 - 停止类 playbook 用 `"expect_idle": true`（成功后要求 `ActiveActionName` 为空）。
 - `state/ui_map.json` 只需写要新增/覆盖的 playbook，会覆盖合并 `data/ui_map.json`。
 
@@ -189,13 +189,19 @@
 ```json
 "ammo": {
   "min": 200,                       // 箭袋（Equipment.Ammo）堆叠数低于此值算不足
-  "equip_item": "CopperArrows",     // 空闲时要从银行装进箭袋的物品（需在银行搜索可命中）
-  "equip_playbook": "equip_ammo",   // 装弹动作（expect_ammo: true 的 playbook）
+  "equip_item": "CopperArrows",     // 动态推荐不可用时的安全回退目标，正常情况不再固定使用它
+  "equip_playbook": "equip_ammo",   // 基础装弹 playbook；运行时被替换为带 pick_icon/expect_item 的动态步骤
   "flee_playbook": "flee_combat",   // 战斗中弹药不足时先脱离
   "note": "…"
 }
 ```
 
-- 空闲且箭袋 < min：银行有 `equip_item` → 执行 `equip_playbook`；没有 → 交给 `supplies` 的箭矢规则（通常去造箭）。
+- 统一贪心规则由 `choose_monster.mjs::evaluateConsumables()` 实现：只用当前装备武器要求的弹药类型；候选必须银行/箭袋有库存且满足官网等级要求；按目标技能 XP/h 取最高，平局比更低 ammo/h；只有“银行有库存或当前已装备且数量 ≥ min”的候选才会被 `selected`。结果写入 `run.consumable_choice`（完整候选、`preferred`、`selected`）及 `state/recommendation.json`。
+- 当 `selected.item != 当前弹药` 且银行有 `selected`：即使箭袋高于 min，也先脱离战斗并执行动态 `equip_ammo`；当箭袋 < min 且当前候选无法续装时，使用按 XP/h 排序的下一个可装候选。
+- 动态 `equip_ammo` 由 `game_data_driver.buildEquipPlaybook()` 从基础 playbook 复制，保留点击坐标与装备至弹药的操作，只替换搜索词、`pick_icon.item`、`expect_item`。必须用 `pick_icon.item` 对应的官方图标模板；不得点击第一个结果、不得按颜色猜。装后 `runner.verify()` 要求精确物品 ID、数量增加、其他装备槽不变。
+- 当没有可装备的动态候选时，才回退到 `ammo.equip_item` + `equip_playbook` / `supplies` 的原补给链；已选中其他更优弹药时，旧弹药补给规则（items 包含回退物品且不含选中物品）不会抢占训练。
+- 图标下载与缓存：`node scripts/item_icons.js fetch <物品ID...>`；缓存位于 gitignored 的 `state/icon_cache/`，按官网构建号和 7 天 TTL 刷新，下载失败使用上次有效缓存。未缓存/匹配分数低于阈值/并列差距不足都会安全失败，不点击。
+- 非消耗槽位（武器/工具/护甲等）没有任何自动替换入口；不要为贪心消耗品去扩展 `expect_keep` 之外的装备槽。
+- 其他技能/其他消耗品槽位要接入这套规则时，必须提供对应槽位已校准的 `ammo`-like 配置与装备 playbook（或先扩展 evaluator 的槽位描述），并确保 `pick_icon` 的候选格与存档校验对应；不能直接复用 Ranged 的坐标假设。
 - 正在练该目标且箭袋 < min：先执行 `flee_playbook`，同一 tick 继续补箭/装弹/续练。
 - 箭矢类 supply 规则请设 `"include_equipment": true`：`stockOf` 会把 `state['equipment_counts']['Equipment']` 的堆叠数（如 Ammo ×555）计入库存，而不是只算 1 件。

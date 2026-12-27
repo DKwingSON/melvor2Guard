@@ -102,11 +102,26 @@ function verify(pb, before, after) {
   if (pb.expect_ammo) {
     const [bItem, bCnt] = ammoOf(before);
     const [aItem, aCnt] = ammoOf(after);
-    const base = bItem === aItem ? bCnt : 0;
-    if (aItem && String(aItem).endsWith('Arrows') && aCnt > base) {
-      return [true, `弹药已装入：${aItem} ×${base} → ×${aCnt}`];
+    const bEq = (((before || {}).equipment || {}).Equipment) || {};
+    const aEq = (((after || {}).equipment || {}).Equipment) || {};
+    for (const slot of new Set([...Object.keys(bEq), ...Object.keys(aEq)])) {
+      if (slot === 'Ammo') continue;
+      if ((bEq[slot] ?? null) !== (aEq[slot] ?? null)) {
+        return [false, `非消耗装备发生变化：${slot} ${bEq[slot] || '空'} → ${aEq[slot] || '空'}`];
+      }
     }
-    return [false, `弹药未增加（当前 ${aItem || '空'} ×${aCnt}，之前 ${bItem || '空'} ×${bCnt}）`];
+    const expected = pb.expect_item || pb.expect_ammo_item || null;
+    if (!expected) {
+      return [false, '装弹校验缺少预期物品 ID（expect_item），拒绝按“任意弹药”判定成功'];
+    }
+    if (aItem !== expected) {
+      return [false, `装弹物品不符：期望 ${expected}，实际 ${aItem || '空'} ×${aCnt}`];
+    }
+    const base = bItem === expected ? bCnt : 0;
+    if (aCnt > base) {
+      return [true, `弹药已装入：${expected} ×${base} → ×${aCnt}`];
+    }
+    return [false, `弹药未增加（期望 ${expected}；当前 ${aItem || '空'} ×${aCnt}，之前 ${bItem || '空'} ×${bCnt}）`];
   }
   const b = (before || {}).active || {};
   const a = (after || {}).active || {};
@@ -263,9 +278,9 @@ function foodBrief(st) {
 
 function ammoBrief(st) {
   const [item, cnt] = ammoOf(st);
-  const bank = (st.bank || {}).CopperArrows || 0;
-  if (item) return `箭袋 ${item} ×${cnt}（银行铜箭 ${bank}）`;
-  return `箭袋空（银行铜箭 ${bank}）`;
+  const bank = item ? (st.bank || {})[item] || 0 : 0;
+  if (item) return `箭袋 ${item} ×${cnt}（银行同款 ${bank}）`;
+  return '箭袋空';
 }
 
 /** Human-readable snapshot for state/summary.md (overwritten every tick). */
@@ -751,8 +766,13 @@ function printStatus(data = null) {
       : '';
     console.log(`战斗食物   : ${food.default}（银行 ${bank[food.default] ?? 0}）${loText}`);
   }
-  console.log(`弹药       : ${ammoBrief(st)}` +
-    `${dec.ammo ? `  阈值 ${dec.ammo.min}` : ''}`);
+  let ammoLine = `弹药       : ${ammoBrief(st)}` +
+    `${dec.ammo ? `  阈值 ${dec.ammo.min}` : ''}`;
+  if (dec.ammo && dec.ammo.selected_item) {
+    ammoLine += `  贪心选择 ${dec.ammo.selected_item}（${dec.ammo.selected_xp_per_hour ?? '?'} XP/h，` +
+      `${dec.ammo.selected_monster || '官方模拟'}，耗弹 ${Number(dec.ammo.selected_ammo_per_hour || 0).toFixed(1)}/h）`;
+  }
+  console.log(ammoLine);
   console.log(`判定       : [${dec.mode}] ${dec.message}`);
   if ((dec.supplies || []).length) {
     console.log('补给水位   :');

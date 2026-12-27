@@ -11,11 +11,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const recommendMonster = require('./recommend_monster');
-const { nowStr } = require('./util');
+const { nowStr, deepCopy } = require('./util');
 
 const HERE = __dirname;
 const ROOT = path.dirname(HERE);
 const STATE = path.join(ROOT, 'state');
+const PLANS = path.join(ROOT, 'data', 'plans.json');
+const SKILL_ACTIONS = path.join(HERE, 'game_data', 'skill_actions.json');
 
 // Combat selector layout constants (measured UI geometry, not a monster table):
 // area list: first area y=372, row step 43; monster list: first row y=328 (top),
@@ -88,9 +90,96 @@ function buildTrainPlaybook(best, base = null) {
   return pb;
 }
 
+let chineseNames = null;
+
+/** Chinese item names available in the official skill-calculator action tables. */
+function itemChineseNames() {
+  if (chineseNames) return chineseNames;
+  const out = {};
+  try {
+    const data = JSON.parse(fs.readFileSync(SKILL_ACTIONS, 'utf8'));
+    for (const skill of Object.values(data.skills || {})) {
+      for (const action of (skill.actions || [])) {
+        const text = String(action.product || action.name || '');
+        const m = /[\u3400-\u9fff]/u.exec(text);
+        if (m && action.id) out[action.id] = text.slice(m.index).trim();
+      }
+    }
+  } catch (e) {
+    // A missing/invalid official action table must turn into a clear UI error
+    // before any click, not a guessed search term.
+  }
+  chineseNames = out;
+  return out;
+}
+
+function chineseNameForItem(id) {
+  return itemChineseNames()[id] || null;
+}
+
+/**
+ * Bank search query for an item: the official Chinese display name without
+ * its final character, so related results (e.g. arrows and arrowtips) are
+ * both shown and the icon matcher has to identify the real item.
+ */
+function searchTextForItem(id) {
+  const zh = chineseNameForItem(id);
+  if (!zh) return null;
+  const chars = Array.from(zh);
+  return chars.length > 1 ? chars.slice(0, -1).join('') : zh;
+}
+
+/** Turn the calibrated base equip playbook into a data-driven item picker. */
+function buildEquipPlaybook(selected, base, searchText) {
+  if (!selected || !selected.item) throw new Error('缺少要装备的消耗品');
+  if (!searchText) throw new Error(`官方技能动作表中没有 ${selected.item} 的中文名，无法填写银行搜索`);
+  const pb = deepCopy(base || {});
+  const steps = deepCopy(pb.steps || []);
+  let sawType = false;
+  let sawPick = false;
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    if (!step || typeof step !== 'object') continue;
+    if (step.op === 'type' && !sawType) {
+      step.text = searchText;
+      step.wait = step.wait ?? 1.2;
+      sawType = true;
+    } else if (step.op === 'pick_icon' || step.op === 'pick_blue') {
+      const pick = {
+        op: 'pick_icon',
+        item: selected.item,
+        boxes: deepCopy(step.boxes),
+        wait: step.wait ?? 0.8,
+      };
+      if (step.min_score !== undefined) pick.min_score = step.min_score;
+      if (step.min_margin !== undefined) pick.min_margin = step.min_margin;
+      steps[i] = pick;
+      sawPick = true;
+    }
+  }
+  if (!sawType) throw new Error('基础装备 playbook 缺少搜索文字步骤');
+  if (!sawPick) throw new Error('基础装备 playbook 缺少官方图标识别步骤');
+  Object.assign(pb, {
+    label: `银行搜索「${searchText}」→ 官方图标识别 ${selected.item} → 装备至：弹药（不改变武器/护甲）`,
+    expect_ammo: true,
+    expect_item: selected.item,
+    steps,
+    source: {
+      ...(pb.source || {}),
+      url: 'https://melvor2.com/zh/', build: officialTables()[0].build,
+      item_id: selected.item, xp_per_hour: selected.xp_per_hour,
+      ammo_per_hour: selected.ammo_per_hour, monster_id: selected.monster_id,
+      icon: 'official', icon_url: `https://melvor2.com/media/items/${selected.item}.webp`,
+    },
+    _dynamic_equip: true,
+  });
+  return pb;
+}
+
 /** Populate `train_Ranged_auto` (and write state/recommendation.json). */
 function injectDynamicTrain(uiMap, st, target = null) {
   const pbs = (uiMap || {}).playbooks || {};
+  if (uiMap) uiMap.consumableChoice = null;
   const goalsPath = path.join(STATE, 'goals.json');
   if (target === null && fs.existsSync(goalsPath)) {
     try {
@@ -107,10 +196,39 @@ function injectDynamicTrain(uiMap, st, target = null) {
     const best = out.best;
     if (best) {
       pbs[key] = buildTrainPlaybook(best, pbs[key]);
+      if (out.consumable_choice) out.consumable_choice.target = target;
+      const selected = out.consumable_choice && out.consumable_choice.selected;
+      if (selected) {
+        let plans = null;
+        try { plans = JSON.parse(fs.readFileSync(PLANS, 'utf8')); } catch (e) { plans = null; }
+        const ammoCfg = (((plans || {}).skills || {})[target] || {}).ammo || {};
+        const equipPb = ammoCfg.equip_playbook || 'equip_ammo';
+        const searchText = searchTextForItem(selected.item);
+        const basePb = pbs[equipPb];
+        if (!searchText) {
+          selected.ui_ready = false;
+          selected.ui_error = `官方技能动作表缺少 ${selected.item} 的中文名`;
+        } else if (!basePb) {
+          selected.ui_ready = false;
+          selected.ui_error = `缺少基础装备 playbook ${equipPb}`;
+        } else {
+          try {
+            pbs[equipPb] = buildEquipPlaybook(selected, basePb, searchText);
+            selected.equip_playbook = equipPb;
+            selected.search_text = searchText;
+            selected.ui_ready = true;
+          } catch (e) {
+            selected.ui_ready = false;
+            selected.ui_error = String(e.message || e);
+          }
+        }
+      }
+      if (uiMap) uiMap.consumableChoice = out.consumable_choice || null;
       const rec = {
         updated: nowStr(), source: out.source, build: out.build, target,
         stance: out.stance, best,
         ranking: out.ranking.slice(0, 10), evaluated: out.evaluated,
+        consumable_choice: out.consumable_choice || null,
       };
       fs.mkdirSync(STATE, { recursive: true });
       fs.writeFileSync(path.join(STATE, 'recommendation.json'), JSON.stringify(rec, null, 2), 'utf8');
@@ -122,4 +240,7 @@ function injectDynamicTrain(uiMap, st, target = null) {
   return [uiMap, null];
 }
 
-module.exports = { LAYOUT, officialTables, areaPositions, buildTrainPlaybook, injectDynamicTrain };
+module.exports = {
+  LAYOUT, officialTables, areaPositions, buildTrainPlaybook, buildEquipPlaybook,
+  chineseNameForItem, searchTextForItem, injectDynamicTrain,
+};

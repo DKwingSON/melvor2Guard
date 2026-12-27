@@ -16,9 +16,11 @@
  * reference setup). No clicks are sent from here unless runSteps() is called.
  */
 const fs = require('node:fs');
+const path = require('node:path');
 const zlib = require('node:zlib');
 const koffi = require('koffi');
-const { sleepSync } = require('./util');
+const { sleepSync, nowStr } = require('./util');
+const itemIcons = require('./item_icons');
 
 const user32 = koffi.load('user32.dll');
 const gdi32 = koffi.load('gdi32.dll');
@@ -263,6 +265,87 @@ function pickBlueCell(boxes, minPixels = 12, ratio = 2.0) {
   return best;
 }
 
+function writeIconMatch(record, image, options) {
+  if (options.record === false) return;
+  const dir = options.record_dir || path.join(__dirname, '..', 'state');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'icon_match.json'), JSON.stringify(record, null, 2), 'utf8');
+    if (!record.ok && image) image.savePng(path.join(dir, 'icon_match_fail.png'));
+  } catch (e) {
+    // Diagnostics must never hide the safe "no match" error.
+  }
+}
+
+/**
+ * Match a known item's official icon against candidate bank cells, click the
+ * best cell only when the match is strong and unambiguous, and return its box
+ * index. Failure leaves the game untouched and saves diagnostic evidence.
+ */
+function pickIconCell(boxes, item, options = {}) {
+  let image = options.image || null;
+  if (!image) {
+    try {
+      image = typeof options.printWindow === 'function' ? options.printWindow() : printWindow();
+    } catch (e) {
+      image = null;
+    }
+  }
+  const at = nowStr();
+  const minScore = Number(options.min_score ?? itemIcons.DEFAULT_MIN_SCORE);
+  const minMargin = Number(options.min_margin ?? itemIcons.DEFAULT_MIN_MARGIN);
+  const record = {
+    at, item, ok: false, boxes, scores: [], best_index: null, best_score: null,
+    second_score: null, margin: null, min_score: minScore, min_margin: minMargin,
+    scale_width: null, error: null,
+  };
+  const fail = (message, extra = {}) => {
+    Object.assign(record, extra, { error: message });
+    writeIconMatch(record, image, options);
+    const e = new Error(message);
+    e.code = 'E_ICON_PICK';
+    throw e;
+  };
+  if (!image) fail(`pick_icon_cell: 未找到 Melvor2 窗口，无法识别官方图标 ${item}`);
+  let templates;
+  try {
+    templates = itemIcons.loadTemplates(item);
+    if (!templates) {
+      fail(`pick_icon_cell: 缺少官方图标模板 ${item}（可先运行 node scripts/item_icons.js fetch ${item}）`);
+    }
+  } catch (e) {
+    if (e && e.code === 'E_ICON_PICK') throw e;
+    fail(`pick_icon_cell: 读取官方图标模板失败 ${item}：${e.message || e}`);
+  }
+  let matched;
+  try {
+    matched = itemIcons.matchTemplates(image, boxes, templates, {
+      coarse_step: options.coarse_step,
+    });
+  } catch (e) {
+    fail(`pick_icon_cell: 图标匹配失败 ${item}：${e.message || e}`);
+  }
+  Object.assign(record, {
+    scores: matched.scores, best_index: matched.best_index,
+    best_score: matched.best_score, second_score: matched.second_score,
+    margin: matched.margin, scale_width: matched.scale_width,
+  });
+  if (matched.best_score < minScore) {
+    fail(`pick_icon_cell: 未识别到官方图标 ${item} scores=[${matched.scores.join(', ')}] ` +
+      `best=${matched.best_score} < ${minScore}`);
+  }
+  if (boxes.length > 1 && matched.margin !== null && matched.margin < minMargin) {
+    fail(`pick_icon_cell: 官方图标匹配区分度不足 ${item} scores=[${matched.scores.join(', ')}] ` +
+      `margin=${matched.margin} < ${minMargin}`);
+  }
+  record.ok = true;
+  writeIconMatch(record, image, options);
+  const [x0, y0, x1, y1] = boxes[matched.best_index];
+  const clickFn = typeof options.click === 'function' ? options.click : click;
+  clickFn(Math.trunc((x0 + x1) / 2), Math.trunc((y0 + y1) / 2));
+  return matched.best_index;
+}
+
 /** Background wheel scroll at (x, y). Positive notches = scroll up, negative = down. */
 function wheel(x, y, notches, hwnd = null) {
   hwnd = hwnd || findWindow();
@@ -274,7 +357,7 @@ function wheel(x, y, notches, hwnd = null) {
 }
 
 /** Execute a playbook step list. Each step: {op, ...}. */
-function runSteps(steps, logger = console.log) {
+function runSteps(steps, logger = console.log, hooks = {}) {
   for (let i = 0; i < steps.length; i++) {
     const st = steps[i];
     const op = st.op;
@@ -298,6 +381,13 @@ function runSteps(steps, logger = console.log) {
       const idx = pickBlueCell(st.boxes, st.min_pixels ?? 12, st.ratio ?? 2.0);
       if (logger) logger(`  pick_blue chose box ${idx}`);
       sleepSync(Math.round(Number(st.wait ?? 0.8) * 1000));
+    } else if (op === 'pick_icon') {
+      const pick = typeof hooks.pickIconCell === 'function' ? hooks.pickIconCell : pickIconCell;
+      const idx = pick(st.boxes, st.item, {
+        min_score: st.min_score, min_margin: st.min_margin,
+      });
+      if (logger) logger(`  pick_icon chose box ${idx} for ${st.item}`);
+      sleepSync(Math.round(Number(st.wait ?? 0.8) * 1000));
     } else if (op === 'wheel') {
       const [x, y] = st.xy;
       const n = Math.trunc(Number(st.notches ?? 1));
@@ -318,7 +408,7 @@ function runSteps(steps, logger = console.log) {
 
 module.exports = {
   ScreenImage, findWindow, windowRect, printWindow,
-  click, longpress, typeText, pickBlueCell, wheel, runSteps,
+  click, longpress, typeText, pickBlueCell, pickIconCell, wheel, runSteps,
   encodePng,
 };
 

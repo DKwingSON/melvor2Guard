@@ -50,11 +50,19 @@ function buildInput(target = 'Ranged', state = null) {
   const d = core.decompress(core.findSave());
   const levels = {};
   for (const [k, v] of Object.entries(st.skills || {})) levels[k] = v.level;
+  let ammoMin = 0;
+  try {
+    const plans = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'data', 'plans.json'), 'utf8'));
+    ammoMin = Math.max(0, Math.trunc(Number((((plans.skills || {})[target] || {}).ammo || {}).min) || 0));
+  } catch (e) {
+    ammoMin = 0;
+  }
   return {
     target,
     levels,
     equipment: (st.equipment || {}).Equipment || {},
     ammo_count: ((st.equipment_counts || {}).Equipment || {}).Ammo || 0,
+    ammo_min: ammoMin,
     bank: st.bank || {},
     food: (st.food || {}).default,
     known_monsters: readKnownMonsters(d, monsterIds, areaIds),

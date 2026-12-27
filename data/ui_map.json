@@ -1,5 +1,5 @@
 {
-  "_comment": "UI playbooks: ordered background click/wheel steps. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7 (see references/ui-playbook.md). expect_entity = ActiveEntityName after start; match = substrings expected in ActiveActionName. train_Ranged_auto is _dynamic: generated at runtime from melvor2.com game data + save state by scripts/game_data_driver.js.",
+  "_comment": "UI playbooks: ordered background click/wheel steps. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7 (see references/ui-playbook.md). expect_entity = ActiveEntityName after start; match = substrings expected in ActiveActionName. train_Ranged_auto is _dynamic: generated at runtime from melvor2.com game data + save state by scripts/game_data_driver.js. equip_ammo is also regenerated at runtime for the greedy consumable choice using official item icons; the base playbook is the safe CopperArrows fallback.",
   "playbooks": {
     "craft_CopperBar": {
       "label": "锻造·冶炼·铜锭",
@@ -530,8 +530,9 @@
       ]
     },
     "equip_ammo": {
-      "label": "银行搜索铜制箭→蓝色像素识别箭矢格→全部→装备至：弹药（装入箭袋）",
+      "label": "银行搜索铜制箭→官方图标识别 CopperArrows→全部→装备至：弹药（装入箭袋）",
       "expect_ammo": true,
+      "expect_item": "CopperArrows",
       "steps": [
         {
           "op": "click",
@@ -580,7 +581,8 @@
           "wait": 1.2
         },
         {
-          "op": "pick_blue",
+          "op": "pick_icon",
+          "item": "CopperArrows",
           "boxes": [
             [
               222,
