@@ -95,6 +95,19 @@ try {
   assert.ok(guideText.includes('# Melvor MCP 总览'));
   assert.ok(guideResult.structuredContent?.topic === 'overview');
 
+  const liveStatus = await client.callTool({ name: 'melvor_status', arguments: {} });
+  assert.notEqual(liveStatus.isError, true);
+  const liveStatusObj = JSON.parse(liveStatus.content?.[0]?.text || '{}');
+  assert.ok(liveStatusObj.updated, 'status handler returned no updated timestamp');
+  assert.ok('mode' in liveStatusObj, 'status handler returned no mode');
+  assert.ok(liveStatusObj.save_age_s === null || typeof liveStatusObj.save_age_s === 'number');
+
+  const reportCtx = await client.callTool({ name: 'melvor_report_context', arguments: {} });
+  assert.notEqual(reportCtx.isError, true);
+  const reportCtxObj = JSON.parse(reportCtx.content?.[0]?.text || '{}');
+  assert.ok(reportCtxObj.now, 'report_context handler returned no now timestamp');
+  assert.ok(Array.isArray(reportCtxObj.problems), 'report_context handler returned no problems array');
+
   for (const topic of EXPECTED_TOPICS) {
     const result = await client.callTool({ name: 'melvor_guide', arguments: { topic } });
     assert.notEqual(result.isError, true, `guide topic ${topic} failed`);
@@ -116,6 +129,23 @@ try {
   }
   assert.equal(finished?.status, 'succeeded', `selftest job did not succeed: ${JSON.stringify(finished)}`);
   assert.ok(String(finished.result?.output || '').includes('selftest ok'));
+
+  const originalStartJob = jobs.startJob;
+  const jobCalls = [];
+  jobs.startJob = (...args) => {
+    jobCalls.push(args);
+    return { ok: true, job_id: 'stub-job' };
+  };
+  try {
+    assert.equal(service.startTickJob().job_id, 'stub-job');
+    assert.deepEqual(jobCalls[0], ['tick', {}]);
+    assert.equal(service.startPlaybookJob({ playbook: 'cutting', item: 'MapleLog' }).job_id, 'stub-job');
+    assert.deepEqual(jobCalls[1], ['playbook', { playbook: 'cutting', item: 'MapleLog', stop: false, equip: false }]);
+    assert.equal(service.startSyncDataJob({ force: true }).job_id, 'stub-job');
+    assert.deepEqual(jobCalls[2], ['sync_data', { force: true }]);
+  } finally {
+    jobs.startJob = originalStartJob;
+  }
 
   console.log(`MCP contract OK: ${tools.size} tools, ${resources.resources.length} resources, ${prompts.prompts.length} prompts`);
 } finally {
