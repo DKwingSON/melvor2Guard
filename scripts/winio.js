@@ -28,9 +28,12 @@ const gdi32 = koffi.load('gdi32.dll');
 const WM_MOUSEMOVE = 0x0200;
 const WM_LBUTTONDOWN = 0x0201;
 const WM_LBUTTONUP = 0x0202;
+const WM_RBUTTONDOWN = 0x0204;
+const WM_RBUTTONUP = 0x0205;
 const WM_MOUSEWHEEL = 0x020A;
 const WM_CHAR = 0x0102;
 const MK_LBUTTON = 0x0001;
+const MK_RBUTTON = 0x0002;
 
 const RECT = koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
 const BITMAPINFOHEADER = koffi.struct('BITMAPINFOHEADER', {
@@ -210,6 +213,18 @@ function click(x, y, hwnd = null) {
   PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
   sleepSync(80);
   PostMessageW(hwnd, WM_LBUTTONUP, 0, lp);
+}
+
+/** Background right click at window-local (x, y). */
+function rclick(x, y, hwnd = null) {
+  hwnd = hwnd || findWindow();
+  if (!hwnd) throw new Error('Melvor2 window not found');
+  const lp = mouseLParam(x, y);
+  PostMessageW(hwnd, WM_MOUSEMOVE, 0, lp);
+  sleepSync(50);
+  PostMessageW(hwnd, WM_RBUTTONDOWN, MK_RBUTTON, lp);
+  sleepSync(80);
+  PostMessageW(hwnd, WM_RBUTTONUP, 0, lp);
 }
 
 /** Background left-button hold at window-local (x, y) (opens item context menu). */
@@ -460,13 +475,15 @@ function runSteps(steps, logger = console.log, hooks = {}) {
     const op = st.op;
     if (op === 'sleep') {
       sleepSync(Math.round(Number(st.s ?? 0.5) * 1000));
-    } else if (op === 'click' || op === 'move' || op === 'longpress') {
+    } else if (op === 'click' || op === 'move' || op === 'longpress' || op === 'rclick') {
       const [x, y] = st.xy;
       if (op === 'move') {
         const hwnd = findWindow();
         PostMessageW(hwnd, WM_MOUSEMOVE, 0, mouseLParam(x, y));
       } else if (op === 'longpress') {
         longpress(x, y, st.hold ?? 0.9);
+      } else if (op === 'rclick') {
+        rclick(x, y);
       } else {
         click(x, y);
       }
@@ -513,7 +530,7 @@ function runSteps(steps, logger = console.log, hooks = {}) {
 
 module.exports = {
   ScreenImage, findWindow, windowRect, printWindow,
-  click, longpress, typeText, pickBlueCell, pickIconCell, wheel, runSteps,
+  click, rclick, longpress, typeText, pickBlueCell, pickIconCell, wheel, runSteps,
   findBankAllButton, bankEquipAll,
   encodePng,
 };
