@@ -23,7 +23,7 @@ description: 执行 Melvor Idle 2 的定时Agent汇报（DSH 原生定时，检�
 node scripts/hourly_report.js save --summary "<汇报正文>"
 ```
 
-7. 保存后确认命令输出，最后回复同一份汇报（含“修复 MR”段），不要省略保存步骤。
+7. 保存后确认命令输出。最终回复只输出与已保存内容完全一致的五字段汇报正文（含“修复 MR”段）；不要输出任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。不要省略保存步骤。
 
 记录位置为 `state/hourly_reports.jsonl`（随 `state/` 被 gitignore）。流程说明见 [references/hourly-report.md](../../../references/hourly-report.md)。实际 DSH 任务的提示词与摘要流程副本见 [references/dsh-scheduled-task.md](../../../references/dsh-scheduled-task.md)。
 
