@@ -33,6 +33,7 @@ os.makedirs(STATE, exist_ok=True)
 import core          # noqa: E402
 import planner       # noqa: E402
 import winio         # noqa: E402
+import game_data_driver  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -305,11 +306,20 @@ def append_history(st, dec, actions, blocked):
         pass  # summary history must never break a tick
 
 
+def preferred_monster(target=None):
+    """Best monster computed from official game data (state/recommendation.json)."""
+    rec = read_json(os.path.join(STATE, 'recommendation.json')) or {}
+    if target and rec.get('target') != target:
+        return None
+    return rec.get('best')
+
+
 def refresh_decision_view(st, goals):
     """Final read-only decision after the actions so summary/status are current."""
     plans = planner.load_plans()
     ui_map = planner.load_ui_map()
-    dec = planner.decide(st, goals, plans, ui_map)
+    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
+    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(goals.get('target')))
     status = {
         'updated': now(), 'goals': goals, 'target': dec.get('target'),
         'mode': dec['mode'], 'message': dec['message'],
@@ -375,11 +385,13 @@ def _tick(dry=False, quiet=False):
         return 0
     plans, ui_map = planner.load_plans(), planner.load_ui_map()
     st = core.read_state()
+    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
     rounds_log = []
     last_result = None
     blocked_override = None
     for _ in range(3):  # at most 3 actions per tick, each verified via save refresh
-        dec = planner.decide(st, goals, plans, ui_map)
+        dec = planner.decide(st, goals, plans, ui_map,
+                             preferred_monster=preferred_monster(goals.get('target')))
         act = dec.get('action')
         if dec['mode'] != 'idle_action' or not act:
             break
@@ -464,7 +476,10 @@ def cmd_set_goals(args):
         print('定时任务：尚未安装，运行 `python runner.py install-scheduler`（默认每 5 分钟）。')
     # dry decision preview (live, read-only)
     st = core.read_state()
-    dec = planner.decide(st, goals, planner.load_plans(), planner.load_ui_map())
+    ui_map = planner.load_ui_map()
+    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
+    dec = planner.decide(st, goals, planner.load_plans(), ui_map,
+                         preferred_monster=preferred_monster(goals.get('target')))
     print('当前判定：[%s] %s' % (dec['mode'], dec['message']))
     for sp in dec['supplies']:
         extra = ''
@@ -543,7 +558,9 @@ def print_status(data=None):
     st = core.read_state()
     plans = planner.load_plans()
     goals = read_json(GOALS) or {}
-    dec = planner.decide(st, goals, plans, planner.load_ui_map())
+    ui_map = planner.load_ui_map()
+    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
+    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(goals.get('target')))
     print('时间       : %s   （存档 %s，%ss 前，%s）' % (now(), st.get('save_time'), st.get('age_s'),
                                                 '游戏在跑' if st.get('alive') else '游戏离线/暂停'))
     print('目标技能   : %s' % (('%s（%s）' % (dec['target'], core.SKILL_ZH.get(dec['target'], ''))) if dec.get('target') else '未设置'))
@@ -597,7 +614,10 @@ def cmd_status(args):
     if args.json:
         st = core.read_state()
         goals = read_json(GOALS) or {}
-        dec = planner.decide(st, goals, planner.load_plans(), planner.load_ui_map())
+        ui_map = planner.load_ui_map()
+        game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
+        dec = planner.decide(st, goals, planner.load_plans(), ui_map,
+                             preferred_monster=preferred_monster(goals.get('target')))
         out = {'updated': now(), 'goals': goals, 'target': dec.get('target'),
                'mode': dec['mode'], 'message': dec['message'],
                'active': st.get('active'), 'supplies': dec['supplies'],
@@ -633,6 +653,7 @@ def cmd_clear_goals(args):
 def cmd_play(args):
     ui_map = planner.load_ui_map()
     st = core.read_state()
+    game_data_driver.inject_dynamic_train(ui_map, st)
     ok, detail, _ = run_playbook(args.playbook, ui_map, st, quiet=False, dry=args.dry_run)
     print(('[OK] ' if ok else '[FAIL] ') + detail)
     return 0 if ok else 1

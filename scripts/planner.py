@@ -128,7 +128,7 @@ def _rule_matches(rule, entity, action):
     return False
 
 
-def decide(state, goals, plans, ui_map=None):
+def decide(state, goals, plans, ui_map=None, preferred_monster=None):
     ui_map = ui_map or load_ui_map()
     pbs = ui_map.get('playbooks', {})
     g = goals or {}
@@ -211,23 +211,9 @@ def decide(state, goals, plans, ui_map=None):
         tr = sk[t].get('train')
         if tr:
             trains.append(dict(tr, target=t))
-    train_info = None
-    for tr in trains:
-        if tr.get('playbook') in pbs or tr.get('tiers'):
-            train_info = dict(tr)
-            break
+    train_info = next((tr for tr in trains if tr.get('playbook') in pbs), None)
     if train_info is None and trains:
         train_info = dict(trains[0])
-    if train_info and train_info.get('tiers'):
-        lv = ((state.get('skills') or {}).get(train_info.get('target', '')) or {}).get('level') or 1
-        usable = [t for t in train_info['tiers']
-                  if t.get('playbook') in pbs and lv >= int(t.get('min_level', 1))]
-        if usable:
-            chosen = max(usable, key=lambda t: int(t.get('min_level', 1)))
-            train_info['playbook'] = chosen['playbook']
-            train_info['tier'] = chosen.get('label', '')
-        else:
-            train_info['playbook'] = None
     train_ready = bool(train_info and train_info.get('playbook') in pbs)
     train_manual = bool(train_info and train_info.get('manual') and not train_ready)
 
@@ -448,6 +434,34 @@ def decide(state, goals, plans, ui_map=None):
         res['mode'] = 'busy_ok'
         res['message'] = '正在执行 %s（库存已达标：%d/%d）' % (r['label'], r['have'], r['need'])
         return res
+
+    # ---------------- busy: training, but not the data-recommended monster?
+    # preferred_monster comes from the official game-data simulator (not a
+    # hardcoded table). If the current fight is a different monster, flee and
+    # re-open the optimal one in the same tick.
+    if preferred_monster and train_ready and entity == 'Combat' and action:
+        def _norm(s):
+            return ''.join(ch for ch in str(s or '').lower() if ch.isalnum())
+        cur = _norm(action)
+        wanted = {_norm(preferred_monster.get('monster_id')),
+                  _norm(preferred_monster.get('monster_name'))}
+        if cur and cur not in wanted:
+            flee_pb = ((ammo_cfg or {}).get('flee_playbook') or 'flee_combat')
+            if flee_pb in pbs:
+                then = {'type': 'playbook', 'playbook': train_info['playbook'],
+                        'why': '切换到数据推荐目标：%s / %s（%s XP/h）' % (
+                            preferred_monster.get('area_name', ''),
+                            preferred_monster.get('monster_name', ''),
+                            preferred_monster.get('xp_per_hour', '?')),
+                        'target': train_info['target']}
+                why = '官方数据推荐 %s（%s XP/h），当前 %s 不是最优目标 → 脱离并切换' % (
+                    preferred_monster.get('monster_name', ''),
+                    preferred_monster.get('xp_per_hour', '?'), action)
+                res['mode'] = 'idle_action'
+                res['action'] = {'type': 'playbook', 'playbook': flee_pb, 'why': why, 'then': then}
+                res['pending'] = then
+                res['message'] = why
+                return res
 
     # ---------------- busy: is it training one of the targets?
     for tr in trains:

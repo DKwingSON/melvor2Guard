@@ -42,12 +42,9 @@
 "Ranged": {
   "label": "远程",
   "train": {
-    "label": "远程战斗（自动选怪）", "playbook": "train_Ranged_lv12", "manual": false,
-    "tiers": [                                                    // 可选：按目标技能当前等级选最高可用档
-      {"min_level": 12, "playbook": "train_Ranged_lv12", "label": "大哥哥布林 lv12"},
-      {"min_level": 4,  "playbook": "train_Ranged_lv4",  "label": "哥布林伏击手 lv4"},
-      {"min_level": 1,  "playbook": "train_Ranged_lv1",  "label": "哥布林 lv1"}
-    ],
+    "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "train_Ranged_auto", "manual": false,
+    // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.py + choose_monster.mjs
+    // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.py 动态生成步骤
     "actions": ["Ranged", "Combat"],                              // 存档 entity/action 命中即视为在练目标（busy_ok）
     "hint": "给 agent/用户看的说明：缺失时怎么手动开始或校准"
   },
@@ -70,8 +67,8 @@
 - **`needs` 递归生产链（`planner.ensure`）**：某规则 `ok=false` 时，先按 `needs` 顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←(headless_arrows←(arrow_shafts←normal_logs, feathers))+(copper_arrowtips←copper_bar←copper_ore)`、`bow←normal_logs`、`food`（独立）。`needs` 里的 id 必须在同一 `supplies` 里存在（`tests/test_planner.py::test_plan_integrity` 校验）。
 - 箭袋弹药低（`ammo`）且银行没有 `equip_item` 时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿 needs 链造箭，不再走 `ammo_no_route`。
 
-- `train.tiers`：planner 取 `min_level <= 目标技能 level` 且 playbook 存在于 ui_map 的最高档；没有 tiers 就照旧用 `train.playbook`。`playbook` 字段仍保留为最高档名，方便 `manual` 判定与旧逻辑兼容。
-- 现已配置：Ranged 三档 `train_Ranged_lv1/lv4/lv12`（哥布林森林 lv1/lv4/lv12）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
+- `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.py` 每轮调用 `game_data_driver.inject_dynamic_train()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
+- 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
 
 ### 特殊规则 `kind: "food"`（战斗食物链）
 
@@ -108,7 +105,7 @@
      - 已达标但没有停止 playbook → `busy_ok`。
    - 命中该目标 `train.actions`（entity 或 action 名，或 action 包含关键词）→ `busy_ok`（正在练目标技能；若食物规则不满足会在 message 追加 ⚠ 警告但不打断）。
    - 都不是 → `busy_other`（默认不干预）；`interrupt_unrelated=true` 时直接执行下一步 playbook。
-3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫（箭袋<min：银行有 `equip_item` 就 `equip_playbook`，没有就 `ensure(含该物品的规则)`）；再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（tiers 选择后执行 playbook）。全程递归，正常永不 `blocked`。
+3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫（箭袋<min：银行有 `equip_item` 就 `equip_playbook`，没有就 `ensure(含该物品的规则)`）；再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（动态 playbook 由官网数据生成后执行）。全程递归，正常永不 `blocked`。
 
 **blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（仅当 `equip_playbook` 本身缺失才会出现）。`tests/test_planner.py` 断言正常缺料场景一律 `idle_action`。
 
@@ -160,7 +157,7 @@
 2. 写 `supplies`：每条用 `needs` 声明它的生产输入（指向同技能其他规则 id），把整条链补全，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
 3. 给每条规则写 playbook：用 `winio.py shot` 截图量坐标 → 写进 `state/ui_map.json` → `runner.py play <name>` 验证（现在有 `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` / `craft_NormalBow` 等样例）。
 4. 采集类资源同样用 playbook 自动补（缺木头→`cut_NormalLog`，缺矿→`mine_CopperOre`，缺羽毛→`hunt_Feathers`）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
-5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（或按等级分档 `tiers`）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_lv*` 是标准样例（开战前连点 `进食` 补血）。
+5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（）并把 `manual` 设为 false；否则保留 `manual: true` + `hint`。Ranged 的 `train_Ranged_auto` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。
 6. 改完跑 `python tests/test_planner.py`（离线决策回归）：会校验 `needs`/playbook 完整性、各缺口映射、以及“全链无 blocked”。
 
 

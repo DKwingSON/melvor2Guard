@@ -4,16 +4,14 @@
     "Ranged": {
       "label": "远程",
       "train": {
-        "label": "远程战斗（自动选怪）",
-        "playbook": "train_Ranged_lv12",
+        "label": "远程战斗（官网游戏数据自动选怪）",
+        "playbook": "train_Ranged_auto",
         "manual": false,
-        "tiers": [
-          {"min_level": 12, "playbook": "train_Ranged_lv12", "label": "大哥哥布林 lv12"},
-          {"min_level": 4, "playbook": "train_Ranged_lv4", "label": "哥布林伏击手 lv4"},
-          {"min_level": 1, "playbook": "train_Ranged_lv1", "label": "哥布林 lv1"}
+        "actions": [
+          "Ranged",
+          "Combat"
         ],
-        "actions": ["Ranged", "Combat"],
-        "hint": "自动开战：侧栏 远程 → 底部未选择区域 → 战斗区域 → 哥布林森林 → 按 Ranged 等级选怪（≥12 大哥哥布林 lv12，≥4 哥布林伏击手 lv4，否则哥布林 lv1）→ 点绿色战斗。战后自动连刷同区域；食物槽需为已配置成品（当前 Perch）。"
+        "hint": "从 melvor2.com 同步的游戏数据 + 本地存档计算当前最优可挂机怪物与区域，动态生成开战步骤；不在配置里写死任何怪物或等级阈值。"
       },
       "ammo": {
         "min": 200,
@@ -24,79 +22,194 @@
       },
       "supplies": [
         {
-          "id": "food", "kind": "food", "label": "战斗食物（食物槽指定）",
-          "min": 150, "raw_min": 40,
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
           "recipes": {
-            "Perch": {"raw": "RawPerch", "cook": "cook_Perch", "fish": "fish_Perch"},
-            "Mackerel": {"raw": "RawMackerel", "cook": "cook_Mackerel", "fish": "fish_Mackerel"},
-            "Beef": {"raw": "RawBeef", "cook": "cook_Beef"}
+            "Perch": {
+              "raw": "RawPerch",
+              "cook": "cook_Perch",
+              "fish": "fish_Perch"
+            },
+            "Mackerel": {
+              "raw": "RawMackerel",
+              "cook": "cook_Mackerel",
+              "fish": "fish_Mackerel"
+            },
+            "Beef": {
+              "raw": "RawBeef",
+              "cook": "cook_Beef"
+            }
           },
-          "entity_match": ["Cooking", "Fishing"],
-          "action_match": ["Perch", "Dock Waters", "Windswept Shores"],
-          "cook_stop": "stop_cook", "fish_stop": "stop_fish",
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "stop_cook",
+          "fish_stop": "stop_fish",
           "stop_when_met": true,
           "note": "战斗食物取自存档 Food 槽（当前 Perch 鲈鱼）。熟食<150：有生料→烹饪，无生料→钓鱼；生料 RawPerch<40→去莱姆沃尔码头钓鱼；补齐后自动停止。"
         },
         {
-          "id": "arrows", "label": "铜制箭矢（箭头+无头箭）", "items": ["CopperArrows"], "min": 300,
+          "id": "arrows",
+          "label": "铜制箭矢（箭头+无头箭）",
+          "items": [
+            "CopperArrows"
+          ],
+          "min": 300,
           "include_equipment": true,
-          "playbook": "craft_CopperArrows", "action_match": ["Copper Arrows"],
+          "playbook": "craft_CopperArrows",
+          "action_match": [
+            "Copper Arrows"
+          ],
           "stop_playbook": "stop_fletching",
-          "needs": ["headless_arrows", "copper_arrowtips"],
+          "needs": [
+            "headless_arrows",
+            "copper_arrowtips"
+          ],
           "note": "只认 CopperArrows（含箭袋）；少于 300 时常驻自动：先补齐无头箭与铜制箭头再合成铜箭。"
         },
         {
-          "id": "headless_arrows", "label": "无头箭", "items": ["HeadlessArrows"], "min": 240,
-          "playbook": "craft_HeadlessArrows", "action_match": ["Headless Arrow"],
+          "id": "headless_arrows",
+          "label": "无头箭",
+          "items": [
+            "HeadlessArrows"
+          ],
+          "min": 240,
+          "playbook": "craft_HeadlessArrows",
+          "action_match": [
+            "Headless Arrow"
+          ],
           "stop_playbook": "stop_fletching",
-          "needs": ["arrow_shafts", "feathers"],
+          "needs": [
+            "arrow_shafts",
+            "feathers"
+          ],
           "note": "箭杆+羽毛→无头箭"
         },
         {
-          "id": "feathers", "label": "羽毛", "items": ["Feathers"], "min": 240,
-          "playbook": "hunt_Feathers", "action_match": ["Chicken"],
+          "id": "feathers",
+          "label": "羽毛",
+          "items": [
+            "Feathers"
+          ],
+          "min": 240,
+          "playbook": "hunt_Feathers",
+          "action_match": [
+            "Chicken"
+          ],
           "stop_playbook": "flee_combat",
           "note": "自动打 腐化农田→巨型鸡 lv7（50% 掉 40–70 羽毛；实测 20s +113 羽毛 / 4 箭），达 240 后自动逃离战斗。"
         },
         {
-          "id": "arrow_shafts", "label": "箭杆", "items": ["ArrowShaft"], "min": 240,
-          "playbook": "craft_ArrowShafts", "action_match": ["Arrow Shaft"],
+          "id": "arrow_shafts",
+          "label": "箭杆",
+          "items": [
+            "ArrowShaft"
+          ],
+          "min": 240,
+          "playbook": "craft_ArrowShafts",
+          "action_match": [
+            "Arrow Shaft"
+          ],
           "stop_playbook": "stop_fletching",
-          "needs": ["normal_logs"],
+          "needs": [
+            "normal_logs"
+          ],
           "note": "1 普通原木→21 箭杆"
         },
         {
-          "id": "normal_logs", "label": "普通原木（箭杆/普通弓原料）", "items": ["NormalLog"], "min": 60,
-          "playbook": "cut_NormalLog", "action_match": ["Normal Tree"],
+          "id": "normal_logs",
+          "label": "普通原木（箭杆/普通弓原料）",
+          "items": [
+            "NormalLog"
+          ],
+          "min": 60,
+          "playbook": "cut_NormalLog",
+          "action_match": [
+            "Normal Tree"
+          ],
           "stop_playbook": "stop_woodcutting",
           "note": "伐木页→普通树 砍伐按钮；缺木头自动伐木"
         },
         {
-          "id": "copper_arrowtips", "label": "铜制箭头", "items": ["CopperArrowtips"], "min": 240,
-          "playbook": "craft_CopperArrowtips", "action_match": ["Copper Arrowtip"],
+          "id": "copper_arrowtips",
+          "label": "铜制箭头",
+          "items": [
+            "CopperArrowtips"
+          ],
+          "min": 240,
+          "playbook": "craft_CopperArrowtips",
+          "action_match": [
+            "Copper Arrowtip"
+          ],
           "stop_playbook": "stop_smithing",
-          "needs": ["copper_bar"],
+          "needs": [
+            "copper_bar"
+          ],
           "note": "1 铜锭→10 铜制箭头，2.00s"
         },
         {
-          "id": "copper_bar", "label": "铜锭（箭头原料）", "items": ["CopperBar"], "min": 60,
-          "playbook": "craft_CopperBar", "action_match": ["Copper Bar"],
+          "id": "copper_bar",
+          "label": "铜锭（箭头原料）",
+          "items": [
+            "CopperBar"
+          ],
+          "min": 60,
+          "playbook": "craft_CopperBar",
+          "action_match": [
+            "Copper Bar"
+          ],
           "stop_playbook": "stop_smithing",
-          "needs": ["copper_ore"],
+          "needs": [
+            "copper_ore"
+          ],
           "note": "铜矿石→铜锭，2.50s/块"
         },
         {
-          "id": "copper_ore", "label": "铜矿石", "items": ["CopperOre"], "min": 120,
-          "playbook": "mine_CopperOre", "action_match": ["Copper Ore"],
+          "id": "copper_ore",
+          "label": "铜矿石",
+          "items": [
+            "CopperOre"
+          ],
+          "min": 120,
+          "playbook": "mine_CopperOre",
+          "action_match": [
+            "Copper Ore"
+          ],
           "stop_playbook": "stop_mining",
           "note": "采矿页→铜矿石 开始采矿；缺矿自动采矿"
         },
         {
-          "id": "bow", "label": "远程武器（弓）", "items": ["NormalBow", "OakBow", "HardOakBow", "WillowBow", "MapleBow", "YewBow", "MagicBow", "RedwoodBow"], "min": 1,
+          "id": "bow",
+          "label": "远程武器（弓）",
+          "items": [
+            "NormalBow",
+            "OakBow",
+            "HardOakBow",
+            "WillowBow",
+            "MapleBow",
+            "YewBow",
+            "MagicBow",
+            "RedwoodBow"
+          ],
+          "min": 1,
           "include_equipment": true,
-          "playbook": "craft_NormalBow", "action_match": ["Normal Bow"],
+          "playbook": "craft_NormalBow",
+          "action_match": [
+            "Normal Bow"
+          ],
           "stop_playbook": "stop_fletching",
-          "needs": ["normal_logs"],
+          "needs": [
+            "normal_logs"
+          ],
           "note": "普通弓 = 2 普通原木 + 1 弓弦（银行现有 132 弓弦）；已装备/在库即算满足，缺了自动造。"
         }
       ]
@@ -107,25 +220,54 @@
         "label": "制作无头箭（练弓匠）",
         "playbook": "craft_HeadlessArrows",
         "manual": false,
-        "actions": ["Fletching", "Headless Arrow"]
+        "actions": [
+          "Fletching",
+          "Headless Arrow"
+        ]
       },
       "supplies": [
         {
-          "id": "arrow_shafts", "label": "箭杆", "items": ["ArrowShaft"], "min": 240,
-          "playbook": "craft_ArrowShafts", "action_match": ["Arrow Shaft"],
+          "id": "arrow_shafts",
+          "label": "箭杆",
+          "items": [
+            "ArrowShaft"
+          ],
+          "min": 240,
+          "playbook": "craft_ArrowShafts",
+          "action_match": [
+            "Arrow Shaft"
+          ],
           "stop_playbook": "stop_fletching",
-          "needs": ["normal_logs"],
+          "needs": [
+            "normal_logs"
+          ],
           "note": "1 普通原木→21 箭杆"
         },
         {
-          "id": "normal_logs", "label": "普通原木", "items": ["NormalLog"], "min": 60,
-          "playbook": "cut_NormalLog", "action_match": ["Normal Tree"],
+          "id": "normal_logs",
+          "label": "普通原木",
+          "items": [
+            "NormalLog"
+          ],
+          "min": 60,
+          "playbook": "cut_NormalLog",
+          "action_match": [
+            "Normal Tree"
+          ],
           "stop_playbook": "stop_woodcutting",
           "note": "缺木头自动伐木"
         },
         {
-          "id": "feathers", "label": "羽毛", "items": ["Feathers"], "min": 240,
-          "playbook": "hunt_Feathers", "action_match": ["Chicken"],
+          "id": "feathers",
+          "label": "羽毛",
+          "items": [
+            "Feathers"
+          ],
+          "min": 240,
+          "playbook": "hunt_Feathers",
+          "action_match": [
+            "Chicken"
+          ],
           "stop_playbook": "flee_combat",
           "note": "自动打巨型鸡补羽毛"
         }
@@ -137,12 +279,22 @@
         "label": "熔炼铜锭（练锻造）",
         "playbook": "craft_CopperBar",
         "manual": false,
-        "actions": ["Smithing"]
+        "actions": [
+          "Smithing"
+        ]
       },
       "supplies": [
         {
-          "id": "copper_ore", "label": "铜矿石", "items": ["CopperOre"], "min": 120,
-          "playbook": "mine_CopperOre", "action_match": ["Copper Ore"],
+          "id": "copper_ore",
+          "label": "铜矿石",
+          "items": [
+            "CopperOre"
+          ],
+          "min": 120,
+          "playbook": "mine_CopperOre",
+          "action_match": [
+            "Copper Ore"
+          ],
           "stop_playbook": "stop_mining",
           "note": "缺矿自动采矿"
         }

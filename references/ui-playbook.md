@@ -90,7 +90,8 @@ im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
     - 从顶下滚 6 格：哥布林灵术师 lv2 y=**370**、哥布林伏击手 lv4 y=**578**、大哥哥布林 lv12 y=**786**。
     - 腐化农田（列表短、不用滚）：邪恶植物 lv40 **y=328**、**巨型鸡 lv7 y=536**、魔法奶牛 lv60 y=744、稻草人 lv15 y=942（均为 1701 列）。巨型鸡 50 血、掉 40–70 羽毛（50%）+ 生鸡肉等；实测 20s 打 4 箭得 113 羽毛。
   - 存档头开战后：`Combat / Hobgolbin`（大哥哥布林）、`Combat / Golbin Ambusher`（伏击手）、`Combat / Giant Chicken` 等；击杀后自动刷同区域下一只，继续 `Combat / ...` 直到手动逃离/弹药保护脱离。
-- 已校准并实测：`train_Ranged_lv12`（侧栏远程 → 6 次进食 (795,988) → (1160,995) → (915,148) → (480,372) → move+wheel +20 → wheel -6 → 点 (1701,786)），`runner.py tick` 真实跑通并校验 `Combat / Hobgolbin`。`train_Ranged_lv1` / `train_Ranged_lv4` 用同流程的 328 / 578 按钮（选怪逻辑已单测，未逐档实点）。`hunt_Feathers` 同流程去腐化农田 (480,415) 点巨型鸡 (1702,536) → 校验 `Combat / Giant Chicken`，实测 +113 羽毛/20s。
+- **通用布局公式（已由实测反推验证，供 `game_data_driver.py` 动态生成开战坐标）**：区域列表 `y = 372 + 43 * 有怪战斗区域序号`（哥布林森林 372、腐化农田 415）；怪物列表滚到顶首行 `y = 328`、行距 208；index 0/1 不滚，index ≥2 下滚 6 格（位移 374px），按钮 `y = 328 + 208*index - 374`；战斗按钮 `x = 1701`。校验样本：巨型鸡 index1 → 536、哥布林伏击手 index3 滚6 → 578、大哥哥布林 index4 滚6 → 786、南瓜灯怪 index4 腐化农田滚6 → 786（均实测命中）。
+- **动态训练**：`train_Ranged_auto` 由 `recommend_monster.py`（官网战斗模拟器 + 存档）选出最优安全怪后按上述公式生成步骤并校验存档 `Combat / <怪物官方名或 ID>`；2026-12-27 实测 `Combat / Jack O Lantern`（8338 XP/h，腐化农田 index4，区域 (480,415) → 战斗 (1701,786)）与从 `Hobgolbin` 自动 `flee_combat → train_Ranged_auto` 切换。`hunt_Feathers` 用同流程去腐化农田点巨型鸡 (1702,536)，实测 +113 羽毛/20s。
 - 姿态按钮在角色面板下方（`格挡/劈砍/…`），**未校准**；当前角色默认 精准 Accurate（战斗截图右侧面板"攻击姿态 精准"、经验 400/1000 伤害已在 `c_gob_watch*` 确认）。
 
 **仓库/银行（顶栏 仓库 图标中心 (497,40)；面板页签 y≈160：面板1 x≈255、面板2≈355、面板3≈455、面板4≈545、面板5≈620）**
@@ -112,9 +113,9 @@ im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
 
 - 已实际点击并确认界面变化：侧栏 远程 / 锻造 / 弓匠 / 烹饪 / 钓鱼；类别 箭矢、冶炼、铜制装备；滚轮序列；卡片 铜制箭矢、铜制箭头、牛肉、鲈鱼、鲭鱼（右侧详情切换成功）；绿色 制作（Cooking）；烹饪页红色 停止；钓鱼 开始钓鱼 / 停止钓鱼；战斗页底部食物槽显示（Perch ×999）与 进食 按钮位置。
 - 有了自动存档校验后，`runner.py tick` 已实测跑通：`cook_Perch`（Cooking/Perch）→ 达标 `stop_cook` → 空闲；`fish_Perch`（Fishing/Dock Waters）→ 生料达标 `stop_fish` → 空闲。
-- **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`flee_combat`（(1545,998) 点逃离战斗 → 存档空闲，多次实测）；`equip_ammo` 整套实测（见上「仓库/银行」）；`stop_smithing`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `stop_fletching`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`craft_HeadlessArrows` → `stop_fletching` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1545,998) 立即脱战。注意：旧 `stop_craft` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `stop_smithing` / `stop_fletching`。
-- **本轮（去 blocked 改造）新实测**：`cut_NormalLog`→`Woodcutting/Normal Tree`、`cut_OakLog`→`Woodcutting/Oak Tree`、`stop_woodcutting`→空闲、`mine_CopperOre`→`Mining/Copper Ore`、`stop_mining`→空闲、`craft_NormalBow`→`Fletching/Normal Bow`、`hunt_Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`craft_CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`craft_ArrowShafts`→`Fletching/Arrow Shaft`、`craft_HeadlessArrows`→`Fletching/Headless Arrow`、`craft_CopperArrowtips`→`Smithing/Copper Arrowtips`、`craft_CopperBar`→`Smithing/Copper Bar`、`stop_smithing`/`stop_fletching`→空闲、`equip_ammo`→箭袋 ×128→×313。一次真实 `runner.py tick` 完整跑通 **stop_fletching → equip_ammo → train_Ranged_lv12**（3 动作，全 OK）。
-- **未按下/未校准**：`train_Ranged_lv1` / `train_Ranged_lv4` 两档坐标未逐档实点（仅验证了按等级选 tier 的逻辑）；姿态切换、`暂停战斗`、哥布林森林/腐化农田以外的战斗区域未校准；`craft_NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
+- **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`flee_combat`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`equip_ammo` 整套实测（见上「仓库/银行」）；`stop_smithing`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `stop_fletching`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`craft_HeadlessArrows` → `stop_fletching` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `stop_craft` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `stop_smithing` / `stop_fletching`。
+- **本轮（去 blocked 改造）新实测**：`cut_NormalLog`→`Woodcutting/Normal Tree`、`cut_OakLog`→`Woodcutting/Oak Tree`、`stop_woodcutting`→空闲、`mine_CopperOre`→`Mining/Copper Ore`、`stop_mining`→空闲、`craft_NormalBow`→`Fletching/Normal Bow`、`hunt_Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`craft_CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`craft_ArrowShafts`→`Fletching/Arrow Shaft`、`craft_HeadlessArrows`→`Fletching/Headless Arrow`、`craft_CopperArrowtips`→`Smithing/Copper Arrowtips`、`craft_CopperBar`→`Smithing/Copper Bar`、`stop_smithing`/`stop_fletching`→空闲、`equip_ammo`→箭袋 ×128→×313。一次真实 `runner.py tick` 完整跑通 **stop_fletching → equip_ammo → 开战**（3 动作，全 OK；后升级为动态 `train_Ranged_auto`）。
+- **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`craft_NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
 - 存档校验的竞态：点击后 0.8s 内写入的存档可能还是点击前的状态（自动存档正好在飞）。`run_playbook` 遇到这种过早的存档且校验不过时会继续等下一次存档再判，不会误报失败。
@@ -131,6 +132,6 @@ im.save('grid.png')   # 按 1:1 查看，别让聊天窗口缩放后再口算
 - 分辨率/窗口尺寸/游戏版本 UI 改动会让所有坐标失效，需要重新校准。
 - 配方网格位置固定，但新增/解锁分类可能改变列表高度；跨版本先截一张图确认。
 - 数量输入（一次做多少）和「设置停止条件」对话框未校准；当前靠库存水位 + `stop_smithing` / `stop_fletching` 控制产量。
-- 战斗已校准到 `train_Ranged_lv1/lv4/lv12`（哥布林森林、默认姿态）与 `hunt_Feathers`（腐化农田巨型鸡）；食物槽成品切换（吃哪种）仍靠用户在战斗页弹窗选择，脚本不改食物槽。`flee_combat` 现在用于两处自动场景：战斗中箭袋弹药 <200（空弹保护）与打鸡羽毛达标后停手；其余战斗（正常训练）tick 不打断。
+- 选怪已数据驱动：`train_Ranged_auto` 依据官网游戏数据算出的最优安全怪覆盖所有有怪战斗区域（由 `game_data_driver.LAYOUT` 映射 UI）；食物槽成品切换仍靠用户在战斗页弹窗选择。`flee_combat` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
 - 采集/制造链已校准：伐木（普通树/橡树）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方未校准，需要时按上表方式截图补。
 - 战斗食物弹窗（本轮手动切到 Perch 用过）：点食物槽/底部食物区域弹出 `选择食物` 列表（鲤鱼 y≈735、鸡肉 y≈805、**鲈鱼 y≈885**、鲭鱼 y≈952、狗鱼 y≈1020，x≈900）；点 `鲈鱼` 后存档 `food.default` 变为 Perch（实测）。

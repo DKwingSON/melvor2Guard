@@ -66,9 +66,12 @@ def test_plan_integrity():
                         if rec.get(k):
                             assert rec[k] in PBS, 'food %s missing %s' % (food, rec[k])
     tr = PLANS['skills']['Ranged']['train']
-    for tier in tr.get('tiers', []):
-        assert tier['playbook'] in PBS, 'tier playbook missing: %s' % tier['playbook']
+    assert tr['playbook'] == 'train_Ranged_auto', 'train must use data-driven playbook'
+    assert not tr.get('tiers'), 'hardcoded monster tiers must be removed'
+    assert tr['playbook'] in PBS
     for name, pb in PBS.items():
+        if pb.get('_dynamic'):
+            continue  # generated at runtime from official game data
         assert pb.get('steps'), 'empty playbook %s' % name
         for st in pb['steps']:
             if st.get('op') in ('click', 'move', 'wheel', 'longpress'):
@@ -92,7 +95,7 @@ def test_idle_chain_never_blocked():
         ({'quiver': 300, 'bank': {'HeadlessArrows': 0, 'Feathers': 0}}, 'hunt_Feathers'),
         ({'quiver': 300, 'bank': {'ArrowShaft': 0, 'NormalLog': 0}}, 'cut_NormalLog'),
         ({'quiver': 150, 'bank': {'CopperArrows': 200}}, 'equip_ammo'),
-        ({'quiver': 300}, 'train_Ranged_lv12'),
+        ({'quiver': 300}, 'train_Ranged_auto'),
     ]
     for kw, expected in cases:
         kw = dict(kw)
@@ -163,6 +166,23 @@ def test_ammo_guard_flees_only_while_fighting():
     # same ammo, idle: goes crafting instead of fleeing
     st['active'] = {'entity': '', 'action': ''}
     assert action_of(st) == ('idle_action', 'craft_CopperArrows')
+
+
+def test_preferred_monster_switch():
+    pref = {'monster_id': 'JackOLantern', 'monster_name': 'Jack O Lantern',
+            'area_name': 'Corrupted Farmlands', 'xp_per_hour': 8338}
+    st = base_state()
+    st['active'] = {'entity': 'Combat', 'action': 'Hobgolbin'}
+    d = planner.decide(st, GOALS, PLANS, UI, preferred_monster=pref)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'flee_combat', d
+    assert d['action']['then']['playbook'] == 'train_Ranged_auto', d
+    # Save uses the display name with spaces; normalized match must avoid loops.
+    st['active'] = {'entity': 'Combat', 'action': 'Jack O Lantern'}
+    d = planner.decide(st, GOALS, PLANS, UI, preferred_monster=pref)
+    assert d['mode'] == 'busy_ok', d
+    st['active'] = {'entity': 'Combat', 'action': 'JackOLantern'}
+    d = planner.decide(st, GOALS, PLANS, UI, preferred_monster=pref)
+    assert d['mode'] == 'busy_ok', d
 
 
 if __name__ == '__main__':
