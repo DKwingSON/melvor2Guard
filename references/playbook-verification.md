@@ -27,5 +27,5 @@
 | Attack | 未建 playbook | — | — | manual |
 | Strength | 未建 playbook | — | — | manual |
 | Magic | 未建 playbook | — | — | manual |
-| Farming | 未建 playbook | — | — | manual |
+| Farming / `farming` | ⏳ 1/2（待第2轮） | 02:51:57 `Lettuce` → 生菜两块收获+补种，`[OK] Farming XP +154.5（6461.19 → 6615.69）`；另 02:50:27 校准阶段酸模草收获实测 6372.61 → 6461.19（+88.58） | 待作物成熟后实跑第 2 轮（生菜种植约 05:20、酸模草约 05:50 后成熟） | 收获+补种是瞬时动作，无 ActiveAction 可 stop；`farming` 用 `expect_skill_xp: Farming` 校验。计划保持 manual（自动收获需商店购买农场帮工I+Wine，当前未购买、Wine 仅1） |
 | Ranching | 未建 playbook | — | — | manual |

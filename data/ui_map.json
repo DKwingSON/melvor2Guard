@@ -2843,6 +2843,114 @@
           }
         ]
       }
+    },
+    "farming": {
+      "label": "农务（技能级 playbook：收获已成熟作物并补种）",
+      "skill": "Farming",
+      "expect_entity": "Farming",
+      "handler": "skilling",
+      "actions": {
+        "Lettuce": {
+          "label": "生菜（收获两块成熟地并补种）",
+          "item": "Lettuce",
+          "match": [
+            "Lettuce"
+          ],
+          "expect_skill_xp": "Farming",
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                406
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                310,
+                105
+              ],
+              "wait": 0.9
+            },
+            {
+              "op": "click",
+              "xy": [
+                856,
+                496
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                856,
+                456
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1233,
+                496
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1233,
+                456
+              ],
+              "wait": 1
+            }
+          ]
+        },
+        "SourweedHerb": {
+          "label": "酸模草（收获草药地并补种）",
+          "item": "SourweedHerb",
+          "match": [
+            "Sourweed"
+          ],
+          "expect_skill_xp": "Farming",
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                406
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                516,
+                105
+              ],
+              "wait": 0.9
+            },
+            {
+              "op": "click",
+              "xy": [
+                511,
+                496
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                510,
+                456
+              ],
+              "wait": 1
+            }
+          ]
+        }
+      }
     }
   }
 }

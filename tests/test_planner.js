@@ -791,6 +791,21 @@ function test_skill_playbook_resolution_engine() {
   assert.deepEqual(slayerStop.steps.map(s => s.xy), [[45, 340], [1513, 983]],
     'Slayer stop must leave combat');
 
+  st.skills.Farming = { level: 23, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'farming', { intent: 'produce', item: 'Lettuce' }, st);
+  assert.equal(pb.expect_skill_xp, 'Farming',
+    'Farming harvest must be verified by XP gain (ActiveAction does not change)');
+  assert.deepEqual(pb.steps.map(s => s.xy),
+    [[45, 406], [310, 105], [856, 496], [856, 456], [1233, 496], [1233, 456]],
+    'Lettuce harvests two mature allotments and replants both');
+  pb = skillPlaybooks.resolve(UI, 'farming', { intent: 'produce', item: 'SourweedHerb' }, st);
+  assert.equal(pb.expect_skill_xp, 'Farming');
+  assert.deepEqual(pb.steps.map(s => s.xy),
+    [[45, 406], [516, 105], [511, 496], [510, 456]],
+    'Sourweed herb harvests and replants the herb plot');
+  assert.equal(PLANS.skills.Farming.train.manual, true,
+    'Farming stays manual until the multi-hour growth cycle can be automated');
+
   st.skills.Firemaking = { level: 41, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Firemaking');
