@@ -18,7 +18,7 @@ const TOPICS = {
   report: {
     title: '定时汇报与自修复',
     file: 'report.md',
-    description: '五字段汇报、异常处理、worktree 修复与 MR 流程',
+    description: '五字段汇报、异常处理与本地修复 Commit 流程',
   },
   troubleshoot: {
     title: '排障与预演',

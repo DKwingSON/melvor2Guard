@@ -32,7 +32,7 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 
 - **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `.runtime/scheduler.json`，输出追加到 `.runtime/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - Agent 通过 MCP `melvor_scheduler_control` / `melvor_status` 启停与查询。调度器是独立 Node.js 进程，不会自动开机自启；MCP 服务或 host 关闭后它继续运行。`start` 会立即真实执行一轮，只在用户明确要求时使用。
-- **定时Agent汇报**（DSH 原生，每 30 分钟）已迁移到 MCP：读取 `melvor_report_context`（必要时只读 `melvor_status`），用 `melvor_report_save` 记录固定五字段汇报（含必选“修复 MR”段，没有待修复问题时填“无”），不点击游戏、不执行真实 tick/playbook、不改主工作区的目标/配置/调度器。发现异常时按 `melvor_guide(topic="troubleshoot")` 排障；确认为系统设计问题后，在独立 Git worktree（`.worktrees/fix-<slug>`）修复并运行 `node tests/test_planner.js`，只推送 `fix/*` 分支并向 `main` 提交待人工评审的 MR（不自动合并）。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
+- **定时Agent汇报**（DSH 原生，每 30 分钟）已迁移到 MCP：读取 `melvor_report_context`（必要时只读 `melvor_status`），用 `melvor_report_save` 记录固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”），不点击游戏、不执行真实 tick/playbook。发现异常时按 `melvor_guide(topic="troubleshoot")` 排障；确认为系统设计问题后直接在本地 `main` 工作区修复并运行 `node tests/test_planner.js`，精确暂存后本地提交 Commit（不推送远端、不创建 MR），不改游戏内目标、运行态或脚本值守调度器。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
 
 ## 目录结构
 
@@ -46,7 +46,7 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 | `tests/` | 离线决策回归、MCP 接口约定与 job 回归测试 |
 | `.agents/skills/` | 仓库入口 skill（仅 `melvor`）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `.runtime/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
-| `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 MR”段，没有待修复问题时填“无”），被汇报流程、脚本与文档直接引用 |
+| `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 Commit”段，没有修复提交时填“无”），被汇报流程、脚本与文档直接引用 |
 | `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
 | `.runtime/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `.runtime/` 被 gitignore；由 MCP `melvor_report_save` 追加） |
 | `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`、MCP SDK 等，`node_modules/` 不入库） |
@@ -60,7 +60,7 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 - **运行态不入库**：`.runtime/` 与定时Agent汇报记录均为本地运行时文件。
 - **不依赖外部宿主**：代码与文档只使用相对仓库根的路径或运行时自定位。
 - **坐标脆弱**：点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`，分辨率、UI 或游戏版本变化后需重新校准。
-- **推送需确认**：可本地提交，但所有 `git push` 必须由用户手动确认。例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 分支并创建面向 `main` 的 MR；MR 仅提交待人工评审，不得直接推送 `main`、自动合并或启用 auto-merge。
+- **推送需确认**：可本地提交，但所有 `git push` 必须由用户手动确认。定时Agent修复流程也只做本地 Commit 到 `main`，不推送任何分支、不创建 MR。
 
 ## 仓库 skills
 
@@ -83,5 +83,5 @@ node tests/test_mcp.mjs               # MCP 接口约定、guide 与 job 回归
 - [references/plan-authoring.md](references/plan-authoring.md)：方案与 playbook 配置
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制
-- [references/hourly-report.md](references/hourly-report.md)：定时Agent汇报、异常排障、worktree 修复与 MR 流程
+- [references/hourly-report.md](references/hourly-report.md)：定时Agent汇报、异常排障与本地修复 Commit 流程
 - [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)：定时Agent汇报与异常自修复提示词副本

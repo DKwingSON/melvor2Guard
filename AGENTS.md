@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；发现异常时按 MCP guide 的排障流程检查，确认为系统设计问题后在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；发现异常时按 MCP guide 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 **Agent 操作入口**：所有 Melvor 操作只通过 MCP 工具（裸名 `melvor_*`，DSH 中显示为 `mcp__melvor__melvor_*`）。流程或领域概念不确定时先调用 `melvor_guide`。仓库里的 CLI 仍保留，但只作内部实现与人工应急，不是 Agent 接口。
 
@@ -10,7 +10,7 @@ MCP 服务启动时执行确定性前置校验（Windows、Node ≥ 20、交互�
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
-- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由脚本值守进程提供（Agent 用 `melvor_scheduler_control` 启停），Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，不操作游戏；异常时按 MCP guide 排障、在独立 worktree 修复并向 `main` 提交待人工评审的 MR（不自动合并）。
+- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由脚本值守进程提供（Agent 用 `melvor_scheduler_control` 启停），Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，不操作游戏；异常时按 MCP guide 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
 
 ## 硬约束
 
@@ -76,7 +76,7 @@ CLI 仍保留在仓库中，但只是内部实现/人工应急，不是 Agent �
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。
 - 官网数据同步用 `melvor_game_data_sync`（内部脚本 `scripts/sync_game_data.js`）更新，不手写怪物/配方/经验表。
 - 摘要/状态在 `scripts/runner.js` 的 `buildSummary`/`appendHistory`/`refreshDecisionView` 维护：`.runtime/summary.md` 每轮覆盖，`.runtime/history.md` 追加并保留最近 500 行。
-- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。** 例外：定时Agent修复流程已获用户预先授权，只可推送 `fix/*` 修复分支并创建面向 `main` 的 MR（见 [references/hourly-report.md](references/hourly-report.md)）；MR 仅提交待人工评审，不得直接推送 `main`、force push、自动合并或启用 auto-merge。排障流程直接修复时只做本地 commit，不执行 push。
+- Git：可自由 `git commit`；消息为 `<type>: <简短描述>`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字）。按语义拆分提交，精确暂存（不要无差别 `git add -A`），不混入无关改动。**所有远端推送（`git push` 等）必须由用户手动确认后执行。** 定时Agent汇报中的自动修复只做本地 `git commit` 到 `main`，不推送任何分支、不创建 MR；排障流程直接修复时同样只做本地 commit，不执行 push。
 
 ## 仓库 skills（独立操作入口，自动加载）
 
@@ -96,6 +96,6 @@ CLI 仍保留在仓库中，但只是内部实现/人工应急，不是 Agent �
 - [references/plan-authoring.md](references/plan-authoring.md)：配置 schema 与配方
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标与校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制
-- [references/hourly-report.md](references/hourly-report.md)：定时Agent汇报、异常排障、worktree 修复与 MR 流程（DSH 原生每 30 分钟）
+- [references/hourly-report.md](references/hourly-report.md)：定时Agent汇报、异常排障与本地修复 Commit 流程（DSH 原生每 30 分钟）
 - [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)：定时Agent汇报与异常自修复提示词副本（MCP 版）
 - [references/legacy-cli.md](references/legacy-cli.md)：内部/人工应急 CLI 用法，不是 Agent 接口

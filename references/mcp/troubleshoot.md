@@ -8,7 +8,7 @@
 4. 按现象定位：游戏离线/存档不新鲜、缺少补给、调度器没运行、失败/坐标问题等。深度判定见仓库的 `references/manual.md` 和 `references/ui-playbook.md`。
 5. 判断问题性质：
    - 运行环境、游戏状态、用户目标缺失等非系统设计问题：不改代码，给出排障结论和需要人工处理的事项。
-   - 确认是系统设计问题（脚本 bug、planner/配置/playbook 缺陷、测试缺失等）：按仓库维护流程修复。遵循 `AGENTS.md` 的数据驱动约束，补回归断言，运行 `node tests/test_planner.js`。是否本地 commit、是否推送 fix 分支并提交 MR，按当前运行场景的授权和 `AGENTS.md` 执行；不要擅自 push main 或自动合并。
+   - 确认是系统设计问题（脚本 bug、planner/配置/playbook 缺陷、测试缺失等）：按仓库维护流程修复。遵循 `AGENTS.md` 的数据驱动约束，补回归断言，运行 `node tests/test_planner.js`。定时汇报场景按 `melvor_guide(topic="report")` 在本地 `main` 工作区修复并提交 Commit（不推送、不创建 MR）；其他场景按当前授权与 `AGENTS.md` 执行，不要擅自推送远端或自动合并。
 
 边界：排障与预演阶段只读；不真实运行 `melvor_tick` / `melvor_playbook_run`，不改目标、运行态文件或脚本值守状态。若脚本值守未运行，“没动”可能只是没有自动调度；先用 `melvor_status` 查看 scheduler，再询问用户是否要启动，不要自行启动。
 
