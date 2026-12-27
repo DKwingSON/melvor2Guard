@@ -121,3 +121,10 @@ agent_created: true
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`stop_cook` / `stop_fish`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户说"开始练"授权；未获目标前不要跑非 `--dry-run` 的 `tick`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals/scheduler schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。
+
+## 六、版本管理
+
+- 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
+- 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`.gitignore`、`.gitattributes`（统一 LF）。
+- 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，含本机绝对路径）、`__pycache__/`。
+- 改动 playbook / 规则 / 脚本后 `git add -A && git commit -m "..."`；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。
