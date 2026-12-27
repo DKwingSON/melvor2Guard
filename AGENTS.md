@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的单目标自动值守工具：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐。完整使用手册见 [SKILL.md](SKILL.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的自动值守工作区：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时用于按自然语言查询进度，以及启动或修改值守目标。完整使用手册见 [SKILL.md](SKILL.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
 ## 速览
 
@@ -12,7 +12,9 @@
 
 - **自包含**：运行和开发不依赖其他 agent 宿主或其功能，不写死外部绝对路径；缺少的依赖文件必须放进本仓库。文档、代码、生成脚本与状态只用相对仓库根的路径或运行时自定位（`__file__`/`%~dp0`），不得硬编码盘符或用户目录。
 - **只读游戏**：绝不写 `.sav`、改游戏文件、注入 DLL 或改内存；只解析存档并向游戏窗口 `PostMessage`。判定基于存档而非截图，截图只用于坐标校准和失败排查。
-- **单目标**：`set-goals` 只接受一个技能。
+- **目标必须完整**：用户要求练级、启动或修改值守时，必须先确认三件事：主练技能、目标等级（`--to`，且高于当前等级）、达标后的保底任务（`--then`，至少一个）。缺任一项时 `set-goals` 会拒绝写入；不要替用户臆造目标或保底，先问清楚。保底链可用 `skill:<Skill>:<level>` 继续练另一个技能，但最后一环必须是 `playbook:<name>` 或 `supply:<Skill>:<rule>`；不能把“再练一个技能”当作最终保底。
+- **保底执行**：达到目标等级后由 `planner.resolve_goal()` 自动进入保底阶段，并先用该技能的 `train.stop_playbook` 停掉仍在进行的旧训练。`playbook` 保底持续执行该任务；`supply` 保底沿现有补料链维持该规则（达标时 `maintenance_ok` 待命）。旧目标（`goals.json` 中没有 `target_level`/`fallback`）仍按原逻辑无限训练，保持兼容；新 `set-goals` 必须带等级与保底。
+- **进度查询**：先用 `python scripts/runner.py status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.derive_supply_needs()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
 - **Ranged 弹药守卫**：箭袋低于 `ammo.min`（200）时，战斗中先 `flee_combat`；空闲时有铜箭就 `equip_ammo`，否则沿官网配方派生的依赖链生产；箭袋统计只含 `CopperArrows`+箭袋，不混入其他箭。
 - **运行态不手改**：`state/` 与生成的 `scripts/run_tick.cmd` 均为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore。
@@ -26,12 +28,20 @@
 |---|---|
 | 离线决策回归（必跑） | `python tests/test_planner.py` |
 | 只读判定预演 | `python scripts/runner.py tick --dry-run` |
-| 查看状态（机器可读加 `--json`） | `python scripts/runner.py status` |
+| 查看进度/当前动作（机器可读加 `--json`） | `python scripts/runner.py status` |
 | 单个 playbook 预演 | `python scripts/runner.py play <name> --dry-run` |
 | 同步官网游戏数据（`--force` 强制） | `python scripts/sync_game_data.py` |
 | 官网数据选怪评估 | `python scripts/recommend_monster.py Ranged -v` |
-| 设置唯一目标 | `python scripts/runner.py set-goals <Skill>` |
+| 设置目标（技能 + 目标等级 + 保底任务） | `python scripts/runner.py set-goals <Skill> --to <level> --then <fallback> [--interrupt]` |
 | 安装/删除计划任务 | `python scripts/runner.py install-scheduler` / `uninstall-scheduler` |
+
+`--then` 格式（可重复，按顺序组成保底链）：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。示例：
+
+```
+python scripts/runner.py set-goals Ranged --to 60 --then playbook:cut_NormalLog
+python scripts/runner.py set-goals Ranged --to 60 --then supply:Ranged:arrows
+python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:hunt_Feathers
+```
 
 副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`install-scheduler` 创建/覆盖 Windows 计划任务并生成 `scripts/run_tick.cmd`。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`。
 

@@ -68,3 +68,9 @@
 - 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
 - **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.py` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.py` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.py` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
 - **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
+
+## 进度口径
+
+- 游戏官方 Completion 为六项等权平均（各约 16.67%）：Skills（25 项技能、每项上限 99，共 2475 总等级）、Items、Mastery Guild、Pets、Bestiary、Quests（官网 meta：`levelCap:99`）。当前 `core` 只解析技能/银行/装备/食物，`save_progress` 只计算 Skills 项（total_level / 2475），**不是**官方六项总完成度；不要把它当六项总完成度汇报。
+- 目标进度 `target_progress`（`goal.percent`）= 当前练级节点从设置目标时的 `start_xp` 快照到 `XP_TABLE[target_level]` 的 XP 比例；100% 即达标并进入保底/下一阶段。
+- 旧目标没有 `target_level`：按旧逻辑无限训练，进度百分比为空。

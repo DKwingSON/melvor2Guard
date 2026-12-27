@@ -1,24 +1,36 @@
 ---
 name: melvor-idle-trainer
-description: 为 Melvor Idle 2（梅尔沃放置 2）建立并运行"练单个技能"的自动值守：每次只接收一个目标技能，用 Windows 计划任务每 5 分钟触发一次（install-scheduler，独立运行），读本地存档判断当前在干嘛（不靠截图/图像），空闲时按计划自动补齐耗材（战斗食物、箭矢、熔铜锭、做箭头等）再自动开始练目标技能（远程按 melvor2.com 官网游戏数据 + 存档实时计算最优可挂机怪物并自动开战、战前自动进食；没食物自动烹饪/钓鱼），并把每轮现状摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。**缺料全链自愈、永不自锁**：任一耗材不足都会沿官网配方自动派生的补料链补齐——缺箭→造箭；缺无头箭→缺箭杆→缺原木就自动伐木；缺铜制箭头→缺铜锭→缺铜矿石就自动采矿；缺羽毛就自动去打巨型鸡；缺弓就自动做普通弓。用于用户说"我要练远程 / 帮我挂机练某个技能 / 自动值守补材料 / 起个定时任务盯着游戏"或询问值守状态、停止值守时。
+description: 为 Melvor Idle 2（梅尔沃放置 2）查询进度并运行“目标等级 + 保底任务”的自动值守。用户问进度时用 runner.py status 读存档报告当前动作、当前阶段/目标等级/XP 进度、技能总等级进度与补给水位；用户要求练某技能时，必须先确认主练技能、目标等级、达标后的保底任务（持续执行某个 playbook / 维持某条补料规则 / 再练另一个技能直到最终保底），用 runner.py set-goals <技能> --to <等级> --then ... 写入，缺任一项会拒绝写入。之后 Windows 计划任务每 5 分钟触发一次 tick（install-scheduler，独立运行），读本地存档判断当前在干嘛（不靠截图），空闲时按官网配方自动补齐耗材再练目标技能（远程按 melvor2.com 官网游戏数据 + 存档实时算最优可挂机怪物并自动开战、战前自动进食；没食物自动烹饪/钓鱼）；达到目标等级后自动停掉旧训练并进入保底任务。每轮摘要写入 state/summary.md 与 state/history.md；锁屏也能后台操作游戏。缺料全链自愈：缺箭→造箭；缺无头箭→缺箭杆→缺原木自动伐木；缺铜制箭头→缺铜锭→缺铜矿石自动采矿；缺羽毛自动打巨型鸡；缺弓自动做普通弓。用于用户问"现在在干嘛 / 进度多少"、说"我要练远程到 60 级然后……"、启动/修改/停止值守或询问值守状态时。
 agent_created: true
 ---
 
-# Melvor Idle 2 自动值守（每次只练一个技能）
+# Melvor Idle 2 自动值守（目标等级 + 保底任务）
 
-输入是用户指定的**一个目标技能**（说两个就先问：一次只练一个，先练哪个？）。收到后：写单一目标 → 用脚本安装**每 5 分钟的 Windows 计划任务**（`runner.py install-scheduler`，交互式运行，独立于任何外部 agent 宿主）→ 立即预演并汇报。之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
+值守目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标并启动值守；之后任务每 5 分钟触发一次：读存档看游戏在干嘛；空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `state/summary.md`（最新覆盖）并追加一行到 `state/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
 所有命令用 `python`（带 `brotli`、`Pillow`；依赖见 `requirements.txt`，可装在仓库根的 `.venv`）。以下示例默认在仓库的 `scripts/` 目录执行（`python runner.py ...`）；也可在仓库根目录执行（`python scripts/runner.py ...`）。
 
-## 一、用户报出目标技能时的流程
+## 一、自然语言交互：查询进度 / 设置或修改目标
 
-1. **确认是单一技能**：若用户报了两个及以上，先问"一次只练一个，先练哪个？"，并说明可随时换目标。
+### 查询进度
+
+- 用户问“现在在干嘛 / 进度多少 / 目标到哪了”时，先运行 `python scripts/runner.py status`（机器可读加 `--json`），用真实输出回答：当前动作（entity / action）、当前阶段（主练 / 保底 / 旧目标）、目标等级与 XP 进度、已完成阶段、技能总等级进度、判定与补给水位。不要靠猜，也不要只读可能过期的摘要。
+- `target_progress`（`goal.percent`）是当前练级节点从设置目标时的 XP 快照到目标等级所需 XP 的进度；`save_progress` 是技能总等级 / (技能数×99)，只对应官方六项完成度的 Skills 项，**不是**六项总完成度。用户要完整六项总完成度时，先说明当前未解析，不要编造。
+
+### 设置 / 修改目标（必须完整）
+
+1. **先确认三件事**：主练技能（一次只练一个）、目标等级（必须高于当前等级）、达标后的保底任务。缺任一项就先向用户提问补齐，**不要写入半截目标**，也不要替用户随意指定保底：
+   - 用户只说“练远程”→ 问：“练到多少级？达标后保底做什么（继续某项干活 / 维持某条补给 / 再练另一个技能到几级）？”
+   - 用户说“练远程到 60”但没提保底 → 问：“到 60 级后保底做什么？”
+   - 保底是“再练伐木到 70”→ 继续问伐木 70 之后最终的保底干活任务（最后一环必须是持续任务）。
    技能名中英文均可（`远程→Ranged`、`锻造→Smithing`、`弓匠→Fletching`… 全表见 `data/skills.json`）。不在 `data/plans.json` 的 `skills` 里 → 先按 `references/plan-authoring.md` 加方案和 playbook；训练能做自动就用数据驱动 playbook（Ranged 为 `train_Ranged_auto`），不能就标 `manual: true` 写好 `hint` 并告诉用户哪一步必须手动。
-2. **写入唯一目标**：
-   `python runner.py set-goals Ranged`
-   - 只接受 1 个技能名；重复调用会覆盖旧目标（换目标即此命令 + 更新自动化 prompt 里的技能名）。
-   - 用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
-   - 脚本**不会**安装任何系统计划任务。
+2. **写入完整目标**：
+   `python runner.py set-goals Ranged --to 60 --then playbook:cut_NormalLog`
+   - `--then` 可重复，按顺序组成保底链：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练另一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。
+   - 缺 `--to` 或 `--then`、目标等级不高于当前等级、playbook/规则/技能方案不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
+   - 重复调用覆盖旧目标（换目标即此命令）；用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
+   - 旧格式 `state/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
+   - 脚本**不会**安装任何系统计划任务；安装/确认计划任务见下一步。
 3. **安装/确认 5 分钟 Windows 计划任务**（关键步骤，脚本自己装）：
    `python runner.py install-scheduler`（默认 `--minutes 5 --name MelvorIdleTrainer`；重复执行会覆盖同名任务）
    - 实际执行：生成自定位的 `scripts/run_tick.cmd`（通过 `%~dp0` 定位仓库根，优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`，跑 `runner.py tick --quiet`，输出追加到 `state/tick.log`），再用 `schtasks /Create /TN MelvorIdleTrainer /SC MINUTE /MO 5` 注册；任务信息以相对路径记在 `state/scheduler.json`。
@@ -31,7 +43,16 @@ agent_created: true
 
 ## 二、每个 tick 的行为（自动化触发时执行）
 
-`tick` = 读 `state/goals.json`（单一 `target`）→ `core.read_state()`（存档头/技能/银行/装备/食物槽）→ `planner.decide()` → 需要时 `winio.run_steps()` → 等下一次自动存档（≤16s）校验 → 写 `state/status.json`、`state/log.jsonl`，并把现状摘要写入 `state/summary.md`（覆盖）与 `state/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`state/tick.lock` 防止 5 分钟周期重叠（超过 150s 的锁视为残留）。
+`tick` = 读 `state/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.read_state()`（存档头/技能/银行/装备/食物槽）→ `planner.resolve_goal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.run_steps()` → 等下一次自动存档（≤16s）校验 → 写 `state/status.json`、`state/log.jsonl`，并把现状摘要写入 `state/summary.md`（覆盖）与 `state/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`state/tick.lock` 防止 5 分钟周期重叠（超过 150s 的锁视为残留）。
+
+### 目标等级与保底阶段（`planner.resolve_goal()`）
+
+- 每轮沿保底链解析：技能等级 < 目标等级 → 继续练该技能；≥ 目标等级 → 进入 `fallback`。`fallback` 是 `skill` 时继续判断它的等级，直到 `playbook` / `supply` 终端任务。
+- 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `flee_combat`、Fletching → `stop_fletching`、Smithing → `stop_smithing`），下一次判定进入保底阶段。
+- `playbook` 保底（如 `{"type":"playbook","playbook":"cut_NormalLog"}`）：空闲或接管时执行该 playbook；存档动作命中 playbook 的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
+- `supply` 保底（如 `{"type":"supply","skill":"Ranged","rule":"arrows"}`）：只关注所选规则及其官网配方依赖；缺则沿现有补料链补齐；选中规则达标时 `maintenance_ok`（待命），不会 `blocked`。
+- 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；新目标达标却缺保底会 `blocked/fallback_config`。
+- 进度：`status`/摘要会显示当前练级节点的等级、目标等级、XP 进度百分比、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。
 
 判定表（实现在 `scripts/planner.py`）：
 
@@ -106,17 +127,17 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 | 目的 | 命令 |
 |---|---|
-| 设单一目标技能 | `python runner.py set-goals <Skill> [--interrupt] [--note TEXT]` |
+| 设完整目标（技能 + 等级 + 保底链） | `python runner.py set-goals <Skill> --to <level> --then <fallback> [--then ...] [--interrupt] [--note TEXT]` |
 | 安装/更新 5 分钟计划任务 | `python runner.py install-scheduler [--minutes 5] [--name MelvorIdleTrainer]` |
 | 删除计划任务 | `python runner.py uninstall-scheduler` |
 | 只读预演一次判定 | `python runner.py tick --dry-run` |
 | 真实执行一次 | `python runner.py tick` |
-| 给人看的完整状态 | `python runner.py status`（`--json` 给机器） |
+| 查询当前进度/动作/目标阶段 | `python runner.py status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
 | 单独测试一个 playbook | `python runner.py play craft_CopperArrows [--dry-run]`（另有 `equip_ammo` / `flee_combat`） |
 | 跳过锁定抓一张游戏截图 | `python runner.py shot state/shot.png`（或 `winio.py shot`） |
 | 停止操作 | `python runner.py clear-goals`（清目标；任务继续空跑）→ 彻底停：再 `uninstall-scheduler` |
 
-状态文件都在 `state/`：`goals.json`（单一 `target`）、`scheduler.json`（Windows 计划任务名/分钟数/命令）、`status.json`、`log.jsonl`、`summary.md`（每轮现状摘要，最新一份）、`history.md`（每轮一行历史）、`tick.log`（任务输出日志）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、可选的 `ui_map.json`（校准覆盖）。
+状态文件都在 `state/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（Windows 计划任务名/分钟数/命令）、`status.json`、`log.jsonl`、`summary.md`（每轮现状摘要，最新一份）、`history.md`（每轮一行历史）、`tick.log`（任务输出日志）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、可选的 `ui_map.json`（校准覆盖）。
 
 计划任务由 `install-scheduler` / `uninstall-scheduler` 通过 `schtasks` 管理；触发后只跑 `runner.py tick --quiet`，不依赖任何外部 agent 宿主是否在运行。
 
@@ -125,6 +146,8 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **缺料自愈链（不再有 `blocked/no_supply_route` 策略）**：Ranged 所有耗材都配了自动路线；依赖由官网配方自动推导，若新加规则报 `no_supply_route`，按 `references/plan-authoring.md` 补 playbook（原料没有对应 supply 规则时会被视为外部库存），不要留空。
 - **`blocked/no_food_route` / `blocked/food_config`**（配置错误兜底）：没食物且缺生料/没有可用的烹饪或钓鱼 playbook，战斗食物槽里的成品没写进 `recipes`，或官网 Cooking 配方里找不到该成品/原料。按提示补 `recipes[<食物>] = {cook, fish}` 与对应 playbook（生料从官网配方自动推导）；或让用户在战斗页把食物槽换成已配置的成品（鲈鱼 Perch / 鲭鱼 Mackerel / 牛肉 Beef）。
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为官网数据动态选怪自动开战（不再是 manual）。
+- **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
+- **`maintenance_ok`**：不是错误。表示 `supply` 保底任务的目标规则已达标，当前待命；缺料时会自动沿补料链补齐。
 - **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.py status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是箭矢时角色会站着挨打。现在不会因此卡死：空闲时银行有 CopperArrows 就 `equip_ammo`，没有就按 `arrows → headless_arrows → arrow_shafts → normal_logs` / `copper_arrowtips → copper_bar → copper_ore` 链自动补齐（`hunt_Feathers` 打巨型鸡补羽毛）；战斗中箭袋<200 会先 `flee_combat`。若某步 playbook 失败看 `state/last_fail.png`（搜索框未清空/结果格不是铜制箭矢/装备栏位置变了 → 重测 `equip_ammo`；搜索框要先点进输入框再用 `winio.type_text` 输入中文，且只在当前页签 面板1 内过滤）。
 - **自动伐木 / 采矿 / 打巨型鸡未生效**：`cut_NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mine_CopperOre`（(45,632) → 铜矿石 (897,539)）、`hunt_Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `stop_woodcutting` (1700,928)、`stop_mining` (1695,882)、`flee_combat` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
 - **自动开战没生效 / 选错怪**：先看 `state/recommendation.json` 的 `best` 是否为预期怪（来源 `https://melvor2.com/zh/` + 存档）；再核对 `runner.py play train_Ranged_auto --dry-run` 打印的动态坐标。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `python scripts/sync_game_data.py`。
@@ -143,7 +166,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物槽配置错 `food_config`。
 - 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `flee_combat` 再补箭续练；羽毛规则达标后从打鸡 `flee_combat` 回来继续箭矢链/训练。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`stop_cook` / `stop_fish`），不会无限消耗生料。
-- 一次性真实改动（如切配方消耗材料）由用户说"开始练"授权；未获目标前不要跑非 `--dry-run` 的 `tick`。
+- 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals/scheduler schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。
 
 ## 六、版本管理

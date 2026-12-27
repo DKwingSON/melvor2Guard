@@ -4,21 +4,33 @@
 
 | 文件 | 作用 | 谁写 |
 |---|---|---|
-| `state/goals.json` | 当前要练的**单个**技能 `target` | `runner.py set-goals <技能>` |
+| `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.py set-goals <技能> --to <等级> --then <保底>` |
 | `state/scheduler.json` | Windows 计划任务名/周期/命令/日志路径 | `runner.py install-scheduler` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `state/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
 `tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行），并由计划任务把 stdout/stderr 追加到 `state/tick.log`。
 
-## goals.json（每次只有一个目标技能）
+## goals.json（主练技能 + 目标等级 + 保底任务）
 
 ```json
-{"target": "Ranged", "label": "远程",
- "created": "2026-12-27 13:10:00", "interrupt_unrelated": false, "note": ""}
+{
+  "target": "Ranged", "label": "远程",
+  "target_level": 60, "start_level": 32, "start_xp": 12345.67,
+  "created": "2026-12-27 13:10:00", "interrupt_unrelated": false, "note": "",
+  "fallback": {"type": "playbook", "playbook": "cut_NormalLog", "label": "持续砍普通树"}
+}
 ```
 
-- `target` 只有一个技能英文名；改目标用 `runner.py set-goals <新技能>` 覆盖（旧字段 `targets: [...]` 仅作兼容读取第一项）。
+- `target` 只有一个主练技能英文名；改目标用完整 `set-goals` 覆盖（旧字段 `targets: [...]` 仅作兼容读取第一项）。
+- `target_level` 必须显式给出且在成功后高于当前等级（游戏等级上限 99）；`start_level`/`start_xp` 是设置目标时的快照，用于计算 XP 进度百分比。
+- `fallback` 必填，支持三类节点：
+  - `{"type":"playbook","playbook":"cut_NormalLog","label":"..."}`：达标后持续执行该 playbook；可选 `entity_match`/`action_match` 覆盖默认的 `expect_entity`/`match` 匹配。用于“然后一直砍树 / 一直打羽毛”等。
+  - `{"type":"supply","skill":"Ranged","rule":"arrows","label":"..."}`：达标后维持该技能某条补给规则（只用该规则及其官网配方依赖）；达标时 `maintenance_ok` 待命，缺料自动补齐。
+  - `{"type":"skill","target":"Fletching","target_level":40,"start_level":...,"start_xp":...,"fallback":<下一节点>}`：再练另一个技能到指定等级，达到后继续它的 `fallback`。**最终一环必须是 `playbook` 或 `supply`**。
+- 新目标缺 `target_level` 或 `fallback`、保底链最后一环是 `skill`、playbook/规则/技能方案不存在 → `set-goals` 退出码 2，不写文件。
+- 旧格式（无 `target_level`/`fallback`）仍被 `planner.resolve_goal()` 当作旧目标无限训练；达到 `target_level` 却没有合法 `fallback` 会 `blocked/fallback_config`，不会静默空闲。
+- 阶段切换：`planner.resolve_goal()` 沿链找到第一个未达标的技能节点或终端任务；若旧训练还在跑，先用该技能 `train.stop_playbook` 停掉，再进入下一阶段。
 - `interrupt_unrelated=false`：只在自己**空闲**时接管；正在做的无关动作不打断。
 - `interrupt_unrelated=true`：无视当前动作，直接按计划执行（用户说"接管/别管现在在干嘛"时用 `set-goals ... --interrupt`）。
 
@@ -43,6 +55,7 @@
   "label": "远程",
   "train": {
     "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "train_Ranged_auto", "manual": false,
+    "stop_playbook": "flee_combat",                              // 达标后停旧训练用（Ranged=flee_combat，Fletching=stop_fletching，Smithing=stop_smithing）
     // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.py + choose_monster.mjs
     // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.py 动态生成步骤
     "actions": ["Ranged", "Combat"],                              // 存档 entity/action 命中即视为在练目标（busy_ok）
