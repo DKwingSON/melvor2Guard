@@ -33,7 +33,7 @@ guard 模式目标由**一个主练技能 + 目标等级 + 保底任务链**组�
    - 脚本**不会**安装任何系统计划任务；安装/确认计划任务见下一步。
 3. **安装/确认 5 分钟 Windows 计划任务**（关键步骤，脚本自己装）：
    `python runner.py install-scheduler`（默认 `--minutes 5 --name MelvorIdleTrainer`；重复执行会覆盖同名任务）
-   - 实际执行：生成自定位的 `scripts/run_tick.cmd`（通过 `%~dp0` 定位仓库根，优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`，跑 `runner.py tick --quiet`，输出追加到 `state/tick.log`），再用 `schtasks /Create /TN MelvorIdleTrainer /SC MINUTE /MO 5` 注册；任务信息以相对路径记在 `state/scheduler.json`。
+   - 实际执行：生成自定位的 `scripts/run_tick.cmd`（通过 `%~dp0` 定位仓库根，优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`，跑 `runner.py tick --quiet`，输出追加到 `state/tick.log`）和隐藏启动器 `scripts/run_tick_hidden.vbs`（通过 `WScript.ScriptFullName` 定位仓库根，以隐藏窗口运行 `run_tick.cmd`），再用 `schtasks /Create /TN MelvorIdleTrainer /TR "wscript.exe //B //Nologo ..." /SC MINUTE /MO 5` 注册；任务信息以相对路径记在 `state/scheduler.json`。任务入口是 GUI 子系统的 `wscript.exe` 加隐藏启动器，每次触发不会弹出 CMD 窗口。
    - 直接由 Windows 计划任务触发，不依赖任何外部 agent 宿主或额外的自动化平台。
    - 任务以当前用户交互式运行（锁屏可用；要求用户已登录且未睡眠/关机）。
    - 停用：`python runner.py uninstall-scheduler`；只停操作不清目标：`clear-goals`（任务继续每 5 分钟空跑，只写“未设置目标”摘要）。
@@ -153,7 +153,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **自动开战没生效 / 选错怪**：先看 `state/recommendation.json` 的 `best` 是否为预期怪（来源 `https://melvor2.com/zh/` + 存档）；再核对 `runner.py play train_Ranged_auto --dry-run` 打印的动态坐标。若 UI 改版或弹窗没滚到顶，看 `state/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `python scripts/sync_game_data.py`。
 - **测试开战/补料流程**：`python runner.py play train_Ranged_auto`（或 `craft_CopperArrows` / `cut_NormalLog` / `mine_CopperOre` / `hunt_Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`python tests/test_planner.py`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`python scripts/recommend_monster.py Ranged -v`。
 - **`blocked/repeated_failure`**：看 `state/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `state/fail.json`，再 `runner.py play <name>` 验证。
-- **定时任务没触发 / 摘要没更新**：`schtasks /Query /TN MelvorIdleTrainer /V /FO LIST` 看状态、上次结果、下次运行时间；看 `state/tick.log` 是否报错（Python 路径失效等）、`state/summary.md` 的生成时间；`schtasks /Run /TN MelvorIdleTrainer` 可立即触发验证；重装用 `python runner.py install-scheduler`。任务以当前用户交互式运行：锁屏可以，但注销登录/睡眠/关机时不触发。
+- **定时任务没触发 / 摘要没更新**：`schtasks /Query /TN MelvorIdleTrainer /V /FO LIST` 看状态、上次结果、下次运行时间；看 `state/tick.log` 是否报错（Python 路径失效等）、`state/summary.md` 的生成时间；`schtasks /Run /TN MelvorIdleTrainer` 可立即触发验证；重装用 `python runner.py install-scheduler`。任务以当前用户交互式运行：锁屏可以，但注销登录/睡眠/关机时不触发。**若每 5 分钟仍有空 CMD 窗口闪现**，说明任务还是旧入口（直接用 `cmd.exe` 跑 `run_tick.cmd`）；重装 `install-scheduler` 会把入口换成 `wscript.exe //B //Nologo run_tick_hidden.vbs`，不再弹窗。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.read_bank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先 `python -c` 调 `core.read_state()` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
 - **坐标依赖**：所有坐标基于 1920×1080 无边框窗口与 v0.11.9-alpha.7，换分辨率/改 UI 要重校准（`references/ui-playbook.md`）。
@@ -174,5 +174,5 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 本 skill 目录即 git 仓库（`main` 分支，提交身份为仓库级配置 `bmx18 <bmx18@localhost>`，不改全局 git 配置）。
 - **分支与提交规则**：可以自由 `git commit`（无需逐次确认）；但所有往远端的推送（`git push` 等）必须由用户手动确认后才能执行，未确认不得推送。提交信息格式为 `<type>: <简短描述>`，`<type>` 只能是 `feat`、`hotfix` 或 `doc`，后接冒号；描述简短，整条提交信息不超过 30 个字。所有 `git commit` 必须按语义整理并拆分：同一语义的改动（同一功能、修复或文档主题）合并为一个完整提交，不同语义的改动拆成多个提交，不混入无关改动；暂存时精确选择对应文件或片段（如 `git add <path>`），不要无差别 `git add -A`。
 - 跟踪：`SKILL.md`、`scripts/*.py`、`data/*.json`、`references/*.md`、`tests/*.py`、`.gitignore`、`.gitattributes`（统一 LF）。
-- 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd`（`install-scheduler` 生成，运行时自定位仓库根，不含本机绝对路径）、`__pycache__/`。
+- 忽略：`state/`（每 5 分钟由计划任务改写的运行态：logs/status/summary/history/last_fail.png）、`scripts/run_tick.cmd` 与 `scripts/run_tick_hidden.vbs`（`install-scheduler` 生成，运行时自定位仓库根，不含本机绝对路径）、`__pycache__/`。
 - 改动 playbook / 规则 / 脚本后先跑 `python tests/test_planner.py`（离线决策回归，5 组断言），再 `git add <相关文件> && git commit -m "<type>: <描述>"`（按上面的语义拆分规则分次提交）；用 `git log --oneline` / `git diff` 回看校准历史。校准用截图留在工作区不进仓库。`scripts/game_data/` 保存从 melvor2.com 同步的官方游戏数据模块（由 `python scripts/sync_game_data.py` 刷新，随构建号更新，不手写怪物/配方表）。

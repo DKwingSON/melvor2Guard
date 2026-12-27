@@ -2,9 +2,10 @@
 
 One goal = exactly one target skill. Scheduling is done by a Windows Task
 Scheduler task every 5 minutes (installed by `install-scheduler`, which wraps
-`tick --quiet` into scripts/run_tick.cmd). Each tick writes a human-readable
-summary of the current situation to state/summary.md and appends one line to
-state/history.md.
+`tick --quiet` into scripts/run_tick.cmd and starts it through the hidden
+scripts/run_tick_hidden.vbs launcher so no console window appears). Each tick
+writes a human-readable summary of the current situation to state/summary.md
+and appends one line to state/history.md.
 
 Commands (run with the Windows python that has brotli / pillow installed):
   set-goals <skill> [--interrupt] [--note TEXT]   set the SINGLE target skill
@@ -624,6 +625,31 @@ def build_scheduler_wrapper():
     ])
 
 
+def build_hidden_launcher():
+    """Self-locating VBS launcher: run the cmd wrapper without a console window.
+
+    Task Scheduler starts wscript.exe (a GUI-subsystem host, so no console);
+    the VBS then runs run_tick.cmd with window style 0 (hidden). This keeps
+    the interactive logon token needed by PostMessage without flashing a
+    cmd window every tick.
+    """
+    return '\r\n'.join([
+        'Option Explicit',
+        'Dim fso, sh, root, cmd',
+        'Set fso = CreateObject("Scripting.FileSystemObject")',
+        'Set sh = CreateObject("WScript.Shell")',
+        'root = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))',
+        'cmd = "cmd.exe /d /s /c " & Chr(34) & Chr(34) & root & "\\scripts\\run_tick.cmd" & Chr(34) & Chr(34)',
+        'sh.Run cmd, 0, False',
+        '',
+    ])
+
+
+def build_scheduler_command(vbs_path):
+    """Task Scheduler action: GUI-subsystem wscript.exe runs the hidden launcher."""
+    return 'wscript.exe //B //Nologo "%s"' % vbs_path
+
+
 def cmd_install_scheduler(args):
     """Install/replace a Windows Task Scheduler task running `tick --quiet` every N minutes."""
     minutes = int(args.minutes)
@@ -632,19 +658,24 @@ def cmd_install_scheduler(args):
         return 2
     name = args.name
     cmd_path = os.path.join(HERE, 'run_tick.cmd')
+    vbs_path = os.path.join(HERE, 'run_tick_hidden.vbs')
     with open(cmd_path, 'w', encoding='ascii', newline='') as f:
         f.write(build_scheduler_wrapper())
-    code, out = _run_schtasks('/Create', '/TN', name, '/TR', '"%s"' % cmd_path,
+    with open(vbs_path, 'w', encoding='ascii', newline='') as f:
+        f.write(build_hidden_launcher())
+    code, out = _run_schtasks('/Create', '/TN', name, '/TR', build_scheduler_command(vbs_path),
                               '/SC', 'MINUTE', '/MO', str(minutes), '/F')
     if code != 0:
         print('安装 Windows 计划任务失败（schtasks exit=%s）：%s' % (code, out))
         return 1
     info = {'type': 'windows-schtasks', 'name': name, 'minutes': minutes,
-            'command': 'scripts/run_tick.cmd', 'python': 'python',
+            'command': 'scripts/run_tick_hidden.vbs', 'wrapper': 'scripts/run_tick.cmd',
+            'python': 'python',
             'log': 'state/tick.log', 'created': now()}
     write_json(SCHED, info)
     log_event('install_scheduler', **info)
-    print('已安装 Windows 计划任务：%s（每 %s 分钟执行 %s）' % (name, minutes, 'scripts/run_tick.cmd'))
+    print('已安装 Windows 计划任务：%s（每 %s 分钟执行 %s，隐藏窗口）' % (
+        name, minutes, 'scripts/run_tick_hidden.vbs'))
     print('  命令：python scripts/runner.py tick --quiet（输出追加到 state/tick.log）')
     print('  每轮摘要：%s（最新）+ %s（历史）' % (SUMMARY_REL, HISTORY_REL))
     print('  立即跑一次：schtasks /Run /TN %s' % name)
@@ -660,12 +691,13 @@ def cmd_uninstall_scheduler(args):
         return 1
     if os.path.exists(SCHED):
         os.remove(SCHED)
-    cmd_path = os.path.join(HERE, 'run_tick.cmd')
-    if os.path.exists(cmd_path):
-        try:
-            os.remove(cmd_path)
-        except OSError:
-            pass
+    for fname in ('run_tick.cmd', 'run_tick_hidden.vbs'):
+        path = os.path.join(HERE, fname)
+        if os.path.exists(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
     log_event('uninstall_scheduler', name=name)
     print('已删除 Windows 计划任务：%s（状态文件与摘要保留）' % name)
     return 0

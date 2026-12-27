@@ -341,6 +341,60 @@ def test_legacy_goal_still_trains_without_level():
     assert d['mode'] == 'blocked' and d['blocked']['kind'] == 'fallback_config', d
 
 
+def test_scheduler_hidden_launcher():
+    import runner
+    wrapper = runner.build_scheduler_wrapper()
+    assert '@echo off' in wrapper
+    assert '"%PY%" "%ROOT%\\scripts\\runner.py" tick --quiet >> "%ROOT%\\state\\tick.log" 2>&1' in wrapper
+    vbs = runner.build_hidden_launcher()
+    vbs.encode('ascii')  # pure ASCII: repo root is resolved at runtime, not hardcoded
+    assert 'WScript.ScriptFullName' in vbs
+    assert 'run_tick.cmd' in vbs
+    assert 'sh.Run cmd, 0, False' in vbs
+    action = runner.build_scheduler_command(r'some dir\scripts\run_tick_hidden.vbs')
+    assert action.startswith('wscript.exe //B //Nologo "')
+    assert action.endswith(r'some dir\scripts\run_tick_hidden.vbs"')
+
+
+def test_scheduler_install_uses_hidden_entry():
+    import shutil
+    import types
+    import uuid
+    import runner
+    tmp = os.path.join(runner.ROOT, '_sched_test_' + uuid.uuid4().hex[:8])
+    os.makedirs(tmp)
+    scripts_dir = os.path.join(tmp, 'scripts')
+    state_dir = os.path.join(tmp, 'state')
+    os.makedirs(scripts_dir)
+    os.makedirs(state_dir)
+    calls = []
+    saved = (runner.HERE, runner.SCHED, runner.LOG, runner._run_schtasks)
+    runner.HERE = scripts_dir
+    runner.SCHED = os.path.join(state_dir, 'scheduler.json')
+    runner.LOG = os.path.join(state_dir, 'log.jsonl')
+    runner._run_schtasks = lambda *a: (calls.append(a), (0, ''))[1]
+    try:
+        rc = runner.cmd_install_scheduler(types.SimpleNamespace(minutes='5', name='MelvorTest'))
+        vbs_path = os.path.join(scripts_dir, 'run_tick_hidden.vbs')
+        with open(vbs_path, encoding='ascii') as f:
+            vbs = f.read()
+        with open(os.path.join(scripts_dir, 'run_tick.cmd'), encoding='ascii') as f:
+            cmd = f.read()
+        info = runner.read_json(runner.SCHED) or {}
+    finally:
+        runner.HERE, runner.SCHED, runner.LOG, runner._run_schtasks = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+    assert rc == 0
+    assert calls
+    create = calls[0]
+    assert create[:4] == ('/Create', '/TN', 'MelvorTest', '/TR')
+    assert create[4] == 'wscript.exe //B //Nologo "%s"' % vbs_path
+    assert '/SC' in create and '/MO' in create and create[create.index('/MO') + 1] == '5'
+    assert 'tick --quiet' in cmd and 'run_tick.cmd' in vbs
+    assert info.get('command') == 'scripts/run_tick_hidden.vbs'
+    assert info.get('wrapper') == 'scripts/run_tick.cmd'
+
+
 if __name__ == '__main__':
     fns = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     for fn in fns:

@@ -38,13 +38,14 @@
 
 ```json
 {"type": "windows-schtasks", "name": "MelvorIdleTrainer", "minutes": 5,
- "command": "scripts/run_tick.cmd",
+ "command": "scripts/run_tick_hidden.vbs",
+ "wrapper": "scripts/run_tick.cmd",
  "python": "python",
  "log": "state/tick.log",
  "created": "2026-12-27 14:21:17"}
 ```
 
-- 以上路径均相对仓库根。`runner.py install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`），并调用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录。
+- 以上路径均相对仓库根。`runner.py install-scheduler` 生成自定位的 `scripts/run_tick.cmd`（用 `%~dp0` 定位仓库根；优先使用仓库内 `.venv` 的 Python，否则使用 PATH 上的 `python`）和 `scripts/run_tick_hidden.vbs`（用 `WScript.ScriptFullName` 定位仓库根，以隐藏窗口运行 `run_tick.cmd`），并用 `schtasks /Create /SC MINUTE /MO 5` 安装（`/F` 覆盖同名任务），任务入口为 `wscript.exe //B //Nologo <...>/run_tick_hidden.vbs`（GUI 子系统宿主，不弹 CMD 窗口）。Windows 计划任务自身登记的入口路径由系统保存，仓库内的脚本与 `state/scheduler.json` 只使用相对路径。`uninstall-scheduler` 删除任务并清理记录及两个生成脚本。
 - 任务以当前用户交互式令牌运行（`LogonType=InteractiveToken`）：锁屏可用，但要求用户已登录、电脑未睡眠/关机；不依赖任何外部 agent 宿主运行。
 - 改节拍：`install-scheduler --minutes N`（重装覆盖）。
 

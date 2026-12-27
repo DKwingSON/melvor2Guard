@@ -17,7 +17,7 @@
 - **进度查询**：先用 `python scripts/runner.py status`（`--json` 给机器）读取当前动作、当前阶段、目标等级与 XP 进度、已完成阶段、技能总等级进度（`save_progress`，仅官方六项完成度的 Skills 项，不等于六项总完成度）、判定与补给水位，再回答用户“现在在干嘛 / 进度多少”，不要靠猜。
 - **数据驱动**：不写死怪物表/等级阈值；Ranged 训练必须用 `train_Ranged_auto`。`plans.json` 禁止手写 `needs` 或食物 `raw`，补料依赖由 `recipe_data.derive_supply_needs()` 从官网 `scripts/game_data/recipes.json` 自动推导（商店商品表不是配方）。所有补给规则都应有 playbook，方案已配置时应全自动，`blocked` 仅作异常兜底。
 - **Ranged 弹药守卫**：箭袋低于 `ammo.min`（200）时，战斗中先 `flee_combat`；空闲时有铜箭就 `equip_ammo`，否则沿官网配方派生的依赖链生产；箭袋统计只含 `CopperArrows`+箭袋，不混入其他箭。
-- **运行态不手改**：`state/` 与生成的 `scripts/run_tick.cmd` 均为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore。
+- **运行态不手改**：`state/` 与生成的 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs` 均为运行时生成物（校准用 `state/ui_map.json` 除外），已 gitignore。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
 - 改决策/规则/playbook/脚本后先跑 `python tests/test_planner.py`；校准截图不入库。
@@ -43,7 +43,7 @@ python scripts/runner.py set-goals Ranged --to 60 --then supply:Ranged:arrows
 python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:hunt_Feathers
 ```
 
-副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`install-scheduler` 创建/覆盖 Windows 计划任务并生成 `scripts/run_tick.cmd`。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`。
+副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`install-scheduler` 创建/覆盖 Windows 计划任务并生成 `scripts/run_tick.cmd`、`scripts/run_tick_hidden.vbs`。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`。
 
 ## 代码地图
 

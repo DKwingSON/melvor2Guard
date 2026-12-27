@@ -4,3 +4,4 @@ __pycache__/
 state/
 /hourly_reports.jsonl
 scripts/run_tick.cmd
+scripts/run_tick_hidden.vbs
