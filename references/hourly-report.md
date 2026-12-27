@@ -9,6 +9,10 @@ guard 模式由 Windows 计划任务每 5 分钟执行 `tick` 操作游戏；DSH
 - “上一次”指上一条记录的 `reported_at`，不是固定的 30 分钟前。
 - 记录保存在本地仓库状态中，不依赖 GitHub Issue、网络或额外权限。
 
+## 报告格式
+
+状态查询与定时巡检共用仓库根 [template.md](../template.md)：正文只含四个字段，不增删、不写额外说明；当前动作用日常语言，历史动作取上次汇报至今并归并，每条一行且不超过 50 字。
+
 ## 辅助命令（仓库根）
 
 ```powershell
@@ -27,7 +31,7 @@ python scripts/hourly_report.py context
 
 - 目标会话：专用 `new_once` 会话。
 - 周期：每 30 分钟（`FREQ=MINUTELY;INTERVAL=30`，在每小时 :00 与 :30 触发）。
-- 每次提示 agent：读取 `context`，先判断是否空闲/有问题，再按上次汇报时间总结进度（等级/经验、补给、主要动作/错误），用中文 Markdown 写清结论并通过 `hourly_report.py save` 保存；即使正常也要保存并更新汇报时间。
+- 每次提示 agent：读取 `context` 与 `template.md`，按四个字段写中文汇报；历史动作取上次汇报至今，空闲、阻塞、异常写入“当前动作”与“下一个报告周期预期动作”，不另加字段；通过 `hourly_report.py save` 保存，即使正常也要保存并更新汇报时间。
 - 该巡检脚本只读游戏状态，不运行 `tick`、不点击窗口、不改目标或计划任务。
 
 ## 与 Windows 计划的关系

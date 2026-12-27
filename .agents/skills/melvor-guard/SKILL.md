@@ -13,17 +13,16 @@ description: 本仓库专用：查询 Melvor Idle 2 guard 模式进度，或按�
 
 用户问“现在在干嘛 / 进度多少 / 目标到哪了 / guard 状态”时：
 
-1. 运行 `python scripts/runner.py status`；需要机器读取时运行 `python scripts/runner.py status --json`。
-2. 用真实输出回答，不要猜，也不要只读可能过期的 `state/summary.md`：
-   - **当前动作**：`active.entity / active.action`（为空就明确说空闲）。
-   - **当前阶段**（`goal.stage`）：`skill` 主练/保底技能、`playbook` 保底持续干活、`supply` 维持某条补给、`error`。
-   - **训练目标**：技能、当前等级、目标等级、`goal.percent`（`target_progress`，从设置目标时的 XP 快照到目标等级的进度）、已完成阶段（`goal.completed`）。
-   - **保底任务**：`goal.fallback`，或当前 `playbook` / `supply` 保底。
-   - **补给水位**、`mode` / `message`、`blocked`、Windows 计划任务是否安装（`scheduler`）、上次操作。
+1. 运行 `python scripts/runner.py status`（机器读取加 `--json`），获取实时目标、阶段、等级/XP、当前动作、补给与下一动作；再运行 `python scripts/hourly_report.py context`，获取上次汇报时间、自上次汇报以来的历史动作与补给增减。
+2. 回复严格按仓库根 [template.md](../../../template.md) 的四个字段，不增删字段、不写额外说明，整份越短越好：
+   - **当前目标与进度**：主目标与保底、当前等级/目标等级与 XP 进度；旧目标如实写“未设目标等级与保底”。
+   - **当前动作**：把 `active.entity / active.action` 用日常语言说清；空闲、阻塞、异常也如实写，不写 `busy_ok` 等状态码。
+   - **过去一个时间周期的历史动作**：取 `context.history.recent_lines` 与补给增减（上次汇报至今），按动作归并成简单序列，每条一行、≤50 字；没有变化写“无”，无上次汇报时取可得历史。
+   - **下一个报告周期预期动作**：按当前阶段与 status 的下一动作写明接下来会做什么。
 3. 口径说明：
    - `save_progress` 是技能总等级 /（技能数×99），只对应官方六项完成度中的 **Skills 项**；**不要称它为游戏总完成度**。官方六项总完成度当前未解析，用户若问要如实说明。
-   - 旧目标（`goal.target_level` 为空）仍按旧逻辑无限训练；如果用户想明确练到某级再保底，引导其设置完整新目标。
-4. 不确定时重跑 `status`；不要手动点击游戏或运行真实 `tick`。
+   - 旧目标（`goal.target_level` 为空）仍按旧逻辑无限训练；用户若想明确练到某级再保底，引导其设置完整新目标。
+4. 不确定时重跑 `status`；查询只回复，不保存汇报记录（`hourly_reports.jsonl` 只由定时巡检写入）；不要手动点击游戏或运行真实 `tick`。
 
 ## 2. 设置 / 修改目标（写操作，先确认）
 
