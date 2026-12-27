@@ -26,6 +26,7 @@ node scripts/scheduler.js start       # 启动每 60 秒自动 tick 的后台调
 
 - **没有 Windows 计划任务**。guard tick 的常驻节拍由 **Node.js 原生调度器**负责：[scheduler.js](scripts/scheduler.js) 用内置 `setTimeout` 定时器每 60 秒启动一次 `runner.js tick --quiet`，串行执行、不重叠，PID/心跳/上次结果/下次运行时间写入 `state/scheduler.json`，子进程输出追加到 `state/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - 调度器命令：`node scripts/scheduler.js start`（后台启动，立即跑第一轮，之后每分钟）、`run`（前台运行，便于观察）、`stop`（停止后台）、`status`（查看 PID/心跳/上次与下次运行）。`start` 可重复执行，已在运行时不会重复启动。调度器是普通 Node.js 进程，不会自动开机自启；重启后需要再次执行 `start`。
+- **DSH 原生每 30 分钟只读巡检汇报任务**独立保留：只运行 `hourly_report.js`（必要时只读 `runner.js status`），通过 `hourly_report.js save` 记录四字段摘要，不点击游戏、不执行 tick、不改目标或配置。提示词与流程副本见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)。
 
 ## 目录结构
 
@@ -39,6 +40,7 @@ node scripts/scheduler.js start       # 启动每 60 秒自动 tick 的后台调
 | `.agents/skills/` | 仓库专用操作 skills（见下方列表）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `state/` | 运行时生成的状态、日志、截图、临时目标与巡检记录（gitignore，不手改） |
 | `references/report-template.md` | 进度巡检汇报的固定四段模板，被定时任务、脚本与文档直接引用 |
+| `references/dsh-scheduled-task.md` | DSH 每 30 分钟定时巡检任务的提示词与摘要流程（Node.js） |
 | `state/hourly_reports.jsonl` | 进度巡检记录（运行时生成，随 `state/` 被 gitignore；由 `hourly_report.js` 自动追加） |
 | `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`，`node_modules/` 不入库） |
 
@@ -75,3 +77,4 @@ node scripts/scheduler.js start       # 启动每 60 秒自动 tick 的后台调
 - [references/ui-playbook.md](references/ui-playbook.md)：坐标校准
 - [references/melvor-notes.md](references/melvor-notes.md)：存档格式与游戏机制
 - [references/hourly-report.md](references/hourly-report.md)：定时巡检与汇报
+- [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md)：DSH 定时巡检提示词与摘要流程

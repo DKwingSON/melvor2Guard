@@ -22,5 +22,6 @@ node scripts/hourly_report.js save --summary "<汇报正文>"
 4. 保存后确认命令输出，最后回复同一份汇报，不要省略保存步骤。
 
 记录位置为 `state/hourly_reports.jsonl`（随 `state/` 被 gitignore）。定时任务配置见 [references/hourly-report.md](../../../references/hourly-report.md)。
+DSH 实际定时任务的提示词与摘要流程副本见 [references/dsh-scheduled-task.md](../../../references/dsh-scheduled-task.md)。
 
 边界：只读游戏；不要运行 `tick`/`play`、不要点击或修改游戏、不要改 goals/配置/计划任务。
