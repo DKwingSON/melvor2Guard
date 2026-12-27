@@ -87,6 +87,7 @@ function concreteFromEntry(meta, name, key, entry, choice = null) {
     steps: entry.steps,
     source: { skill: meta.skill || '', action: key, item: entry.item || null },
   };
+  if (entry.expect_skill_xp) out.expect_skill_xp = entry.expect_skill_xp;
   if (choice) {
     out.source.xp_per_hour = choice.xp_per_hour ?? null;
     out.source.success_chance = choice.success_chance ?? null;

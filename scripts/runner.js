@@ -125,6 +125,17 @@ function verify(pb, before, after) {
     }
     return [false, `弹药未增加（期望 ${expected}；当前 ${aItem || '空'} ×${aCnt}，之前 ${bItem || '空'} ×${bCnt}）`];
   }
+  if (pb.expect_skill_xp) {
+    const sk = String(pb.expect_skill_xp);
+    const beforeXp = Number((((before || {}).skills || {})[sk] || {}).xp);
+    const afterXp = Number((((after || {}).skills || {})[sk] || {}).xp);
+    const gain = afterXp - beforeXp;
+    if (Number.isFinite(gain) && gain > 0) {
+      return [true, `${sk} XP +${gain}（${beforeXp} → ${afterXp}）`];
+    }
+    return [false, `${sk} XP 未增加（${Number.isFinite(beforeXp) ? beforeXp : '?'} → ` +
+      `${Number.isFinite(afterXp) ? afterXp : '?'}）`];
+  }
   const b = (before || {}).active || {};
   const a = (after || {}).active || {};
   const bEnt = b.entity ?? '';

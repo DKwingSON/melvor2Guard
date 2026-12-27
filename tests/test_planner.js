@@ -1125,6 +1125,14 @@ function test_runner_verify_requires_exact_ammo_and_preserves_other_equipment() 
   const noExpected = runner.verify({ expect_ammo: true }, before, iron);
   assert.equal(noExpected[0], false);
   assert.ok(noExpected[1].includes('expect_item'));
+
+  const xpBefore = { skills: { Farming: { xp: 100.5 } }, active: { entity: 'Thieving', action: 'Herbalist' } };
+  const xpAfter = { skills: { Farming: { xp: 177.75 } }, active: { entity: 'Thieving', action: 'Herbalist' } };
+  let xpCheck = runner.verify({ expect_skill_xp: 'Farming' }, xpBefore, xpAfter);
+  assert.equal(xpCheck[0], true, xpCheck[1]);
+  assert.ok(xpCheck[1].includes('Farming XP +77.25'), xpCheck[1]);
+  xpCheck = runner.verify({ expect_skill_xp: 'Farming' }, xpAfter, xpAfter);
+  assert.equal(xpCheck[0], false, 'unchanged XP must not count as a successful instant action');
 }
 
 async function test_icon_templates_pick_only_the_identified_item() {
