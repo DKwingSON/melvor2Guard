@@ -6,6 +6,7 @@
       "train": {
         "label": "远程战斗（官网游戏数据自动选怪）",
         "playbook": "train_Ranged_auto",
+        "stop_playbook": "flee_combat",
         "manual": false,
         "actions": [
           "Ranged",
@@ -196,6 +197,7 @@
       "train": {
         "label": "制作无头箭（练弓匠）",
         "playbook": "craft_HeadlessArrows",
+        "stop_playbook": "stop_fletching",
         "manual": false,
         "actions": [
           "Fletching",
@@ -252,6 +254,7 @@
       "train": {
         "label": "熔炼铜锭（练锻造）",
         "playbook": "craft_CopperBar",
+        "stop_playbook": "stop_smithing",
         "manual": false,
         "actions": [
           "Smithing"

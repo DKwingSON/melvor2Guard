@@ -213,6 +213,63 @@ def has_goal(goals):
     return bool((goals or {}).get('target') or (goals or {}).get('targets'))
 
 
+def goal_summary_lines(goal, prefix='- '):
+    """Human-readable goal stage / progress / fallback lines (summary + status)."""
+    goal = goal or {}
+    out = []
+    completed = goal.get('completed') or []
+    if completed:
+        out.append(prefix + '已完成     : ' + '；'.join(
+            '%s lv%s/%s' % (c.get('label') or c.get('target'), c.get('level'), c.get('target_level'))
+            for c in completed))
+    stage = goal.get('stage')
+    if stage == 'skill':
+        label = goal.get('label') or goal.get('target') or ''
+        title = '保底目标' if goal.get('is_fallback') else '目标技能'
+        tl = goal.get('target_level')
+        if tl is None:
+            out.append('%s%s : %s（%s）lv%s（旧目标：未设目标等级与保底）' % (
+                prefix, title, label, goal.get('target'), goal.get('level')))
+        else:
+            out.append('%s%s : %s（%s）lv%s → lv%s%s' % (
+                prefix, title, label, goal.get('target'), goal.get('level'), tl,
+                ' [保底阶段]' if goal.get('is_fallback') else ''))
+            if goal.get('percent') is not None:
+                extra = ''
+                if goal.get('xp') is not None:
+                    extra = '（XP %s / %s，起点 lv%s）' % (
+                        ('%.0f' % goal['xp']),
+                        ('%.0f' % goal['target_xp']) if goal.get('target_xp') else '?',
+                        goal.get('start_level'))
+                out.append('%s目标进度   : %.2f%%%s' % (prefix, goal['percent'], extra))
+        if goal.get('fallback'):
+            out.append(prefix + goal['fallback'])
+    elif stage == 'supply':
+        state_txt = ''
+        if goal.get('rule_have') is not None:
+            state_txt = '：%s/%s %s' % (goal.get('rule_have'), goal.get('rule_need'),
+                                        '✔' if goal.get('rule_ok') else '✘')
+        out.append('%s保底任务   : 维持 %s（%s / %s）%s' % (
+            prefix, goal.get('label') or goal.get('rule'), goal.get('target'),
+            goal.get('rule'), state_txt))
+    elif stage == 'playbook':
+        out.append('%s保底任务   : %s（playbook:%s）' % (
+            prefix, goal.get('label') or goal.get('playbook'), goal.get('playbook')))
+    elif stage == 'error':
+        out.append('%s目标       : 目标阶段无法解析（%s）' % (prefix, goal.get('error')))
+    else:
+        out.append('%s目标       : 未设置' % prefix)
+    return out
+
+
+def save_progress_line(dec, prefix='- '):
+    sp = (dec or {}).get('save_progress') or {}
+    if not sp or not sp.get('max_total_level'):
+        return ''
+    return '%s存档进度   : 技能总等级 %s/%s = %.2f%%（仅 Skills 项，非官方六项总完成度）' % (
+        prefix, sp.get('total_level'), sp.get('max_total_level'), sp.get('percent') or 0.0)
+
+
 # ------------------------------------------------------------------ summary files
 
 def _food_brief(st):
@@ -232,15 +289,13 @@ def _ammo_brief(st):
 
 def build_summary(st, goals, dec, actions, blocked, last_result):
     """Human-readable snapshot for state/summary.md (overwritten every tick)."""
-    t = (goals or {}).get('target') or ''
-    lv = (st.get('skills', {}).get(t) or {}).get('level') if t else None
     act = st.get('active', {}) or {}
     lines = ['# Melvor Idle 值守摘要', '']
     lines.append('- 生成时间   : %s' % now())
-    if t:
-        lines.append('- 目标技能   : %s（%s）%s' % (t, core.SKILL_ZH.get(t, ''), (' lv%s' % lv) if lv else ''))
-    else:
-        lines.append('- 目标技能   : 未设置')
+    lines.extend(goal_summary_lines(dec.get('goal')))
+    sp_line = save_progress_line(dec)
+    if sp_line:
+        lines.append(sp_line)
     lines.append('- 游戏       : %s（存档 %s，%ss 前）' % (
         '在跑' if st.get('alive') else '离线/暂停', st.get('save_time'), st.get('age_s')))
     lines.append('- 当前动作   : %s / %s' % (act.get('entity') or '-', act.get('action') or '空闲'))
@@ -320,10 +375,15 @@ def refresh_decision_view(st, goals):
     """Final read-only decision after the actions so summary/status are current."""
     plans = planner.load_plans()
     ui_map = planner.load_ui_map()
-    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
-    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(goals.get('target')))
+    eff = planner.active_inject_target(st, goals, plans) or goals.get('target')
+    game_data_driver.inject_dynamic_train(ui_map, st, eff)
+    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(eff))
+    goal = dec.get('goal') or {}
     status = {
         'updated': now(), 'goals': goals, 'target': dec.get('target'),
+        'target_level': goal.get('target_level'),
+        'target_progress': goal.get('percent'),
+        'goal': goal, 'save_progress': dec.get('save_progress'),
         'mode': dec['mode'], 'message': dec['message'],
         'active': st.get('active', {}), 'supplies': dec['supplies'],
         'ammo': dec.get('ammo'),
@@ -387,13 +447,22 @@ def _tick(dry=False, quiet=False):
         return 0
     plans, ui_map = planner.load_plans(), planner.load_ui_map()
     st = core.read_state()
-    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
+    injected = {'target': None}
+
+    def _prepare(state, force=False):
+        eff = planner.active_inject_target(state, goals, plans) or goals.get('target')
+        if force or eff != injected['target']:
+            game_data_driver.inject_dynamic_train(ui_map, state, eff)
+            injected['target'] = eff
+        return eff
+
+    _prepare(st, force=True)
     rounds_log = []
     last_result = None
     blocked_override = None
     for _ in range(3):  # at most 3 actions per tick, each verified via save refresh
-        dec = planner.decide(st, goals, plans, ui_map,
-                             preferred_monster=preferred_monster(goals.get('target')))
+        eff = _prepare(st)
+        dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(eff))
         act = dec.get('action')
         if dec['mode'] != 'idle_action' or not act:
             break
@@ -452,6 +521,14 @@ def _tick(dry=False, quiet=False):
 
 # ------------------------------------------------------------------ commands
 
+def _goal_requirement_hint():
+    print('练级目标不完整：必须明确「技能 + 目标等级」和「达标后的保底任务」。')
+    print('请先向用户确认这两项，再执行，例如：')
+    print('  python scripts/runner.py set-goals Ranged --to 60 --then playbook:cut_NormalLog')
+    print('  python scripts/runner.py set-goals Ranged --to 60 --then supply:Ranged:arrows')
+    print('  python scripts/runner.py set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:hunt_Feathers')
+
+
 def cmd_set_goals(args):
     if len(args.skills) != 1:
         print('每次只练一个技能：请只给 1 个技能名（收到 %d 个：%s）。'
@@ -461,15 +538,45 @@ def cmd_set_goals(args):
     if not s:
         print('无法识别的技能：%s（可用英文名如 Ranged/Smithing/Fletching，或中文名 远程/锻造/弓匠）' % args.skills[0])
         return 2
+    if args.level is None or not args.then:
+        _goal_requirement_hint()
+        return 2
+    if args.level < 2 or args.level > planner.SKILL_LEVEL_CAP:
+        print('目标等级必须在 2..%d（游戏等级上限 %d）。' % (planner.SKILL_LEVEL_CAP, planner.SKILL_LEVEL_CAP))
+        return 2
+    st = core.read_state()
+    cur_level, cur_xp = planner._skill_of(st, s)
+    if cur_level is not None and cur_level >= args.level:
+        print('目标等级必须高于当前等级：%s 现在已是 lv%s，练到 lv%s 不是有效的练级要求。' % (
+            s, cur_level, args.level))
+        print('请提高目标等级，或与用户确认另一个技能/保底任务。')
+        return 2
+    plans = planner.load_plans()
+    ui_map = planner.load_ui_map()
+    plan = (plans.get('skills') or {}).get(s)
+    if not plan:
+        print('plans.json 里没有技能 %s 的方案，先按 references/plan-authoring.md 添加。' % s)
+        return 2
+    fb, err = planner.build_fallback(args.then, st, plans, ui_map)
+    if err:
+        print('保底任务不合法：%s' % err)
+        return 2
     old = read_json(GOALS, {}) or {}
-    goals = {'target': s, 'label': core.SKILL_ZH.get(s, s), 'created': now(),
-             'interrupt_unrelated': bool(args.interrupt), 'note': args.note or ''}
+    goals = {'target': s, 'label': plan.get('label') or core.SKILL_ZH.get(s, s),
+             'target_level': args.level, 'start_level': cur_level, 'start_xp': cur_xp,
+             'created': now(), 'interrupt_unrelated': bool(args.interrupt),
+             'note': args.note or '', 'fallback': fb}
     write_json(GOALS, goals)
     if os.path.exists(FAIL):
         os.remove(FAIL)
-    log_event('set_goals', target=s, previous=old.get('target') or old.get('targets'),
+    fb_text = planner.describe_fallback(fb, plans, ui_map)
+    log_event('set_goals', target=s, target_level=args.level, fallback=fb_text,
+              previous=old.get('target') or old.get('targets'),
               interrupt=goals['interrupt_unrelated'])
-    print('目标已写入（单一技能）：%s（%s）' % (s, goals['label']))
+    print('目标已写入：%s（%s）lv%s → lv%s（起点 XP %s）' % (
+        s, goals['label'], cur_level if cur_level is not None else '?', args.level,
+        cur_xp if cur_xp is not None else '?'))
+    print(fb_text)
     sched = read_json(SCHED, {}) or {}
     if sched.get('name'):
         print('定时任务：Windows 计划任务 %s 每 %s 分钟自动 tick（%s）' % (
@@ -478,11 +585,12 @@ def cmd_set_goals(args):
         print('定时任务：尚未安装，运行 `python runner.py install-scheduler`（默认每 5 分钟）。')
     # dry decision preview (live, read-only)
     st = core.read_state()
-    ui_map = planner.load_ui_map()
-    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
-    dec = planner.decide(st, goals, planner.load_plans(), ui_map,
-                         preferred_monster=preferred_monster(goals.get('target')))
+    eff = planner.active_inject_target(st, goals, plans) or s
+    game_data_driver.inject_dynamic_train(ui_map, st, eff)
+    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(eff))
     print('当前判定：[%s] %s' % (dec['mode'], dec['message']))
+    for line in goal_summary_lines(dec.get('goal'), prefix='  '):
+        print(line)
     for sp in dec['supplies']:
         extra = ''
         if sp.get('kind') == 'food':
@@ -563,6 +671,12 @@ def cmd_uninstall_scheduler(args):
     return 0
 
 
+def _decision_now(st, goals, plans, ui_map):
+    eff = planner.active_inject_target(st, goals, plans) or goals.get('target')
+    game_data_driver.inject_dynamic_train(ui_map, st, eff)
+    return planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(eff))
+
+
 def print_status(data=None):
     if data is None:
         data = read_json(STATUS, {}) or {}
@@ -570,11 +684,14 @@ def print_status(data=None):
     plans = planner.load_plans()
     goals = read_json(GOALS) or {}
     ui_map = planner.load_ui_map()
-    game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
-    dec = planner.decide(st, goals, plans, ui_map, preferred_monster=preferred_monster(goals.get('target')))
+    dec = _decision_now(st, goals, plans, ui_map)
     print('时间       : %s   （存档 %s，%ss 前，%s）' % (now(), st.get('save_time'), st.get('age_s'),
                                                 '游戏在跑' if st.get('alive') else '游戏离线/暂停'))
-    print('目标技能   : %s' % (('%s（%s）' % (dec['target'], core.SKILL_ZH.get(dec['target'], ''))) if dec.get('target') else '未设置'))
+    for line in goal_summary_lines(dec.get('goal'), prefix=''):
+        print(line)
+    sp_line = save_progress_line(dec, prefix='')
+    if sp_line:
+        print(sp_line)
     print('当前动作   : %s / %s' % (st['active'].get('entity') or '-', st['active'].get('action') or '空闲'))
     food = st.get('food') or {}
     if food.get('default'):
@@ -611,10 +728,6 @@ def print_status(data=None):
     fail = read_json(FAIL)
     if fail:
         print('失败计数   : %s x%s @ %s' % (fail.get('playbook'), fail.get('count'), fail.get('t')))
-    t = dec.get('target')
-    lv = (st.get('skills', {}).get(t) or {}).get('level') if t else None
-    if lv:
-        print('目标等级   : %s lv%s' % (t, lv))
 
 
 def cmd_tick(args):
@@ -625,11 +738,14 @@ def cmd_status(args):
     if args.json:
         st = core.read_state()
         goals = read_json(GOALS) or {}
+        plans = planner.load_plans()
         ui_map = planner.load_ui_map()
-        game_data_driver.inject_dynamic_train(ui_map, st, goals.get('target'))
-        dec = planner.decide(st, goals, planner.load_plans(), ui_map,
-                             preferred_monster=preferred_monster(goals.get('target')))
+        dec = _decision_now(st, goals, plans, ui_map)
+        goal = dec.get('goal') or {}
         out = {'updated': now(), 'goals': goals, 'target': dec.get('target'),
+               'target_level': goal.get('target_level'),
+               'target_progress': goal.get('percent'),
+               'goal': goal, 'save_progress': dec.get('save_progress'),
                'mode': dec['mode'], 'message': dec['message'],
                'active': st.get('active'), 'supplies': dec['supplies'],
                'ammo': dec.get('ammo'),
@@ -637,9 +753,6 @@ def cmd_status(args):
                'status_file': read_json(STATUS, {}), 'fail': read_json(FAIL),
                'scheduler': read_json(SCHED, {}),
                'summary_file': SUMMARY_REL, 'history_file': HISTORY_REL}
-        t = dec.get('target')
-        if t:
-            out['target_level'] = (st.get('skills', {}).get(t) or {}).get('level')
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return 0
     print_status()
@@ -682,10 +795,17 @@ def cmd_shot(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog='runner.py', description='Melvor Idle 2 auto attendant (single target skill)')
+    ap = argparse.ArgumentParser(
+        prog='runner.py',
+        description='Melvor Idle 2 auto attendant (skill + target level + guaranteed fallback task)')
     sub = ap.add_subparsers(dest='cmd')
 
     p = sub.add_parser('set-goals'); p.add_argument('skills', nargs='+', metavar='SKILL')
+    p.add_argument('--to', '--level', dest='level', type=int, default=None,
+                   help='target level for the skill (required, > current level)')
+    p.add_argument('--then', action='append', default=None, metavar='FALLBACK',
+                   help='fallback task after the level is reached; repeatable chain: '
+                        'playbook:<name> | supply:<Skill>:<rule> | skill:<Skill>:<level>')
     p.add_argument('--interrupt', action='store_true'); p.add_argument('--note', default='')
     p.set_defaults(fn=cmd_set_goals)
 

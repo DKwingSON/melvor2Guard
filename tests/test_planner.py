@@ -222,6 +222,125 @@ def test_preferred_monster_switch():
     assert d['mode'] == 'busy_ok', d
 
 
+def level_goals(fallback, target='Ranged', target_level=60):
+    return {'target': target, 'target_level': target_level,
+            'start_level': 20, 'start_xp': 5000.0,
+            'fallback': fallback, 'interrupt_unrelated': True}
+
+
+def test_goal_chain_specs_and_progress():
+    st = base_state()
+    fb, err = planner.build_fallback(['playbook:cut_NormalLog'], st, PLANS, UI)
+    assert err is None and fb['type'] == 'playbook' and fb['playbook'] == 'cut_NormalLog', fb
+    # a leveling requirement without a fallback task must be rejected
+    _, err = planner.build_fallback([], st, PLANS, UI)
+    assert err, 'missing fallback must be rejected'
+    # another leveling goal alone cannot terminate the chain
+    _, err = planner.build_fallback(['skill:Fletching:40'], st, PLANS, UI)
+    assert err, 'skill fallback without terminal task must be rejected'
+    # chain: another skill to a level, then a terminal task
+    fb, err = planner.build_fallback(['skill:Fletching:40', 'playbook:cut_NormalLog'], st, PLANS, UI)
+    assert err is None and fb['type'] == 'skill' and fb['target'] == 'Fletching', fb
+    assert fb['fallback']['type'] == 'playbook' and fb['fallback']['playbook'] == 'cut_NormalLog', fb
+    # supply maintenance fallback
+    fb, err = planner.build_fallback(['supply:Ranged:arrows'], st, PLANS, UI)
+    assert err is None and fb['type'] == 'supply' and fb['rule'] == 'arrows', fb
+    for bad in (['playbook:nope'], ['supply:Ranged:nope'],
+                ['skill:Nope:40', 'playbook:cut_NormalLog'],
+                ['playbook:cut_NormalLog', 'supply:Ranged:arrows']):
+        _, err = planner.build_fallback(bad, st, PLANS, UI)
+        assert err, bad
+    import core
+    p = planner.progress_info(st, 'Ranged', 60, 20, 5000.0)
+    assert p['percent'] is not None and 0 <= p['percent'] <= 100, p
+    st['skills']['Ranged'] = {'level': 60, 'xp': core.XP_TABLE[60]}
+    assert planner.progress_info(st, 'Ranged', 60, 20, 5000.0)['percent'] == 100.0
+    sp = planner.save_progress(st)
+    assert sp['max_total_level'] == len(st['skills']) * 99 and sp['percent'] > 0, sp
+
+
+def test_target_level_switches_to_playbook_fallback():
+    goals = level_goals({'type': 'playbook', 'playbook': 'cut_NormalLog', 'label': '持续砍普通树'})
+    st = base_state()
+    st['skills']['Ranged'] = {'level': 59, 'xp': 1.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'train_Ranged_auto', d
+    assert d['goal']['stage'] == 'skill' and d['goal']['percent'] is not None, d['goal']
+
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'cut_NormalLog', d
+    assert d['target'] == '' and d['goal']['stage'] == 'playbook', d
+    assert d['goal']['completed'][0]['target'] == 'Ranged', d['goal']
+
+    st['active'] = {'entity': 'Woodcutting', 'action': 'Normal Tree'}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'busy_ok' and '保底任务执行中' in d['message'], d
+
+
+def test_target_level_stops_running_training():
+    goals = level_goals({'type': 'playbook', 'playbook': 'cut_NormalLog'})
+    st = base_state()
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    st['active'] = {'entity': 'Combat', 'action': 'Jack O Lantern'}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'flee_combat', d
+    assert d['pending']['playbook'] == 'cut_NormalLog', d
+    st['active'] = {'entity': '', 'action': ''}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'cut_NormalLog', d
+
+
+def test_fallback_skill_chain():
+    goals = level_goals({
+        'type': 'skill', 'target': 'Fletching', 'target_level': 30,
+        'fallback': {'type': 'playbook', 'playbook': 'cut_NormalLog'},
+    })
+    st = base_state()
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    st['skills']['Fletching'] = {'level': 10, 'xp': 0.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'craft_HeadlessArrows', d
+    assert d['target'] == 'Fletching' and d['goal']['is_fallback'], d['goal']
+
+    st['skills']['Fletching'] = {'level': 30, 'xp': 0.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'cut_NormalLog', d
+
+
+def test_supply_fallback():
+    goals = level_goals({'type': 'supply', 'skill': 'Ranged', 'rule': 'arrows'})
+    st = base_state()
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'maintenance_ok', d
+    assert d['goal']['stage'] == 'supply' and d['goal']['rule'] == 'arrows', d['goal']
+
+    st = base_state(bank={'CopperArrows': 0}, quiver=150)
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'craft_CopperArrows', d
+    st['active'] = {'entity': 'Fletching', 'action': 'Copper Arrows'}
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'busy_ok' and '正在补齐' in d['message'], d
+    st['active'] = {'entity': 'Fletching', 'action': 'Copper Arrows'}
+    st['equipment_counts']['Equipment']['Ammo'] = 300.0
+    d = planner.decide(st, goals, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'stop_fletching', d
+
+
+def test_legacy_goal_still_trains_without_level():
+    st = base_state()
+    st['skills']['Ranged'] = {'level': 60, 'xp': 2.0}
+    d = planner.decide(st, GOALS, PLANS, UI)
+    assert d['mode'] == 'idle_action' and d['action']['playbook'] == 'train_Ranged_auto', d
+    assert d['goal']['stage'] == 'skill' and d['goal']['target_level'] is None, d['goal']
+    # legacy/corrupt goal without fallback reaching its level is an explicit error,
+    # never silent idle and never a loop
+    d = planner.decide(st, {'target': 'Ranged', 'target_level': 60}, PLANS, UI)
+    assert d['mode'] == 'blocked' and d['blocked']['kind'] == 'fallback_config', d
+
+
 if __name__ == '__main__':
     fns = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     for fn in fns:
