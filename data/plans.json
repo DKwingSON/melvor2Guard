@@ -326,6 +326,78 @@
           "note": "扒窃失败会掉血，游戏低血量自动进食会消耗食物槽成品（当前 Perch）。训练中不打断；掉线/眩晕空闲时若熟食<400 或生料<100，自动沿官网配方烹饪/钓鱼补足后再继续训练。"
         }
       ]
+    },
+    "Woodcutting": {
+      "label": "伐木",
+      "train": {
+        "label": "伐木（技能级 playbook：按官网数据选已校准最优树）",
+        "playbook": "cutting",
+        "stop_playbook": "cutting",
+        "manual": false,
+        "actions": [
+          "Woodcutting"
+        ],
+        "hint": "cutting 从已校准树木（普通树/橡树/枫树）中按官网 skill_actions.json 的等级门槛与 XP/h 自动选当前最优；其余树尚未校准。"
+      },
+      "supplies": []
+    },
+    "Mining": {
+      "label": "采矿",
+      "train": {
+        "label": "采矿（技能级 playbook：当前已校准铜矿石）",
+        "playbook": "mining",
+        "stop_playbook": "mining",
+        "manual": false,
+        "actions": [
+          "Mining"
+        ],
+        "hint": "mining 当前仅校准 CopperOre（要求采矿等级 5）；更高等级/其他矿石仍需在 mining.actions 里加入官方 action id 模板。"
+      },
+      "supplies": []
+    },
+    "Fishing": {
+      "label": "钓鱼",
+      "train": {
+        "label": "钓鱼（技能级 playbook：钓点 DockWaters/s）",
+        "playbook": "fishing",
+        "stop_playbook": "fishing",
+        "manual": false,
+        "actions": [
+          "Fishing"
+        ],
+        "item": "RawPerch",
+        "hint": "fishing 已校准 DockWaters（生鲈鱼）与 WindsweptShores（生鲭鱼，需荧光饵）；训练默认选 DockWaters 的 RawPerch，避免饵料库存未知时卡住。"
+      },
+      "supplies": []
+    },
+    "Cooking": {
+      "label": "烹饪",
+      "train": {
+        "label": "烹饪（技能级 playbook：按官网数据自动选已校准配方）",
+        "playbook": "cooking",
+        "stop_playbook": "cooking",
+        "manual": false,
+        "actions": [
+          "Cooking"
+        ],
+        "hint": "cooking 从已校准配方（Perch/Mackerel/Beef）中按官网数据自动选 XP 最高者可训练；原料低于水位时由 raw_perch 规则走 fishing 补给（DockWaters → RawPerch）。"
+      },
+      "supplies": [
+        {
+          "id": "raw_perch",
+          "label": "生鲈鱼（烹饪原料）",
+          "items": [
+            "RawPerch"
+          ],
+          "min": 50,
+          "playbook": "fishing",
+          "action_match": [
+            "Dock Waters"
+          ],
+          "stop_playbook": "fishing",
+          "note": "烹饪训练自动选择已校准最高 XP 的 Perch 配方；生鲈鱼不足时由 fishing 的 DockWaters 动作补齐。"
+        }
+      ]
     }
   }
 }

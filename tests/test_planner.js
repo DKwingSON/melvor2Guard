@@ -114,6 +114,12 @@ function mkTmp(prefix) {
 
 function test_plan_integrity() {
   for (const [tname, t] of Object.entries(PLANS.skills)) {
+    if (t.train && t.train.playbook) {
+      assert.ok(PBS[t.train.playbook], `${tname} missing train playbook ${t.train.playbook}`);
+    }
+    if (t.train && t.train.stop_playbook) {
+      assert.ok(PBS[t.train.stop_playbook], `${tname} missing train stop ${t.train.stop_playbook}`);
+    }
     for (const r of t.supplies || []) {
       const rid = r.id;
       assert.ok(!('needs' in r),
