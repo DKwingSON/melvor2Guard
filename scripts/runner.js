@@ -703,8 +703,8 @@ function cmdSetGoals(args) {
   console.log(fbText);
   const nativeSched = require('./scheduler').getStatus();
   console.log(nativeSched.running
-    ? `调度：Node.js 原生调度器运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动 tick）。`
-    : '调度：Node.js 原生调度器未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
+    ? `脚本值守：运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动检查一次）。`
+    : '脚本值守：未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
   // dry decision preview (live, read-only)
   const st2 = core.readState();
   const eff = planner.activeInjectTarget(st2, goals, plans) || s;
@@ -769,15 +769,15 @@ function printStatus(data = null) {
   if (dec.blocked) console.log(`阻塞       : ${dec.blocked.message}`);
   const nativeSched = require('./scheduler').getStatus();
   if (nativeSched.running) {
-    console.log(`调度       : Node.js 原生调度器运行中（PID ${nativeSched.pid}，每 ` +
-      `${nativeSched.interval_sec || Math.round((nativeSched.interval_ms || 60000) / 1000)} 秒自动 tick）`);
+    console.log(`脚本值守   : 运行中（PID ${nativeSched.pid}，每 ` +
+      `${nativeSched.interval_sec || Math.round((nativeSched.interval_ms || 60000) / 1000)} 秒自动检查一次）`);
     if (nativeSched.last_run) {
-      console.log(`上次调度   : ${nativeSched.last_run.finished_at} exit=${nativeSched.last_run.exit_code} ` +
+      console.log(`上次检查   : ${nativeSched.last_run.finished_at} exit=${nativeSched.last_run.exit_code} ` +
         `(${nativeSched.last_run.duration_ms} ms，${nativeSched.last_run.ok ? 'OK' : 'FAIL'})`);
     }
   } else {
-    console.log('调度       : Node.js 原生调度器未运行（启动：node scripts/scheduler.js start）；' +
-      'DSH 原生每 30 分钟只读巡检独立运行');
+    console.log('脚本值守   : 未运行（启动：node scripts/scheduler.js start）；' +
+      '定时Agent汇报每 30 分钟独立运行');
   }
   const lr = (data || {}).last_result;
   if (lr) {
@@ -855,10 +855,10 @@ function cmdClearGoals(args) {
   logEvent('clear_goals');
   console.log('已清除目标与状态（之后 tick 会直接退出，不再操作游戏）');
   if (nativeSched.running) {
-    console.log(`Node.js 原生调度器仍在运行（PID ${nativeSched.pid}），之后只空跑并写“未设置目标”摘要。` +
-      '要停止调度：node scripts/scheduler.js stop');
+    console.log(`脚本值守仍在运行（PID ${nativeSched.pid}），之后只空跑并写“未设置目标”摘要。` +
+      '要停止脚本值守：node scripts/scheduler.js stop');
   } else {
-    console.log('Node.js 原生调度器当前未运行。');
+    console.log('脚本值守当前未运行。');
   }
   // refresh summary with the "no goals" snapshot right away
   tick(false, true);

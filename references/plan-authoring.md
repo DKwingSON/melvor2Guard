@@ -1,15 +1,15 @@
 # 方案与 playbook 数据结构
 
-三个文件共同决定 guard 模式行为：
+三个文件共同决定脚本值守行为：
 
 | 文件 | 作用 | 谁写 |
 |---|---|---|
 | `state/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
-| `state/scheduler.json` | Node.js 原生调度器状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
+| `state/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `state/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
-`tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行）；Node.js 原生调度器启动 tick 子进程，子进程标准输出/错误追加到 `state/tick.log`。
+`tick` 每轮还会写 `state/summary.md`（现状摘要，覆盖）与 `state/history.md`（一行/轮，保留最近 500 行）；脚本值守启动 tick 子进程，子进程标准输出/错误追加到 `state/tick.log`。
 
 ## goals.json（主练技能 + 目标等级 + 保底任务）
 
@@ -34,7 +34,7 @@
 - `interrupt_unrelated=false`：只在自己**空闲**时接管；正在做的无关动作不打断。
 - `interrupt_unrelated=true`：无视当前动作，直接按计划执行（用户说"接管/别管现在在干嘛"时用 `set-goals ... --interrupt`）。
 
-## scheduler.json（Node.js 原生调度器）
+## scheduler.json（脚本值守状态）
 
 ```json
 {
@@ -54,8 +54,8 @@
 }
 ```
 
-- `scripts/scheduler.js` 使用 Node.js 内置定时器，默认每 60 秒串行启动一次 `node scripts/runner.js tick --quiet`；一个 tick 结束后才排下一次，不重叠，也不使用 Windows 计划任务、`schtasks`、CMD 或 VBS。
-- 生命周期：`node scripts/scheduler.js start` 后台启动（立即跑第一轮，已运行则幂等）、`run` 前台运行、`status` 查看、`stop` 停止。它是普通 Node.js 进程，关闭终端/注销/重启后不保证存活，需重新 `start`。
+- **脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器驱动，默认每 60 秒串行启动一次 `node scripts/runner.js tick --quiet`；一个 tick 结束后才排下一次，不重叠，也不使用 Windows 计划任务、`schtasks`、CMD 或 VBS。
+- 生命周期：`node scripts/scheduler.js start` 后台启动（立即跑第一轮，已运行则幂等）、`run` 前台运行、`status` 查看、`stop` 停止。脚本值守是普通 Node.js 进程，关闭终端/注销/重启后不保证存活，需重新 `start`。
 
 ## plans.json：`skills.<SkillName>`
 

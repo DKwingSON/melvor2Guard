@@ -14,4 +14,4 @@ description: 同步 Melvor Idle 2 官网游戏数据、配方与技能计算器�
 
 数据来源、配方与战斗机制见 [references/manual.md](../../../references/manual.md) 与 [references/melvor-notes.md](../../../references/melvor-notes.md)。
 
-边界：只负责官网数据同步与生成物完整性；不点击游戏，不改 goals、plans、ui_map 或调度器；不手写怪物表/配方/经验表。面向用户的“现在练什么/打什么最有效率”用 `melvor-advisor`；同步后要修改规则/playbook 或跑回归用 `melvor-playbook`；需要真实开战用 `melvor-run`。
+边界：只负责官网数据同步与生成物完整性；不点击游戏，不改 goals、plans、ui_map 或脚本值守；不手写怪物表/配方/经验表。面向用户的“现在练什么/打什么最有效率”用 `melvor-advisor`；同步后要修改规则/playbook 或跑回归用 `melvor-playbook`；需要真实开战用 `melvor-run`。

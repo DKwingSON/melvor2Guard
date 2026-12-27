@@ -183,10 +183,10 @@ function createScheduler(options = {}) {
   }
 
   async function start() {
-    if (stopping) throw new Error('调度器已停止，不能重新 start');
+    if (stopping) throw new Error('脚本值守已停止，不能重新 start');
     const existing = getStatus({ statePath });
     if (existing.running && existing.pid !== pid) {
-      throw new Error(`Node.js 调度器已在运行（PID ${existing.pid}）`);
+      throw new Error(`脚本值守已在运行（PID ${existing.pid}）`);
     }
     const startedAt = now();
     nextDue = startedAt;
@@ -264,7 +264,7 @@ function startDetached(options = {}) {
   child.once('error', (e) => { spawnError = e; });
   child.unref();
   if (!child.pid) {
-    return { ok: false, error: '无法启动 Node.js 调度器子进程（可能被当前沙箱或权限策略限制）' };
+    return { ok: false, error: '无法启动脚本值守进程（可能被当前沙箱或权限策略限制）' };
   }
   const confirmed = waitUntil(() => {
     const st = getStatus({ statePath });
@@ -273,7 +273,7 @@ function startDetached(options = {}) {
   if (!confirmed) {
     return {
       ok: false, pid: child.pid || null,
-      error: spawnError ? String(spawnError.message || spawnError) : '调度器进程未能确认启动',
+      error: spawnError ? String(spawnError.message || spawnError) : '脚本值守进程未能确认启动',
     };
   }
   return { ok: true, already: false, pid: child.pid };
@@ -283,7 +283,7 @@ function stopDetached(options = {}) {
   const statePath = options.statePath || STATE_FILE;
   const status = getStatus({ statePath });
   if (!status.type || status.legacy_type) {
-    return { ok: true, stopped: false, detail: '没有 Node.js 原生调度器在运行' };
+    return { ok: true, stopped: false, detail: '没有脚本值守在运行' };
   }
   if (!status.running && !status.pid_alive) {
     try {
@@ -295,7 +295,7 @@ function stopDetached(options = {}) {
         writeJson(statePath, st);
       }
     } catch (_) { /* best effort */ }
-    return { ok: true, stopped: false, detail: 'Node.js 原生调度器未运行' };
+    return { ok: true, stopped: false, detail: '脚本值守未运行' };
   }
   try {
     process.kill(status.pid, 'SIGTERM');
@@ -305,7 +305,7 @@ function stopDetached(options = {}) {
     }
   }
   const exited = waitUntil(() => !pidAlive(status.pid), options.timeoutMs ?? 5000, options.stepMs ?? 100);
-  if (!exited) return { ok: false, error: `调度器 PID ${status.pid} 仍在运行` };
+  if (!exited) return { ok: false, error: `脚本值守 PID ${status.pid} 仍在运行` };
   try {
     const st = readJson(statePath, null);
     if (st && st.type === 'nodejs-native') {
@@ -335,7 +335,7 @@ function parseIntervalSec(argv) {
 function printStatus(options = {}) {
   const st = getStatus(options);
   if (st.running) {
-    console.log(`Node.js 原生调度器：运行中（PID ${st.pid}，每 ${st.interval_sec ?? Math.round((st.interval_ms || 0) / 1000)} 秒）`);
+    console.log(`脚本值守：运行中（PID ${st.pid}，每 ${st.interval_sec ?? Math.round((st.interval_ms || 0) / 1000)} 秒）`);
     console.log(`启动时间：${st.started_at}    心跳：${st.heartbeat}    下次运行：${st.next_run_at || '计算中'}`);
     if (st.last_run) {
       console.log(`上次 tick：${st.last_run.started_at} -> ${st.last_run.finished_at}` +
@@ -346,10 +346,10 @@ function printStatus(options = {}) {
     return 0;
   }
   if (st.legacy_type) {
-    console.log(`Node.js 原生调度器：未运行（检测到旧状态 ${st.legacy_type}，已忽略；启动：node scripts/scheduler.js start）`);
+    console.log(`脚本值守：未运行（检测到旧状态 ${st.legacy_type}，已忽略；启动：node scripts/scheduler.js start）`);
     return 1;
   }
-  console.log('Node.js 原生调度器：未运行（启动：node scripts/scheduler.js start）');
+  console.log('脚本值守：未运行（启动：node scripts/scheduler.js start）');
   return 1;
 }
 
@@ -368,12 +368,12 @@ async function main(argv = process.argv.slice(2)) {
   if (cmd === 'start') {
     const r = startDetached({ intervalMs });
     if (!r.ok) {
-      console.error(`启动 Node.js 原生调度器失败：${r.error}`);
+      console.error(`启动脚本值守失败：${r.error}`);
       return 1;
     }
     console.log(r.already
-      ? `Node.js 原生调度器已在运行（PID ${r.pid}）`
-      : `已启动 Node.js 原生调度器（PID ${r.pid}，每 ${intervalSec} 秒执行 tick，立即跑第一轮）`);
+      ? `脚本值守已在运行（PID ${r.pid}）`
+      : `已启动脚本值守（PID ${r.pid}，每 ${intervalSec} 秒执行一次，立即检查首轮）`);
     if (!r.already) printStatus();
     return 0;
   }
@@ -385,7 +385,7 @@ async function main(argv = process.argv.slice(2)) {
     try {
       await sched.start();
     } catch (e) {
-      console.error(`Node.js 原生调度器启动失败：${e && e.message ? e.message : e}`);
+      console.error(`脚本值守启动失败：${e && e.message ? e.message : e}`);
       return 1;
     }
     return 0;
@@ -393,12 +393,12 @@ async function main(argv = process.argv.slice(2)) {
   if (cmd === 'stop') {
     const r = stopDetached();
     if (!r.ok) {
-      console.error(`停止 Node.js 原生调度器失败：${r.error}`);
+      console.error(`停止脚本值守失败：${r.error}`);
       return 1;
     }
     console.log(r.stopped
-      ? `已停止 Node.js 原生调度器（PID ${r.pid}）`
-      : r.detail || 'Node.js 原生调度器未运行');
+      ? `已停止脚本值守（PID ${r.pid}）`
+      : r.detail || '脚本值守未运行');
     return 0;
   }
   if (cmd === 'status') return printStatus();

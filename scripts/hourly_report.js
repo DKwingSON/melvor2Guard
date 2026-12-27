@@ -158,10 +158,10 @@ function buildContext() {
     problem('failure', `存在失败记录：${fail.playbook} x${fail.count}（${fail.reason}）`);
   }
   if (statusAge === null) {
-    problem('status_missing', '找不到 state/status.json 或缺少 updated 时间，最近可能没有执行 tick');
+    problem('status_missing', '找不到 state/status.json 或缺少 updated 时间，脚本值守可能未运行或最近没有检查');
   } else if (statusAge > H.STATUS_STALE_MINUTES) {
     problem('status_stale', `最近一次 tick 状态更新于 ${statusUpdated}，距今 ${statusAge} 分钟` +
-      `（>${H.STATUS_STALE_MINUTES}），最近可能没有执行 tick`);
+      `（>${H.STATUS_STALE_MINUTES}），脚本值守可能未运行或最近没有检查`);
   }
 
   const entries = historyEntries();
