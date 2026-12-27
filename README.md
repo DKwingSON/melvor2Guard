@@ -59,15 +59,17 @@ node scripts/scheduler.js start       # 启动每 60 秒自动 tick 的后台调
 
 | Skill | 职责 |
 |---|---|
-| [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询进度与状态 |
-| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时巡检并保存汇报 |
-| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改完整目标 |
-| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停 Node.js 原生调度器、清理 guard 目标 |
-| [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时真实执行 tick/playbook/截图 |
-| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与排障 |
-| [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/UI 校准与回归 |
-| [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网数据同步与 Ranged 选怪评估 |
-| [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定训练目标，只读计算当前最优动作/怪物与下一个进阶阈值 |
+| [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询当前状态与进度（不保存汇报） |
+| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 巡检并按四字段模板保存汇报 |
+| [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空 guard 目标（不启停调度器） |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看 Node.js 原生调度器 |
+| [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时执行单轮真实 tick/playbook/截图 |
+| [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 只读预演与异常排障 |
+| [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/配置/代码维护与离线回归 |
+| [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网游戏数据、配方与技能动作表同步 |
+| [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定目标计算当前最优动作/怪物与唯一的下一个进阶阈值 |
+
+分工边界：status 只做实时状态问答；report 只做巡检并保存汇报；troubleshoot 只做只读排障与预演；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理 Node.js 调度器进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
 
 ## 文档导航
 
