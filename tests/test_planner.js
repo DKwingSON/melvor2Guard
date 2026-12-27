@@ -374,6 +374,48 @@ function test_supply_fallback() {
   assert.ok(d.mode === 'idle_action' && d.action.playbook === 'stop_fletching', JSON.stringify(d));
 }
 
+function test_thieving_plan_trains_and_falls_back_to_maple() {
+  const goals = {
+    target: 'Thieving', target_level: 60, start_level: 41, start_xp: 41511.81,
+    fallback: { type: 'playbook', playbook: 'cut_MapleLog', label: '砍枫树' },
+    interrupt_unrelated: false,
+  };
+  let st = baseState();
+  st.skills.Thieving = { level: 41, xp: 41511.81 };
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'train_Thieving_Herbalist',
+    JSON.stringify(d));
+  assert.equal(d.goal.target, 'Thieving');
+  assert.equal(d.goal.target_level, 60);
+
+  st.active = { entity: 'Thieving', action: 'Herbalist' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'busy_ok' && d.message.includes('正在训练目标技能'), JSON.stringify(d));
+
+  // Low cooked food but raw food available → cook first (no hand-written raw in plans).
+  st = baseState({ bank: { Perch: 0 } });
+  st.skills.Thieving = { level: 41, xp: 41511.81 };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cook_Perch', JSON.stringify(d));
+
+  // Target reached while still pickpocketing → stop first, then run the Maple fallback.
+  st = baseState();
+  st.skills.Thieving = { level: 60, xp: 2.0 };
+  st.active = { entity: 'Thieving', action: 'Herbalist' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'stop_thieving', JSON.stringify(d));
+  assert.equal(d.pending.playbook, 'cut_MapleLog');
+
+  st.active = { entity: '', action: '' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'cut_MapleLog', JSON.stringify(d));
+  assert.equal(d.goal.stage, 'playbook');
+
+  st.active = { entity: 'Woodcutting', action: 'Maple Tree' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'busy_ok' && d.message.includes('保底任务执行中'), JSON.stringify(d));
+}
+
 function test_legacy_goal_still_trains_without_level() {
   const st = baseState();
   st.skills.Ranged = { level: 60, xp: 2.0 };
@@ -1035,6 +1077,7 @@ const TESTS = {
   test_supply_fallback,
   test_target_level_stops_running_training,
   test_target_level_switches_to_playbook_fallback,
+  test_thieving_plan_trains_and_falls_back_to_maple,
   test_tick_catches_action_exception_and_persists_error_state,
   test_tick_outer_exception_updates_status_and_releases_lock,
 };
