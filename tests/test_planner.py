@@ -1,8 +1,9 @@
 """Offline decision tests for planner.decide (no game/save access needed).
 
 Run: python tests/test_planner.py
-Asserts the recursive supply graph (ensure/needs), busy handling and the
-"never blocked when idle with a configured chain" invariant.
+Asserts the recursive supply graph (needs derived from official recipes),
+busy handling and the "never blocked when idle with a configured chain"
+invariant.
 """
 import copy
 import os
@@ -12,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import planner  # noqa: E402
+import recipe_data  # noqa: E402
 
 GOALS = {'target': 'Ranged', 'interrupt_unrelated': True}
 PLANS = planner.load_plans()
@@ -53,9 +55,8 @@ def test_plan_integrity():
     for tname, t in PLANS['skills'].items():
         for r in t.get('supplies', []):
             rid = r['id']
-            for dep in r.get('needs', []):
-                assert any(x['id'] == dep for x in t['supplies']), \
-                    '%s/%s needs unknown rule %s' % (tname, rid, dep)
+            assert 'needs' not in r, \
+                '%s/%s still has a hand-written needs list; it must come from official recipes' % (tname, rid)
             if r.get('playbook'):
                 assert r['playbook'] in PBS, '%s/%s missing playbook %s' % (tname, rid, r['playbook'])
             if r.get('stop_playbook'):
@@ -65,6 +66,7 @@ def test_plan_integrity():
                     for k in ('cook', 'fish'):
                         if rec.get(k):
                             assert rec[k] in PBS, 'food %s missing %s' % (food, rec[k])
+                    assert 'raw' not in rec, 'food %s raw ingredient must come from the official recipe' % food
     tr = PLANS['skills']['Ranged']['train']
     assert tr['playbook'] == 'train_Ranged_auto', 'train must use data-driven playbook'
     assert not tr.get('tiers'), 'hardcoded monster tiers must be removed'
@@ -103,6 +105,41 @@ def test_idle_chain_never_blocked():
         mode, pb = action_of(st)
         assert mode == 'idle_action', (kw, mode, pb)
         assert pb == expected, 'expected %s got %s (%s)' % (expected, pb, mode)
+
+
+def test_official_recipe_dependencies():
+    # The graph comes from the synced official calculator tables, not plans.json.
+    recipes = recipe_data.load_recipes()
+    assert recipes, 'scripts/game_data/recipes.json is missing recipes'
+    idx = recipe_data.index_by_output(recipes)
+    assert [(i['item'], i['quantity']) for i in idx['CopperArrows']['ingredients']] == [
+        ('CopperArrowtips', 4), ('HeadlessArrows', 4)], idx['CopperArrows']
+    assert [(i['item'], i['quantity']) for i in idx['NormalBow']['ingredients']] == [
+        ('NormalLog', 2), ('Bowstring', 1)], idx['NormalBow']
+
+    d = decide(base_state())
+    needs = {s['id']: s['needs'] for s in d['supplies']}
+    assert needs['arrows'] == ['copper_arrowtips', 'headless_arrows'], needs['arrows']
+    assert needs['headless_arrows'] == ['arrow_shafts', 'feathers'], needs['headless_arrows']
+    assert needs['arrow_shafts'] == ['normal_logs'], needs['arrow_shafts']
+    assert needs['feathers'] == [], needs['feathers']
+    assert needs['normal_logs'] == [], needs['normal_logs']
+    assert needs['copper_arrowtips'] == ['copper_bar'], needs['copper_arrowtips']
+    assert needs['copper_bar'] == ['copper_ore'], needs['copper_bar']
+    assert needs['copper_ore'] == [], needs['copper_ore']
+    # Bowstring has no supply rule in the plan; only covered ingredients link.
+    assert needs['bow'] == ['normal_logs'], needs['bow']
+    food = next(s for s in d['supplies'] if s['id'] == 'food')
+    assert food['raw'] == 'RawPerch', food  # derived from official Cooking recipe
+
+    # Every derived edge must point to a real rule of the same skill.
+    for tname, t in PLANS['skills'].items():
+        rules = t.get('supplies', [])
+        ids = {r['id'] for r in rules}
+        derived = recipe_data.derive_supply_needs(rules, recipes)
+        for rid, deps in derived.items():
+            for dep in deps:
+                assert dep in ids, '%s/%s derived unknown dependency %s' % (tname, rid, dep)
 
 
 def test_busy_supply_actions():

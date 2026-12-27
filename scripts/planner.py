@@ -24,6 +24,8 @@ Evaluation:
 import json
 import os
 
+import recipe_data
+
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(SKILL_DIR, 'data')
 STATE_DIR = os.path.join(SKILL_DIR, 'state')
@@ -79,29 +81,40 @@ def stock_of(state, items, include_equipment=False):
     return total
 
 
-def eval_food_rule(state, r):
-    """Evaluate a kind=food rule against the current combat-food slot."""
+def eval_food_rule(state, r, cooking_recipes=None):
+    """Evaluate a kind=food rule against the current combat-food slot.
+
+    The raw ingredient is derived from the official cooking recipe
+    (`cooking_recipes`: output item id -> recipe), never stored in plans.json.
+    """
     food = state.get('food') or {}
     current = food.get('default') or ''
     bank = state.get('bank') or {}
     recipes = r.get('recipes') or {}
     rec = recipes.get(current) if current else None
+    cook_recipe = (cooking_recipes or {}).get(current) if current else None
+    raw = next((ing.get('item') for ing in (cook_recipe or {}).get('ingredients') or []
+                if ing.get('item')), None)
     need = int(r.get('min', 0))
     raw_min = int(r.get('raw_min', 0))
     info = {
         'current': current, 'have': bank.get(current, 0) if current else 0,
-        'need': need, 'raw': (rec or {}).get('raw'), 'raw_have': 0, 'raw_min': raw_min,
+        'need': need, 'raw': raw, 'raw_have': 0, 'raw_min': raw_min,
         'cook_playbook': (rec or {}).get('cook'), 'fish_playbook': (rec or {}).get('fish'),
         'food_error': None,
     }
-    if rec and rec.get('raw'):
-        info['raw_have'] = bank.get(rec['raw'], 0)
+    if raw:
+        info['raw_have'] = bank.get(raw, 0)
     if not current:
         info['food_error'] = '存档里读不到战斗食物槽（Food），无法自动判断食物'
         info['ok'] = False
         return info
     if not rec:
-        info['food_error'] = ('当前战斗食物是 %s，但 plans 的 recipes 没配置它（可配 raw/cook/fish）' % current)
+        info['food_error'] = ('当前战斗食物是 %s，但 plans 的 recipes 没配置它（可配 cook/fish）' % current)
+        info['ok'] = False
+        return info
+    if not raw:
+        info['food_error'] = ('当前战斗食物是 %s，但官网数据里找不到它的烹饪配方/原料' % current)
         info['ok'] = False
         return info
     deficit = info['have'] < need
@@ -128,10 +141,12 @@ def _rule_matches(rule, entity, action):
     return False
 
 
-def decide(state, goals, plans, ui_map=None, preferred_monster=None):
+def decide(state, goals, plans, ui_map=None, preferred_monster=None, recipes=None):
     ui_map = ui_map or load_ui_map()
     pbs = ui_map.get('playbooks', {})
     g = goals or {}
+    recipes = recipes if recipes is not None else recipe_data.load_recipes()
+    cooking_recipes = recipe_data.index_by_output(recipes, skill='cooking')
     target = g.get('target') or next((t for t in (g.get('targets') or []) if t), '')
     targets = [target] if target else []
     res = {'mode': '', 'target': target, 'targets': targets, 'supplies': [], 'pending': None,
@@ -173,11 +188,10 @@ def decide(state, goals, plans, ui_map=None, preferred_monster=None):
                 'entity_match': r.get('entity_match', []),
                 'stop_playbook': r.get('stop_playbook') or 'stop_craft',
                 'stop_when_met': r.get('stop_when_met', True),
-                'needs': list(r.get('needs') or []),
                 'note': r.get('note', ''),
             }
             if rule['kind'] == 'food':
-                rule.update(eval_food_rule(state, r))
+                rule.update(eval_food_rule(state, r, cooking_recipes))
                 rule['cook_stop'] = r.get('cook_stop') or 'stop_cook'
                 rule['fish_stop'] = r.get('fish_stop') or 'stop_fish'
             else:
@@ -194,10 +208,17 @@ def decide(state, goals, plans, ui_map=None, preferred_monster=None):
             continue
         seen.add(r['id'])
         uniq.append(r)
+    # Dependencies are derived from the official recipe graph, never read
+    # from plans.json. An ingredient with no rule (e.g. Bowstring) is treated
+    # as externally stocked, like a raw resource.
+    needs_by_rule = recipe_data.derive_supply_needs(uniq, recipes)
+    for r in uniq:
+        r['needs'] = needs_by_rule.get(r['id'], [])
     res['supplies'] = []
     for r in uniq:
         item = {'id': r['id'], 'label': r['label'], 'have': r['have'],
-                'need': r['need'], 'ok': r['ok'], 'target': r['target'], 'kind': r['kind']}
+                'need': r['need'], 'ok': r['ok'], 'target': r['target'], 'kind': r['kind'],
+                'needs': list(r['needs'])}
         if r['kind'] == 'food':
             item.update({'food': r.get('current'), 'raw': r.get('raw'),
                          'raw_have': r.get('raw_have', 0), 'raw_min': r.get('raw_min', 0)})
@@ -274,11 +295,13 @@ def decide(state, goals, plans, ui_map=None, preferred_monster=None):
                                         r.get('note') or '需要补充 plan/playbook')})
 
     def ensure(r, seen=()):
-        """Recursive production graph: satisfy r's `needs` first, then r itself.
+        """Recursive production graph: satisfy r's derived deps first, then r.
 
-        A rule's `needs` lists other supply rule ids (inputs). E.g.
-        CopperArrows <- HeadlessArrows <- ArrowShaft <- NormalLog(woodcutting),
-        CopperArrowtips <- CopperBar <- CopperOre(mining), feathers <- Giant Chicken.
+        `needs` is computed by recipe_data.derive_supply_needs from the official
+        recipes: CopperArrows -> CopperArrowtips + HeadlessArrows, HeadlessArrows
+        -> ArrowShaft + Feathers, Smithing CopperArrowtips -> CopperBar ->
+        CopperOre, etc. Only ingredients covered by another supply rule become
+        edges.
         Returns ('supply', payload) for the first missing step, ('blocked', ...)
         only for impossible config, or (None, None) if rule is already satisfied.
         """

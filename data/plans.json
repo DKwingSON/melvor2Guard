@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-skill plans. supplies are evaluated top-down; the first unsatisfied rule drives the next action, and each rule may list `needs` (other rule ids = production inputs) that are satisfied recursively first (planner.ensure): e.g. CopperArrows <- HeadlessArrows <- ArrowShaft <- NormalLog(cut_NormalLog) / CopperArrowtips <- CopperBar <- CopperOre(mine_CopperOre), feathers <- hunt_Feathers. train is the end goal. Edit/extend together with data/ui_map.json playbooks. Item IDs are save bank IDs (MelvorBase: stripped).",
+  "_comment": "Per-skill plans. supplies are evaluated top-down; the first unsatisfied rule drives the next action. Production inputs are NOT stored here: planner.ensure derives them at runtime from the official synced recipes (scripts/game_data/recipes.json, costItems/provides of the crafting calculators), e.g. CopperArrows <- CopperArrowtips + HeadlessArrows, HeadlessArrows <- ArrowShaft + Feathers, ArrowShaft <- NormalLog, CopperArrowtips <- CopperBar <- CopperOre. Feathers/NormalLog/CopperOre are leaves (combat drop / woodcutting / mining). The food raw item is derived from the official cooking recipe. train is the end goal. Edit/extend together with data/ui_map.json playbooks. Item IDs are save bank IDs (MelvorBase: stripped).",
   "skills": {
     "Ranged": {
       "label": "远程",
@@ -18,7 +18,7 @@
         "equip_item": "CopperArrows",
         "equip_playbook": "equip_ammo",
         "flee_playbook": "flee_combat",
-        "note": "箭袋（Equipment.Ammo）数量低于 min：战斗中先逃离，空闲时从银行装 CopperArrows 入弹药槽（装备至：弹药 → 全部）；银行没铜箭时按 arrows 规则的 needs 链自动采矿→熔锭→箭头→箭杆(伐木)→无头箭(羽毛)→铜箭（永不阻塞）。"
+        "note": "箭袋（Equipment.Ammo）数量低于 min：战斗中先逃离，空闲时从银行装 CopperArrows 入弹药槽（装备至：弹药 → 全部）；银行没铜箭时按 arrows 规则由官网配方自动派生的依赖链采矿→熔锭→箭头→箭杆(伐木)→无头箭(羽毛)→铜箭（永不阻塞）。"
       },
       "supplies": [
         {
@@ -29,17 +29,14 @@
           "raw_min": 40,
           "recipes": {
             "Perch": {
-              "raw": "RawPerch",
               "cook": "cook_Perch",
               "fish": "fish_Perch"
             },
             "Mackerel": {
-              "raw": "RawMackerel",
               "cook": "cook_Mackerel",
               "fish": "fish_Mackerel"
             },
             "Beef": {
-              "raw": "RawBeef",
               "cook": "cook_Beef"
             }
           },
@@ -70,10 +67,6 @@
             "Copper Arrows"
           ],
           "stop_playbook": "stop_fletching",
-          "needs": [
-            "headless_arrows",
-            "copper_arrowtips"
-          ],
           "note": "只认 CopperArrows（含箭袋）；少于 300 时常驻自动：先补齐无头箭与铜制箭头再合成铜箭。"
         },
         {
@@ -88,10 +81,6 @@
             "Headless Arrow"
           ],
           "stop_playbook": "stop_fletching",
-          "needs": [
-            "arrow_shafts",
-            "feathers"
-          ],
           "note": "箭杆+羽毛→无头箭"
         },
         {
@@ -120,9 +109,6 @@
             "Arrow Shaft"
           ],
           "stop_playbook": "stop_fletching",
-          "needs": [
-            "normal_logs"
-          ],
           "note": "1 普通原木→21 箭杆"
         },
         {
@@ -151,9 +137,6 @@
             "Copper Arrowtip"
           ],
           "stop_playbook": "stop_smithing",
-          "needs": [
-            "copper_bar"
-          ],
           "note": "1 铜锭→10 铜制箭头，2.00s"
         },
         {
@@ -168,9 +151,6 @@
             "Copper Bar"
           ],
           "stop_playbook": "stop_smithing",
-          "needs": [
-            "copper_ore"
-          ],
           "note": "铜矿石→铜锭，2.50s/块"
         },
         {
@@ -207,9 +187,6 @@
             "Normal Bow"
           ],
           "stop_playbook": "stop_fletching",
-          "needs": [
-            "normal_logs"
-          ],
           "note": "普通弓 = 2 普通原木 + 1 弓弦（银行现有 132 弓弦）；已装备/在库即算满足，缺了自动造。"
         }
       ]
@@ -238,9 +215,6 @@
             "Arrow Shaft"
           ],
           "stop_playbook": "stop_fletching",
-          "needs": [
-            "normal_logs"
-          ],
           "note": "1 普通原木→21 箭杆"
         },
         {

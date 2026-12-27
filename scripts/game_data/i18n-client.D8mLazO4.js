@@ -1,0 +1,1 @@
+var e=e=>typeof window>`u`?e:window.__tr?.(e)??e,t=(t,n)=>t.toLowerCase().includes(n)||e(t).toLowerCase().includes(n),n=/^\/zh(?:-tw)?(?=\/)/,r=()=>n.exec(location.pathname)?.[0]??``,i=()=>location.pathname.replace(n,``);export{e as i,t as n,i as r,r as t};

@@ -64,7 +64,7 @@
 - 箭矢靠 Fletching 消耗 铜制箭头 + 无头箭 制作；铜制箭矢要求 Ranged 10（已满足）。箭头靠 Smithing 铜锭→铜制箭头。**注意合成配方是 4 铜制箭头 + 4 无头箭 → 5 铜制箭矢**（不是 1:1）。
 - **飞羽来源（原以为只能手动）**：腐化农田→巨型鸡 lv7（50 血）：50% 掉 40–70 羽毛（另掉生鸡肉等）。用远程打实测 20 秒 +113 羽毛 / 消耗 4 箭（≈ 5.6 羽毛/箭，净赚巨大）；`hunt_Feathers` playbook 自动来回。其他来源：狩猎野鸡（需陷阱）、牧场养鸡（4 羽毛/小时/只）。
 - **原木/铜矿来源**：普通树 Normal Tree → NormalLog（1 原木→21 箭杆；2 原木+1 弓弦→普通弓）；铜矿石 → CopperOre（→铜锭→铜制箭头）。银行现有库存足够起步（NormalLog 1196、CopperOre 9126、CopperBar 4449、Bowstring 132）。
-- 生产链（`plans.json` needs）：CopperArrows ← HeadlessArrows ← ArrowShaft ← NormalLog(伐木) + Feathers(打巨型鸡)；CopperArrowtips ← CopperBar ← CopperOre(采矿)；NormalBow ← NormalLog。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
+- 生产链（由官网配方自动推导，`plans.json` 不再写 needs）：CopperArrows ← CopperArrowtips×4 + HeadlessArrows×4；CopperArrowtips ← CopperBar ← CopperOre(采矿)；HeadlessArrows ← ArrowShaft + Feathers（ArrowShaft ← NormalLog 伐木；Feathers 打巨型鸡）；NormalBow ← NormalLog×2 + Bowstring。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
 - 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
 - **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.py` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.py` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.py` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
 - **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。

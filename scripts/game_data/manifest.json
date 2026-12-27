@@ -3,18 +3,33 @@
   "build": "27559172",
   "entry": "combat-simulator.astro_astro_type_script_index_0_lang.FYxGJr9e.js",
   "combat_module": "combat.D5dKkpQm.js",
+  "recipes": "recipes.json",
+  "recipe_skills": [
+    "farming",
+    "firemaking",
+    "cooking",
+    "smithing",
+    "crafting",
+    "fletching",
+    "runecrafting",
+    "beastcrafting",
+    "herblore"
+  ],
   "files": [
+    "account-client.DvPL4VOk.js",
     "combat-simulator.astro_astro_type_script_index_0_lang.FYxGJr9e.js",
     "combat.D5dKkpQm.js",
+    "i18n-client.D8mLazO4.js",
     "meta.DiKFU83Y.js",
+    "meta.Dx8oMb_c.js",
     "moneymaking.aJgYOijS.js",
     "prayers.Dnvi7ro1.js",
     "rolldown-runtime.DK3Fl9T5.js",
-    "save.Ct2_5zv1.js",
+    "settings-sync.BooWfQ4y.js",
+    "shortlink.cwMusNqW.js",
     "skill-rates.i7_ZvdLi.js",
     "xp-table.Dg7n3ee8.js",
     "xp.C5PUmWD9.js"
   ],
-  "synced_at": "2026-12-27 21:14:37",
-  "note": "seed from verified upstream bundle build 27559172"
+  "synced_at": "2026-12-27 21:37:51"
 }
