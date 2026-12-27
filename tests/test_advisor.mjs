@@ -104,6 +104,35 @@ function test_next_threshold_never_lists_more_than_one() {
   if (r.next_threshold) assert.ok(!Array.isArray(r.next_threshold));
 }
 
+function test_thieving_uses_expected_xp_per_hour_and_current_stealth() {
+  const st = {
+    alive: true,
+    skills: { Thieving: { level: 42 } },
+    toolbelts: {
+      Thieving: { Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing' },
+    },
+  };
+  const r = analyze('Thieving', { state: st });
+  assert.equal(r.supported, true);
+  assert.equal(r.category, 'skilling');
+  assert.equal(r.metric, 'xp_per_hour');
+  assert.equal(r.metric_basis, 'official_target_stats_and_current_stealth');
+  assert.equal(r.level, 42);
+  assert.equal(r.stealth, 82);
+  assert.ok(r.current_best && r.current_best.xp_per_hour > 0);
+  assert.equal(r.current_best.metric, r.current_best.xp_per_hour);
+  assert.ok(r.current_best.level_required <= 42);
+  assert.ok(r.current_best.expected_attempt_ms > r.current_best.base_interval_ms - 1e-6);
+  assert.ok(r.guard_best);
+  assert.equal(r.guard_best.id, 'Herbalist');
+  assert.equal(r.guard_best.ui_calibrated, true);
+  // The pure official optimum may be uncalibrated; the guard offers what it
+  // can safely click without claiming that it is the official optimum.
+  assert.notEqual(r.current_best.id, 'Farmer');
+  assert.ok(r.notes[0].includes('隐匿 82'));
+  if (r.next_threshold) assert.ok(r.next_threshold.level > 42);
+}
+
 const TESTS = {
   test_farming_uses_xp_per_action,
   test_ranching_uses_xp_per_action_and_no_materials,
@@ -111,6 +140,7 @@ const TESTS = {
   test_chinese_alias_resolves_to_same_skill,
   test_unsupported_and_unknown_skills,
   test_next_threshold_never_lists_more_than_one,
+  test_thieving_uses_expected_xp_per_hour_and_current_stealth,
 };
 
 let failed = 0;

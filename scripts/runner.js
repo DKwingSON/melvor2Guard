@@ -178,7 +178,6 @@ function maybeRecordUiTemplate(pb, after, pre, ok, options = {}) {
     source: {
       skill: pb.ui_template.skill,
       action: pb.ui_template.action,
-      playbook: pb.ui_template.action,
     },
     root,
     confidence: 1,

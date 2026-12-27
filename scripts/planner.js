@@ -1124,7 +1124,10 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   // generic: no NPC/action preference is configured here.
   if (trainReady && trainInfo && !trainInfo.item && !trainInfo.action_id && entity && action) {
     const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
-    if (names.has(entity)) {
+    const meta = pbs[trainInfo.playbook];
+    const selectableSkill = meta && meta.handler !== 'combat' && trainInfo.playbook !== 'ranged' &&
+      meta.actions;
+    if (names.has(entity) && selectableSkill) {
       let expectedPb = null;
       try {
         expectedPb = skillPlaybooks.resolve(

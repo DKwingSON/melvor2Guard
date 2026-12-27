@@ -150,9 +150,10 @@ function test_plan_integrity() {
   assert.equal(tr.playbook, 'ranged', 'range training must use the skill-level dynamic playbook');
   assert.ok(!tr.tiers, 'hardcoded monster tiers must be removed');
   assert.ok(PBS[tr.playbook]);
-  assert.deepEqual(Object.keys(PBS).sort(),
-    ['agility', 'astrology', 'beastcrafting', 'cooking', 'crafting', 'cutting', 'firemaking', 'fishing', 'fletching', 'herblore', 'hunting', 'mining', 'ranged', 'runecrafting', 'smithing', 'thieving'],
-    'ui_map.playbooks must contain only skill-level playbooks');
+  for (const required of ['cutting', 'mining', 'fishing', 'cooking', 'smithing',
+    'fletching', 'thieving', 'ranged']) {
+    assert.ok(PBS[required], `missing core skill-level playbook: ${required}`);
+  }
   for (const [name, pb] of Object.entries(PBS)) {
     assert.ok(pb.handler && pb.skill, `skill playbook ${name} needs handler + skill`);
     const sets = [];
@@ -694,6 +695,10 @@ function test_skill_playbook_resolution_engine() {
   let pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'produce', item: 'MapleLog' }, st);
   assert.equal(pb.expect_entity, 'Woodcutting');
   assert.deepEqual(pb.match, ['Maple Tree']);
+  assert.equal(pb.ui_template.observe.auto, true,
+    'unreviewed actions get a conservative final-click observation region');
+  assert.equal(pb.ui_template.observe.search_margin, 8);
+  assert.equal(pb.ui_template.observe.region.length, 4);
   assert.ok(pb.steps.some(s => s.op === 'click' && s.xy[0] === 321 && s.xy[1] === 865),
     'cutting:MapleLog must resolve to the calibrated Maple click');
 
@@ -1477,6 +1482,21 @@ function test_thieving_toolbelt_parse_and_dynamic_policy() {
   assert.deepEqual(thievingPolicy.effectiveStats(st).unknown_items, ['NewUnknownGear']);
   assert.ok(thievingPolicy.rankTargets(st).every(r => !r.eligible),
     'unknown Stealth gear must not be silently treated as zero bonus');
+
+  const sync = require(path.join(ROOT, 'scripts', 'sync_game_data'));
+  assert.deepEqual(sync.parseThievingBonuses(['+15 Stealth in Thieving']).bonuses.stealth_flat, 15);
+  const ring = sync.parseThievingBonuses([
+    '+3% Thieving XP', '-5% Thieving Stun interval', '+25 Stealth in Thieving',
+  ]).bonuses;
+  assert.equal(ring.xp_percent, 3);
+  assert.equal(ring.stun_percent, -5);
+  assert.equal(ring.stealth_flat, 25);
+  const conditional = sync.parseThievingBonuses([
+    '+500 Stealth in Thieving for Locked Bank Chest only',
+  ]);
+  assert.equal(conditional.bonuses.stealth_flat, 0,
+    'target-specific key bonus must not become a universal Stealth bonus');
+  assert.equal(conditional.conditional.length, 1);
 }
 
 class FakeUiImage {

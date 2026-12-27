@@ -58,6 +58,24 @@ function stopPlaybook(meta, name, state = null) {
   };
 }
 
+function inferObserve(steps) {
+  // Generic control region around the final click. Entry-specific `observe`
+  // wins when calibration wants a larger/name-bearing region.
+  let click = null;
+  for (let i = (steps || []).length - 1; i >= 0; i--) {
+    if (steps[i] && steps[i].op === 'click' && Array.isArray(steps[i].xy)) {
+      click = steps[i].xy;
+      break;
+    }
+  }
+  if (!click) return null;
+  if (!Number.isFinite(Number(click[0])) || !Number.isFinite(Number(click[1]))) return null;
+  const w = 180, h = 60;
+  const x = Math.max(0, Math.min(1920 - w, Math.round(Number(click[0]) - w / 2)));
+  const y = Math.max(0, Math.min(1080 - h, Math.round(Number(click[1]) - h / 2)));
+  return { region: [x, y, w, h], search_margin: 8, min_score: 0.95, auto: true };
+}
+
 function concreteFromEntry(meta, name, key, entry, choice = null) {
   if (!entry || !Array.isArray(entry.steps) || !entry.steps.length) {
     throw new Error(`${name} 的动作模板 ${key} 缺少 steps`);
@@ -75,11 +93,13 @@ function concreteFromEntry(meta, name, key, entry, choice = null) {
     out.source.stealth = choice.stealth ?? null;
     out.source.selection = choice;
   }
-  if (entry.observe && typeof entry.observe === 'object') {
+  const observe = entry.observe && typeof entry.observe === 'object'
+    ? entry.observe : inferObserve(entry.steps);
+  if (observe) {
     out.ui_template = {
       skill: meta.skill || '',
       action: key,
-      observe: entry.observe,
+      observe,
     };
   }
   return out;

@@ -26,11 +26,13 @@ const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const core = require('./core');
 const recommendMonster = require('./recommend_monster');
+const thievingPolicy = require('./thieving_policy');
 const { nowStr } = require('./util');
 const MAX_LEVEL = require('./planner').SKILL_LEVEL_CAP || 99;
 const { evaluateMonsters } = await import('./choose_monster.mjs');
 
 const ACTIONS_PATH = path.join(HERE, 'game_data', 'skill_actions.json');
+const THIEVING_UI_PATH = path.join(HERE, '..', 'data', 'ui_map.json');
 const COMBAT_SKILLS = new Set(['Attack', 'Strength', 'Defence', 'Hitpoints', 'Ranged', 'Magic']);
 let actionDocCache = null;
 
@@ -83,8 +85,98 @@ function cmpAction(a, b) {
     String(a.id).localeCompare(String(b.id));
 }
 
+function thievingAction(row) {
+  return {
+    ...row,
+    id: row.id,
+    name: row.name_zh || row.name || row.id,
+    level: row.level_required,
+    action_ms: row.expected_attempt_ms,
+    xp: row.xp_per_success,
+    product: null,
+    ingredients: [],
+    materials_ok: true,
+    missing: [],
+    metric: row.xp_per_hour,
+    metric_unit: 'xp_per_hour',
+  };
+}
+
+/**
+ * Thieving is duration-less in the calculator HTML, but the official
+ * money-making data carries perception/interval/stages and the official
+ * skill-rates module exposes the 2s stun. Combine those with the save's
+ * toolbelt-derived Stealth for expected XP/hour.
+ */
+function analyzeThieving(st) {
+  const level = Number((((st.skills || {}).Thieving) || {}).level ?? 1);
+  let data;
+  let ui;
+  try {
+    data = thievingPolicy.data();
+    ui = JSON.parse(fs.readFileSync(THIEVING_UI_PATH, 'utf8'));
+  } catch (e) {
+    return {
+      skill: 'Thieving', label: core.SKILL_ZH.Thieving || 'Thieving', level,
+      supported: false, category: 'skilling',
+      reason: `缺少官方盗窃目标/装备数据或 UI 校准表：${e.message || e}`,
+    };
+  }
+  const calibrated = new Set(Object.keys((((ui.playbooks || {}).thieving || {}).actions) || {}));
+  const rows = thievingPolicy.rankTargets(st, { calibrated });
+  const stats = thievingPolicy.effectiveStats(st);
+  const best = thievingPolicy.pickBest(rows);
+  const guardBest = thievingPolicy.pickBest(rows.filter(r => r.ui_calibrated));
+  const current = best ? { ...thievingAction(best), ui_calibrated: Boolean(best.ui_calibrated) } : null;
+  const guarded = guardBest
+    ? { ...thievingAction(guardBest), ui_calibrated: Boolean(guardBest.ui_calibrated) } : null;
+  let nextThreshold = null;
+  if (current) {
+    for (let L = level + 1; L <= MAX_LEVEL; L++) {
+      const at = {
+        ...st,
+        skills: { ...(st.skills || {}), Thieving: { ...((st.skills || {}).Thieving || {}), level: L } },
+      };
+      const b = thievingPolicy.pickBest(thievingPolicy.rankTargets(at, { calibrated }));
+      if (b && b.id !== current.id && b.xp_per_hour > current.metric + 1e-9) {
+        nextThreshold = {
+          level: L, action: thievingAction(b), metric: b.xp_per_hour,
+          metric_unit: 'xp_per_hour', gain_percent: pctChange(b.xp_per_hour, current.metric),
+        };
+        break;
+      }
+    }
+  }
+  return {
+    skill: 'Thieving', label: core.SKILL_ZH.Thieving || 'Thieving', level,
+    supported: true, category: 'skilling',
+    metric: 'xp_per_hour', metric_basis: 'official_target_stats_and_current_stealth',
+    current_best: current,
+    guard_best: guarded,
+    stealth: stats.stealth,
+    stealth_source: stats.stealth_source,
+    toolbelt: stats.toolbelt,
+    target_stats: data.formulas,
+    next_threshold: nextThreshold,
+    page: data.source,
+    guide: data.guide_source,
+    source: data.source,
+    build: data.build,
+    synced_at: data.synced_at,
+    notes: [
+      `按官方目标数据（等级、感知、基础间隔、XP、阶段数）和当前隐匿 ${stats.stealth} ` +
+      `（${stats.stealth_source === 'state.thieving.stealth' ? '界面观测值' : '等级 + 工具带'}）` +
+      '计算期望 XP/h；失败按官网公式计入眩晕，工具带的 XP/间隔/眩晕修正已应用。' +
+      '地点干扰等未进入存档的加成需通过 state.thieving 提供，否则未计入。',
+      'next_threshold 只改变 Thieving 等级，其他技能、装备/工具带和地点状态保持不变。',
+      'guard_best 只比较 data/ui_map.json 中已经有动作模板的目标；current_best 是全部官方目标中的效率最高者。',
+    ],
+  };
+}
+
 /** Non-combat skill: official calculator actions sorted by XP/h or XP/action. */
 function analyzeSkilling(skill, st) {
+  if (skill === 'Thieving') return analyzeThieving(st);
   const doc = loadActions();
   const page = (doc.skills || {})[skill];
   const level = Number((((st.skills || {})[skill]) || {}).level ?? 1);
@@ -266,8 +358,11 @@ function analyze(rawSkill, opts = {}) {
 
 function metricText(item, metric) {
   if (metric === 'xp_per_hour') {
-    return `${fmtNum(item.metric)} XP/h（单次 ${fmtNum(item.xp)} XP，` +
-      `${fmtNum((item.action_ms || 0) / 1000)} 秒）`;
+    const success = Number(item.success_chance);
+    const extra = Number.isFinite(success)
+      ? `，成功率 ${fmtNum(success * 100)}%` : '';
+    return `${fmtNum(item.metric)} XP/h（单次期望 ${fmtNum(item.xp)} XP，` +
+      `${fmtNum((item.action_ms || 0) / 1000)} 秒${extra}）`;
   }
   return `${fmtNum(item.metric)} XP/次`;
 }
@@ -313,8 +408,18 @@ function formatResult(res) {
   const timed = res.metric === 'xp_per_hour';
   const basisLabel = timed ? 'XP/h' : 'XP/次';
   const b = res.current_best;
+  const thieving = res.metric_basis === 'official_target_stats_and_current_stealth';
   if (b) {
-    lines.push(`当前最优（${basisLabel}，按等级解锁）：${actionText(b)} — ${metricText(b, res.metric)}`);
+    lines.push(`当前最优（${basisLabel}，${thieving ? '结合当前隐匿与官方目标参数' : '按等级解锁'}）：` +
+      `${actionText(b)} — ${metricText(b, res.metric)}`);
+    if (res.guard_best && res.guard_best.id !== b.id) {
+      lines.push(`值守可自动执行的最优（仅已校准模板）：${actionText(res.guard_best)} — ` +
+        `${metricText(res.guard_best, res.metric)}`);
+    } else if (res.guard_best) {
+      lines.push('值守状态：当前最优已有已校准的动作模板，可直接执行。');
+    } else if (res.skill === 'Thieving') {
+      lines.push('值守状态：当前没有已校准的可用盗窃动作模板。');
+    }
     const aff = res.best_affordable;
     if (!b.ingredients || !b.ingredients.length) {
       lines.push('材料：无需材料');
@@ -332,7 +437,8 @@ function formatResult(res) {
   }
   const n = res.next_threshold;
   if (n) {
-    lines.push(`下一个进阶阈值（${basisLabel}）：Lv${n.level} 解锁 ${actionText(n.action)} — ` +
+    lines.push(`下一个进阶阈值（${basisLabel}）：Lv${n.level} ${thieving ? '起最优切换为' : '解锁'} ` +
+      `${actionText(n.action)} — ` +
       `${metricText(n.action, res.metric)}` +
       `${n.gain_percent !== null && n.gain_percent !== undefined ? `（比当前的最优动作约 +${fmtNum(n.gain_percent)}%）` : ''}`);
   } else {
