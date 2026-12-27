@@ -1116,22 +1116,32 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
   }
 
-  // ---------------- busy: explicit training action differs from the current one
-  // A skill playbook can pin an action (e.g. Thieving → Farmer). The save only
-  // exposes the skill entity, so without this check an old Herbalist action
-  // would look like generic "Thieving training" and never switch.
-  if (trainReady && trainInfo && trainInfo.action_id && entity && action) {
+  // ---------------- busy: dynamically selected training action differs
+  // Auto-selected skill training (no explicit train.item/action_id) resolves
+  // the current best calibrated action from official data + save state. If a
+  // level-up or a state change makes another target better, stop the old
+  // action first and let the next tick start the new one. This is deliberately
+  // generic: no NPC/action preference is configured here.
+  if (trainReady && trainInfo && !trainInfo.item && !trainInfo.action_id && entity && action) {
     const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
     if (names.has(entity)) {
-      const [, expectedMatch] = skillPlaybooks.matchFor(
-        { playbooks: pbs }, trainInfo.playbook,
-        { action_id: trainInfo.action_id, item: trainInfo.item });
-      const expected = Array.isArray(expectedMatch) ? expectedMatch : [];
+      let expectedPb = null;
+      try {
+        expectedPb = skillPlaybooks.resolve(
+          { playbooks: pbs }, trainInfo.playbook,
+          { item: null, action_id: null, intent: 'train' }, state);
+      } catch (e) {
+        expectedPb = null;
+      }
+      const expected = expectedPb && expectedPb.source && expectedPb.source.action
+        ? (expectedPb.match || []) : [];
       if (expected.length && !matchesAction(action, expected) &&
           trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
         const [kind, payload] = pendingStep();
-        const why = `当前训练动作 ${action} 与配置的训练动作 ${trainInfo.action_id} 不一致 → ` +
-          '先停止旧动作，再切换到指定训练动作';
+        const xph = Number(expectedPb.source.xp_per_hour);
+        const xphText = Number.isFinite(xph) ? `（期望 ${Math.round(xph)} XP/h）` : '';
+        const why = `当前动作 ${action} 不是当前数据下的最优已校准目标 ` +
+          `${expectedPb.source.action}${xphText} → 先停止旧动作，再切换到 ${expectedPb.source.action}`;
         const actionObj = {
           type: 'playbook', playbook: trainInfo.stop_playbook,
           intent: 'stop', why,

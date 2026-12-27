@@ -58,17 +58,31 @@ function stopPlaybook(meta, name, state = null) {
   };
 }
 
-function concreteFromEntry(meta, name, key, entry) {
+function concreteFromEntry(meta, name, key, entry, choice = null) {
   if (!entry || !Array.isArray(entry.steps) || !entry.steps.length) {
     throw new Error(`${name} 的动作模板 ${key} 缺少 steps`);
   }
-  return {
+  const out = {
     label: `${meta.label || name}·${entry.label || (entry.item ? `${entry.item}（${key}）` : key)}`,
     expect_entity: meta.expect_entity || meta.skill || '',
     match: entry.match || [],
     steps: entry.steps,
     source: { skill: meta.skill || '', action: key, item: entry.item || null },
   };
+  if (choice) {
+    out.source.xp_per_hour = choice.xp_per_hour ?? null;
+    out.source.success_chance = choice.success_chance ?? null;
+    out.source.stealth = choice.stealth ?? null;
+    out.source.selection = choice;
+  }
+  if (entry.observe && typeof entry.observe === 'object') {
+    out.ui_template = {
+      skill: meta.skill || '',
+      action: key,
+      observe: entry.observe,
+    };
+  }
+  return out;
 }
 
 function findEntryByItem(meta, item) {
@@ -79,12 +93,30 @@ function findEntryByItem(meta, item) {
 }
 
 /**
- * Pick the best calibrated training action from the official skill action
- * table and the current save level. No level threshold is hardcoded here:
- * actions come from scripts/game_data/skill_actions.json (generated data).
+ * Pick the best calibrated training action. Ordinary skills use the official
+ * skill action table + current save level. Thieving additionally uses the
+ * official target parameters and the character's real toolbelt-derived state:
+ * expected XP/hour = success * XP per success / expected attempt time.
+ *
+ * There is no per-NPC preference and no train_exclude flag.
  */
 function selectTrainAction(meta, state) {
   const skill = meta.skill;
+  if (skill === 'Thieving') {
+    const policy = require('./thieving_policy');
+    const calibrated = new Set(Object.keys(meta.actions || {}));
+    const ranking = policy.rankTargets(state, { calibrated })
+      .filter(row => row.ui_calibrated);
+    const best = policy.pickBest(ranking);
+    if (!best) return null;
+    return {
+      key: best.id,
+      entry: meta.actions[best.id],
+      act: best,
+      score: best.xp_per_hour,
+      metrics: { ...best, stealth: policy.effectiveStats(state).stealth },
+    };
+  }
   const official = (skillActions()[skill] || {}).actions || [];
   const level = Math.trunc(Number((((state || {}).skills || {})[skill] || {}).level) || 1);
   const candidates = [];
@@ -93,7 +125,6 @@ function selectTrainAction(meta, state) {
     if (!act) continue;
     if (Number(act.level) > level) continue;
     if (/quest/i.test(String(act.category || ''))) continue;
-    if (entry && entry.train_exclude) continue;
     const xph = Number(act.action_ms) > 0
       ? (Number(act.xp) || 0) / Number(act.action_ms) * 3600000
       : (Number(act.xp) || 0);
@@ -163,7 +194,7 @@ function resolveSkilling(uiMap, name, meta, request, st) {
   }
   const best = selectTrainAction(meta, st);
   if (!best) throw new Error(`${name} 没有当前等级可用且已校准的训练动作`);
-  return concreteFromEntry(meta, name, best.key, best.entry);
+  return concreteFromEntry(meta, name, best.key, best.entry, best.metrics || null);
 }
 
 /**

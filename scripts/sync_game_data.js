@@ -19,6 +19,9 @@ const DATA_DIR = path.join(__dirname, 'game_data');
 const MANIFEST = path.join(DATA_DIR, 'manifest.json');
 const RECIPES = path.join(DATA_DIR, 'recipes.json');
 const SKILL_ACTIONS = path.join(DATA_DIR, 'skill_actions.json');
+const THIEVING = path.join(DATA_DIR, 'thieving.json');
+const MONEY_ZH = BASE + '/zh/money-making/';
+const THIEVING_GUIDE = BASE + '/guides/melvor-idle-2-thieving-guide/';
 
 const RECIPE_SKILLS = ['farming', 'firemaking', 'cooking', 'smithing', 'crafting',
   'fletching', 'runecrafting', 'beastcrafting', 'herblore'];
@@ -81,6 +84,11 @@ function unescapeHtml(s) {
     }
     return body in named ? named[body] : m;
   });
+}
+
+function stripHtml(s) {
+  return unescapeHtml(String(s).replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ').trim();
 }
 
 function rowAttrs(tag) {
@@ -244,6 +252,172 @@ async function buildSkillActions(build) {
   return { source: CALC_ZH, build, synced_at: nowStr(), skills };
 }
 
+/**
+ * Parse the game's tooltip bonus lines into numeric, unconditional modifiers.
+ * Target-specific bonuses (e.g. "+500 Stealth ... for Locked Bank Chest only")
+ * are deliberately kept out of the generic modifiers: applying them to every
+ * pickpocket would be wrong. They remain in `conditional_effects` for future
+ * per-target evaluation.
+ */
+function parseThievingBonuses(lines) {
+  const out = {
+    stealth_flat: 0, stealth_percent: 0,
+    xp_flat: 0, xp_percent: 0,
+    interval_percent: 0, stun_percent: 0, stun_avoid_percent: 0,
+    target_perception_flat: 0, target_perception_percent: 0,
+  };
+  const conditional = [];
+  const unknown = [];
+  for (const raw of lines || []) {
+    const line = String(raw || '').trim();
+    if (!line) continue;
+    if (/\bfor\b.+\bonly\b/i.test(line)) {
+      conditional.push(line);
+      continue;
+    }
+    let m;
+    if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)\s+Stealth in Thieving$/i))) {
+      out.stealth_flat += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+(?:Increased\s+)?Stealth in Thieving$/i))) {
+      out.stealth_percent += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+Thieving XP$/i))) {
+      out.xp_percent += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)\s+Thieving XP$/i))) {
+      out.xp_flat += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+Thieving Interval$/i))) {
+      out.interval_percent += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+Thieving Stun interval$/i))) {
+      out.stun_percent += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+chance to avoid being Stunned in Thieving\b/i))) {
+      out.stun_avoid_percent += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)\s+Thieving Target Perception$/i))) {
+      out.target_perception_flat += Number(m[1]);
+    } else if ((m = line.match(/^([+-]?\d+(?:\.\d+)?)%\s+Thieving Target Perception$/i))) {
+      out.target_perception_percent += Number(m[1]);
+    } else {
+      unknown.push(line);
+    }
+  }
+  return { bonuses: out, conditional, unknown };
+}
+
+/**
+ * Official thieving target parameters + Thieving toolbelt/food bonus lines.
+ * - The money-making page embeds the site's parsed game action arrays under
+ *   <script id="moneymaking-data">. For thieving, index 23 is
+ *   [perception, stages, gpPerSuccess]; index 7 is baseInterval (ms).
+ * - The thieving guide renders the same tooltip bonus lines as the game.
+ * - The stun duration (2000 ms) is read from the official skill-rates module.
+ *
+ * No target list or NPC preference is written in repository code. Both this
+ * file and the policy are generated/derived from the official pages.
+ */
+async function buildThievingData(build, names, skillRatesFile = null) {
+  const html = (await fetchData(MONEY_ZH)).toString('utf8');
+  const m = html.match(/<script id="moneymaking-data" type="application\/json">([\s\S]*?)<\/script>/);
+  if (!m) throw new Error('money-making data block not found');
+  const money = JSON.parse(m[1]);
+  const targets = {};
+  for (const rows of Object.values(money)) {
+    if (!Array.isArray(rows)) continue;
+    for (const e of rows) {
+      if (!Array.isArray(e) || e[2] !== 'thieving' || !e[23]) continue;
+      const id = String(e[0]);
+      const required = (e[24] || []).map(r => ({
+        text: r[0] || '',
+        skill: r[1] ? (CALC_SLUGS.find(([slug]) => slug === r[1]) || [])[1] || null : null,
+        level: Number.isFinite(Number(r[2])) && Number(r[2]) > 0 ? Number(r[2]) : null,
+      })).filter(r => r.text || r.skill || r.level);
+      targets[id] = {
+        id,
+        name: e[1] || id,
+        level: Number(e[3]) || 1,
+        xp: Number(e[4]) || 0,
+        base_interval_ms: Number(e[7]) > 0 ? Number(e[7]) : null,
+        perception: Number(e[23][0]) || 0,
+        stages: Number(e[23][1]) || 1,
+        gp_per_success: Number(e[23][2]) || 0,
+        requirements: required,
+      };
+    }
+  }
+  if (!Object.keys(targets).length) throw new Error('no thieving targets in official money data');
+
+  // Add the official Chinese names / categories already present in the skill
+  // action table (the tables are generated separately by the same sync).
+  try {
+    const sa = JSON.parse(fs.readFileSync(SKILL_ACTIONS, 'utf8'));
+    for (const a of ((sa.skills || {}).Thieving || {}).actions || []) {
+      if (!targets[a.id]) continue;
+      targets[a.id].name_zh = a.product && /[\u3400-\u9fff]/u.test(a.product)
+        ? a.product : (a.name || null);
+      targets[a.id].category = a.category || null;
+    }
+  } catch (e) {
+    // The target parameters are still usable; categories are optional.
+  }
+
+  const guide = (await fetchData(THIEVING_GUIDE)).toString('utf8');
+  const tables = [...guide.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/g)].map(x => x[0]);
+  const table = tables.find(t =>
+    /<th\b[^>]*>\s*Item\s*<\/th>[\s\S]*?<th\b[^>]*>\s*Slot\s*<\/th>[\s\S]*?<th\b[^>]*>\s*Bonus\s*<\/th>/.test(t));
+  if (!table) throw new Error('thieving gear table not found');
+  const gear = {};
+  const unmapped = [];
+  for (const tr of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(x => x[1]);
+    if (cells.length < 4) continue;
+    const name = stripHtml(cells[0].replace(/<a\b[^>]*>([\s\S]*?)<\/a>/g, '$1'));
+    const id = names[name];
+    if (!id) {
+      unmapped.push(name);
+      continue;
+    }
+    const lines = [...cells[3].matchAll(/<div[^>]*>([\s\S]*?)<\/div>/g)]
+      .map(x => stripHtml(x[1])).filter(Boolean);
+    const parsed = parseThievingBonuses(lines);
+    gear[id] = {
+      id, name, slot: stripHtml(cells[1]).replace(/^Thieving\s+/i, ''),
+      needs: stripHtml(cells[2]) || null,
+      effects: lines,
+      bonuses: parsed.bonuses,
+      conditional_effects: parsed.conditional,
+      unknown_effects: parsed.unknown,
+    };
+  }
+  if (unmapped.length) {
+    throw new Error('could not map official thieving gear names: ' + unmapped.join(', '));
+  }
+
+  let stunMs = null;
+  let rateModule = null;
+  const rates = skillRatesFile || fs.readdirSync(DATA_DIR).find(f => f.startsWith('skill-rates.') && f.endsWith('.js'));
+  if (rates) {
+    const src = fs.readFileSync(path.join(DATA_DIR, rates), 'utf8');
+    const sm = src.match(/var g=([0-9.eE+-]+);/);
+    if (sm) stunMs = Number(sm[1]);
+    rateModule = rates;
+  }
+  if (!Number.isFinite(stunMs) || stunMs <= 0) {
+    throw new Error('official thieving stun duration not found in skill-rates module');
+  }
+
+  return {
+    source: MONEY_ZH,
+    guide_source: THIEVING_GUIDE,
+    formula_source: rateModule ? BASE + '/_astro/' + rateModule : null,
+    build,
+    synced_at: nowStr(),
+    formulas: {
+      success: 'min(1, (100 + floor((level + stealth_flat) * (1 + stealth_percent/100))) / (100 + perception))',
+      expected_attempt_ms: 'base_interval_ms + (1 - success) * stun_ms * (1 - stun_avoid_percent/100)',
+      stun_ms: stunMs,
+    },
+    targets,
+    gear,
+  };
+}
+
 async function main(argv = process.argv.slice(2)) {
   const force = argv.includes('--force');
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -269,7 +443,7 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (!force && old.build === build && old.entry === entryFile &&
       fs.existsSync(path.join(DATA_DIR, entryFile)) && fs.existsSync(RECIPES) &&
-      fs.existsSync(SKILL_ACTIONS)) {
+      fs.existsSync(SKILL_ACTIONS) && fs.existsSync(THIEVING)) {
     console.log('up-to-date build', build, entryFile);
     return 0;
   }
@@ -314,6 +488,9 @@ async function main(argv = process.argv.slice(2)) {
   }
   const actionDoc = await buildSkillActions(build);
   fs.writeFileSync(SKILL_ACTIONS, JSON.stringify(actionDoc, null, 1), 'utf8');
+  const skillRates = [...seen].find(f => f.startsWith('skill-rates.') && f.endsWith('.js')) || null;
+  const thievingDoc = await buildThievingData(build, names, skillRates);
+  fs.writeFileSync(THIEVING, JSON.stringify(thievingDoc, null, 1), 'utf8');
   const manifest = {
     source: HOME_ZH,
     build,
@@ -322,6 +499,7 @@ async function main(argv = process.argv.slice(2)) {
     recipes: 'recipes.json',
     recipe_skills: RECIPE_SKILLS,
     skill_actions: 'skill_actions.json',
+    thieving: 'thieving.json',
     action_skills: CALC_SLUGS.map(([, name]) => name),
     files: [...seen].sort(),
     synced_at: nowStr(),
@@ -331,13 +509,15 @@ async function main(argv = process.argv.slice(2)) {
   console.log(`recipes total ${recipeDoc.recipes.length} -> ${RECIPES}`);
   const actionCount = Object.values(actionDoc.skills).reduce((n, s) => n + s.actions.length, 0);
   console.log(`skill actions total ${actionCount} -> ${SKILL_ACTIONS}`);
+  console.log(`thieving targets ${Object.keys(thievingDoc.targets).length}, gear ${Object.keys(thievingDoc.gear).length} -> ${THIEVING}`);
   return 0;
 }
 
 module.exports = {
   BASE, HOME_ZH, CALC_ZH, DATA_DIR, MANIFEST, RECIPES, RECIPE_SKILLS, SKILL_ACTIONS, CALC_SLUGS,
+  THIEVING, MONEY_ZH, THIEVING_GUIDE,
   REQUIRED_RECIPE_OUTPUTS, fetchData, rowAttrs, itemNames, resolveOutput, buildRecipes,
-  buildSkillPage, buildSkillActions, main,
+  buildSkillPage, buildSkillActions, buildThievingData, parseThievingBonuses, unescapeHtml, main,
 };
 
 if (require.main === module) {

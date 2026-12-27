@@ -324,6 +324,48 @@ function readFood(d) {
   return out;
 }
 
+// ---------------------------------------------------------------- toolbelt
+
+const TOOLBELT_SLOTS = ['Helmet', 'Torso', 'Legs', 'Boots', 'Tool', 'Potion', 'Gloves',
+  'Cape', 'Utility1', 'Utility2', 'Catalyst'];
+
+/**
+ * Read one skill's toolbelt from the save. The save stores each skill object
+ * with a `Toolbelt` dictionary; empty slots are `-1` and occupied slots hold
+ * an item array. We locate that dictionary by its short Godot string key and
+ * then only accept the known `<Skill><Slot>` keys of the requested skill.
+ */
+function readToolbelt(d, skill = 'Thieving') {
+  const marker = Buffer.from('\x08Toolbelt', 'latin1');
+  let pos = d.indexOf(marker);
+  while (pos >= 0) {
+    let seg = d.subarray(pos, Math.min(d.length, pos + 2800)).toString('latin1');
+    const blockEnd = seg.indexOf('ToolbeltEquipping');
+    if (blockEnd >= 0) seg = seg.slice(0, blockEnd);
+    const present = TOOLBELT_SLOTS.some(slot =>
+      seg.includes(`MelvorBase:${skill}${slot}`));
+    if (present) {
+      const out = {};
+      for (const slot of TOOLBELT_SLOTS) {
+        const key = `MelvorBase:${skill}${slot}`;
+        const k = seg.indexOf(key);
+        if (k < 0) continue;
+        const n = seg.indexOf('MelvorBase:', k + key.length);
+        if (n < 0) continue;
+        const m = seg.slice(n + 'MelvorBase:'.length).match(/^[A-Za-z0-9_]+/);
+        if (!m) continue;
+        const candidate = m[0];
+        const isNextSlot = candidate.startsWith(skill) &&
+          TOOLBELT_SLOTS.includes(candidate.slice(skill.length));
+        if (!isNextSlot) out[slot] = candidate;
+      }
+      if (Object.keys(out).length) return out;
+    }
+    pos = d.indexOf(marker, pos + 1);
+  }
+  return {};
+}
+
 // ---------------------------------------------------------------- equipment
 
 const SLOTS = ['Helmet', 'Cape', 'Amulet', 'Ammo', 'Weapon', 'Torso', 'Offhand',
@@ -422,7 +464,7 @@ function readState() {
     return {
       alive: false, error: 'save file not found',
       active: { entity: '', action: '' }, skills: {}, bank: {},
-      equipment: {}, food: { default: null, loadouts: {} }, header: {},
+      equipment: {}, food: { default: null, loadouts: {} }, header: {}, toolbelts: {},
     };
   }
   const mtimeMs = fs.statSync(savePath).mtimeMs;
@@ -434,6 +476,7 @@ function readState() {
   const equipment = readEquipment(data);
   const equipmentCounts = readEquipmentCounts(data);
   const food = readFood(data);
+  const toolbelts = { Thieving: readToolbelt(data, 'Thieving') };
   return {
     alive: age <= ALIVE_AGE_S,
     age_s: round(age, 1),
@@ -450,14 +493,15 @@ function readState() {
     equipment_counts: equipmentCounts,
     equipped: [...equippedItems(equipment)].sort(),
     food,
+    toolbelts,
   };
 }
 
 module.exports = {
-  SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SLOTS,
+  SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SLOTS, TOOLBELT_SLOTS,
   findSave, decompressBytes, decompress, parseHeader, resolveSkill,
   buildXpTable, levelFromXp, readSkills, readBank, readFood, readEquipment,
-  readEquipmentCounts, equippedItems, readState,
+  readToolbelt, readEquipmentCounts, equippedItems, readState,
 };
 
 if (require.main === module) {

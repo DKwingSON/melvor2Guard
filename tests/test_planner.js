@@ -11,6 +11,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 
@@ -19,10 +20,14 @@ const planner = require(path.join(ROOT, 'scripts', 'planner'));
 const recipeData = require(path.join(ROOT, 'scripts', 'recipe_data'));
 const core = require(path.join(ROOT, 'scripts', 'core'));
 const skillPlaybooks = require(path.join(ROOT, 'scripts', 'skill_playbook_driver'));
+const thievingPolicy = require(path.join(ROOT, 'scripts', 'thieving_policy'));
+const uiTemplates = require(path.join(ROOT, 'scripts', 'ui_templates'));
 
 const GOALS = { target: 'Ranged', interrupt_unrelated: true };
 const PLANS = planner.loadPlans();
-const UI = planner.loadUiMap();
+// Offline tests must not depend on a live .runtime/ui_map.json calibration
+// scratchpad owned by other running agents. Test the committed UI map.
+const UI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ui_map.json'), 'utf8'));
 const PBS = UI.playbooks;
 
 const GOOD_BANK = {
@@ -83,7 +88,7 @@ function legacyAction(a) {
   if (a.playbook === 'cooking') {
     return ({ Perch: 'cook_Perch', Mackerel: 'cook_Mackerel', Beef: 'cook_Beef' })[a.item] || 'cooking';
   }
-  if (a.playbook === 'thieving') return 'train_Thieving_' + (a.action_id || 'Auto');
+  if (a.playbook === 'thieving') return 'train_Thieving_auto';
   return a.playbook;
 }
 
@@ -491,49 +496,91 @@ function test_supply_fallback() {
 }
 
 function test_thieving_plan_trains_and_falls_back_to_maple() {
-  assert.equal(PLANS.skills.Thieving.train.action_id, 'Farmer');
+  assert.equal(PLANS.skills.Thieving.train.action_id, undefined,
+    'training target must not be pinned in plans.json');
+  assert.equal(PLANS.skills.Thieving.train.train_exclude, undefined);
+  for (const [id, action] of Object.entries(PBS.thieving.actions)) {
+    assert.equal(action.train_exclude, undefined, `${id} must not be excluded by policy`);
+    assert.ok(Array.isArray(action.observe && action.observe.region),
+      `${id} needs a reviewed observation region for runtime sampling`);
+  }
   assert.ok(PBS.thieving.actions.Farmer, 'Farmer action must be calibrated');
-  assert.equal(PBS.thieving.actions.Farmer.train_exclude, undefined);
-  assert.equal(PBS.thieving.actions.Herbalist.train_exclude, true,
-    'Herbalist stays available but must not win automatic training selection');
   assert.deepEqual(PBS.thieving.stop.buttons.Farmer, [494, 368]);
   assert.deepEqual(PBS.thieving.stop.buttons.Herbalist, [493, 592]);
   const goals = {
-    target: 'Thieving', target_level: 60, start_level: 41, start_xp: 41511.81,
+    target: 'Thieving', target_level: 60, start_level: 42, start_xp: 46352.81,
     fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog', label: '砍枫树' },
     interrupt_unrelated: false,
   };
+  const toolbelt = {
+    Thieving: { Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing' },
+  };
   let st = baseState();
-  st.skills.Thieving = { level: 41, xp: 41511.81 };
+  st.skills.Thieving = { level: 42, xp: 46352.81 };
+  st.toolbelts = toolbelt;
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_Farmer',
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_auto',
     JSON.stringify(d));
-  assert.equal(d.action.action_id, 'Farmer');
+  assert.equal(d.action.action_id, null, 'planner must leave target selection to the driver');
   assert.equal(d.goal.target, 'Thieving');
   assert.equal(d.goal.target_level, 60);
 
-  // The old Herbalist action is still Thieving in the save, but the skill
-  // playbook now pins Farmer; stop the old action and queue Farmer instead.
+  // Official target metrics + level 42 + toolbelt (40 flat Stealth, +3% XP,
+  // -5% stun) make Herbalist the highest expected XP/h among calibrated UI
+  // templates (Farmer ~12,204 vs Herbalist ~12,278 XP/h).
+  let pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.equal(pb.source.action, 'Herbalist');
+  assert.equal(pb.source.stealth, 82, 'Stealth must come from level + toolbelt bonuses');
+  assert.ok(pb.source.xp_per_hour > 12000, JSON.stringify(pb.source));
+
   st.active = { entity: 'Thieving', action: 'Herbalist' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'busy_ok' && d.message.includes('正在训练目标技能'), JSON.stringify(d));
+
+  // A different same-skill action is no longer optimal → stop, then let the
+  // pending high-level train request resolve the new best action next tick.
+  st.active = { entity: 'Thieving', action: 'Farmer' };
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_thieving',
     JSON.stringify(d));
-  assert.equal(legacyAction(d.pending), 'train_Thieving_Farmer');
-  assert.equal(d.pending.action_id, 'Farmer');
+  assert.ok(d.action.why.includes('Herbalist'), d.action.why);
+  assert.equal(d.pending.playbook, 'thieving');
+  assert.equal(d.pending.action_id, null);
+
+  // Same level/toolbelt, higher observed Stealth: Farmer's capped success can
+  // overtake Herbalist. This proves the result is computed, not configured.
+  st.active = { entity: 'Thieving', action: 'Herbalist' };
+  st.thieving = { stealth: 150 };
+  pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.equal(pb.source.action, 'Farmer');
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_thieving',
+    JSON.stringify(d));
+  assert.ok(d.action.why.includes('Farmer'), d.action.why);
 
   st.active = { entity: 'Thieving', action: 'Farmer' };
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'busy_ok' && d.message.includes('正在训练目标技能'), JSON.stringify(d));
+  delete st.thieving;
+
+  // Level gate: Herbalist (38) is not eligible at 30, so the same selector
+  // falls back to the only other calibrated, unlocked action.
+  st.skills.Thieving = { level: 30, xp: 0 };
+  st.active = { entity: '', action: '' };
+  pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.equal(pb.source.action, 'Farmer');
 
   // Low cooked food but raw food available → cook first (no hand-written raw in plans).
   st = baseState({ bank: { Perch: 0 } });
-  st.skills.Thieving = { level: 41, xp: 41511.81 };
+  st.skills.Thieving = { level: 42, xp: 46352.81 };
+  st.toolbelts = toolbelt;
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cook_Perch', JSON.stringify(d));
 
   // Target reached while still pickpocketing → stop first, then run the Maple fallback.
   st = baseState();
   st.skills.Thieving = { level: 60, xp: 2.0 };
+  st.toolbelts = toolbelt;
   st.active = { entity: 'Thieving', action: 'Herbalist' };
   d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_thieving', JSON.stringify(d));
@@ -662,9 +709,19 @@ function test_skill_playbook_resolution_engine() {
   st.skills.Thieving = { level: 42, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Thieving');
-  assert.deepEqual(pb.match, ['Farmer'], 'Herbalist is train_exclude; default train picks Farmer');
+  assert.deepEqual(pb.match, ['Herbalist'],
+    'no toolbelt: level 42 Stealth still makes Herbalist the best expected XP/h');
+  assert.equal(pb.source.stealth, 42);
+  assert.ok(pb.source.xp_per_hour > 0);
+  assert.deepEqual(pb.ui_template.observe.region,
+    PBS.thieving.actions.Herbalist.observe.region);
   pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train', action_id: 'Herbalist' }, st);
   assert.deepEqual(pb.match, ['Herbalist'], 'Herbalist remains available when explicitly requested');
+  st.thieving = { stealth: 150 };
+  pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.deepEqual(pb.match, ['Farmer'],
+    'a higher observed Stealth changes the dynamic expected-XP/h winner');
+  delete st.thieving;
   const stopState = structuredClone(st);
   stopState.active = { entity: 'Thieving', action: 'Herbalist' };
   let stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
@@ -1368,6 +1425,173 @@ function test_tick_outer_exception_updates_status_and_releases_lock() {
   }
 }
 
+function test_thieving_toolbelt_parse_and_dynamic_policy() {
+  const raw = '\x08Toolbelt' + [
+    'MelvorBase:ThievingHelmet', '\x00xx', 'MelvorBase:Balaclava', '\x00',
+    'MelvorBase:ThievingTorso', '\x00xx', 'MelvorBase:ThievingLegs', '\x00xx',
+    'MelvorBase:ThievingTool', '\x00xx', 'MelvorBase:Lockpick', '\x00',
+    'MelvorBase:ThievingUtility1', '\x00xx', 'MelvorBase:ThugChiefRing', '\x00',
+    'MelvorBase:ThievingUtility2', '\x00xx', 'ToolbeltEquipping',
+  ].join('');
+  const belt = core.readToolbelt(Buffer.from(raw, 'latin1'), 'Thieving');
+  assert.deepEqual(belt, {
+    Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing',
+  });
+
+  const st = {
+    skills: { Thieving: { level: 42, xp: 0 } },
+    toolbelts: { Thieving: { ...belt } },
+  };
+  const stats = thievingPolicy.effectiveStats(st);
+  assert.equal(stats.stealth, 82);
+  assert.equal(stats.stealth_source, 'level+toolbelt');
+  assert.equal(stats.bonuses.stealth_flat, 40);
+  assert.equal(stats.bonuses.xp_percent, 3);
+  assert.equal(stats.bonuses.stun_percent, -5);
+  assert.deepEqual(stats.unknown_items, []);
+
+  const rows = thievingPolicy.rankTargets(st, {
+    calibrated: new Set(['Farmer', 'Herbalist']),
+  });
+  const farmer = rows.find(r => r.id === 'Farmer');
+  const herbalist = rows.find(r => r.id === 'Herbalist');
+  assert.equal(farmer.perception, 185);
+  assert.equal(farmer.interval_ms, 3000);
+  assert.equal(farmer.stun_ms, 1900);
+  assert.equal(farmer.success_chance, (100 + 82) / (100 + 185));
+  const expected = farmer.success_chance * farmer.xp_per_success * 3600000 /
+    farmer.expected_attempt_ms;
+  assert.ok(Math.abs(farmer.xp_per_hour - expected) < 1e-6);
+  assert.ok(herbalist.xp_per_hour > farmer.xp_per_hour,
+    'official target data + current toolbelt should put Herbalist slightly ahead');
+  assert.equal(thievingPolicy.pickBest(rows.filter(r => r.ui_calibrated)).id, 'Herbalist');
+
+  st.thieving = { stealth: 150 };
+  assert.equal(thievingPolicy.effectiveStats(st).stealth, 150);
+  assert.equal(thievingPolicy.pickBest(
+    thievingPolicy.rankTargets(st, { calibrated: new Set(['Farmer', 'Herbalist']) })
+      .filter(r => r.ui_calibrated)).id, 'Farmer');
+  delete st.thieving;
+
+  st.toolbelts.Thieving.Utility2 = 'NewUnknownGear';
+  assert.deepEqual(thievingPolicy.effectiveStats(st).unknown_items, ['NewUnknownGear']);
+  assert.ok(thievingPolicy.rankTargets(st).every(r => !r.eligible),
+    'unknown Stealth gear must not be silently treated as zero bonus');
+}
+
+class FakeUiImage {
+  constructor(width, height, bgra) {
+    this.width = width; this.height = height; this.bgra = bgra;
+  }
+  getPixel(x, y) {
+    const o = (y * this.width + x) * 4;
+    return [this.bgra[o + 2], this.bgra[o + 1], this.bgra[o]];
+  }
+}
+
+function fakeUiFrame(region, options = {}) {
+  const width = 640, height = 360;
+  const bgra = Buffer.alloc(width * height * 4, 28);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4;
+      bgra[o] = 24 + ((x * 3 + y) % 17);
+      bgra[o + 1] = 20 + ((x + y * 5) % 19);
+      bgra[o + 2] = 18 + ((x * 2 + y * 3) % 23);
+      bgra[o + 3] = 255;
+    }
+  }
+  const [ox, oy, rw, rh] = region;
+  const dx = options.dx || 0, dy = options.dy || 0;
+  for (let y = 0; y < rh; y++) {
+    for (let x = 0; x < rw; x++) {
+      const u = ox + dx + x, v = oy + dy + y;
+      if (u < 0 || v < 0 || u >= width || v >= height) continue;
+      const o = (v * width + u) * 4;
+      if (options.uniform) {
+        bgra[o] = 90; bgra[o + 1] = 90; bgra[o + 2] = 90; bgra[o + 3] = 255;
+      } else {
+        const n = (x * 13 + y * 17 + ((x >> 2) * (y >> 1))) & 255;
+        bgra[o] = n; bgra[o + 1] = (n * 37) & 255; bgra[o + 2] = (n * 91) & 255;
+        bgra[o + 3] = 255;
+      }
+    }
+  }
+  return new FakeUiImage(width, height, bgra);
+}
+
+function test_ui_templates_only_cache_verified_controls() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'melvor-ui-template-'));
+  const region = [80, 90, 160, 60];
+  const anchor = [160, 120];
+  const image = fakeUiFrame(region);
+  const afterOk = { active: { entity: 'Thieving', action: 'Farmer' } };
+  const pb = {
+    expect_entity: 'Thieving', match: ['Farmer'],
+    ui_template: { skill: 'Thieving', action: 'Gated' },
+  };
+  try {
+    // A failed verification or an entity-only verify (wrong action) is never
+    // labelled as a successful sample.
+    assert.equal(runner.maybeRecordUiTemplate(pb, afterOk, { image, region, anchor }, false,
+      { root: tmp }), null);
+    assert.equal(runner.maybeRecordUiTemplate(pb,
+      { active: { entity: 'Thieving', action: 'Herbalist' } },
+      { image, region, anchor }, true, { root: tmp }), null);
+    assert.equal(fs.existsSync(uiTemplates.indexPath('Thieving', 'Gated', tmp)), false);
+
+    const first = runner.maybeRecordUiTemplate(pb, afterOk, { image, region, anchor }, true,
+      { root: tmp });
+    assert.equal(first.added, true);
+    const second = uiTemplates.record({
+      skill: 'Thieving', action: 'Gated', image, region, anchor, root: tmp,
+    });
+    assert.equal(second.added, false, 'identical samples must be merged');
+    assert.equal(second.count, 1);
+    const index = uiTemplates.readIndex('Thieving', 'Gated', tmp);
+    assert.equal(index.samples.length, 1);
+    assert.equal(index.samples[0].confidence, 1);
+    assert.equal(index.samples[0].validation, 'save-matched');
+    assert.equal(index.samples[0].seen_count, 2);
+    assert.ok(fs.existsSync(path.join(uiTemplates.dirFor('Thieving', 'Gated', tmp),
+      index.samples[0].file)));
+
+    const cached = uiTemplates.locate(image, 'Thieving', 'Gated', {
+      root: tmp, fallback_anchor: anchor, fallback_region: region,
+      search_margin: 16, min_score: 0.9,
+    });
+    assert.equal(cached.hit, true, JSON.stringify(cached));
+    assert.ok(cached.score > 0.95, JSON.stringify(cached));
+    assert.deepEqual(cached.xy, anchor);
+
+    const shifted = fakeUiFrame(region, { dx: 5, dy: 4 });
+    const moved = uiTemplates.locate(shifted, 'Thieving', 'Gated', {
+      root: tmp, fallback_anchor: anchor, fallback_region: region,
+      search_margin: 16, min_score: 0.9,
+    });
+    assert.equal(moved.hit, true, JSON.stringify(moved));
+    assert.deepEqual(moved.offset, [5, 4]);
+    assert.deepEqual(moved.xy, [anchor[0] + 5, anchor[1] + 4]);
+
+    const wrong = fakeUiFrame(region, { uniform: true });
+    const miss = uiTemplates.locate(wrong, 'Thieving', 'Gated', {
+      root: tmp, fallback_anchor: [999, 888], fallback_region: region,
+      search_margin: 16, min_score: 0.9,
+    });
+    assert.equal(miss.hit, false);
+    assert.equal(miss.reason, 'low_score');
+    assert.deepEqual(miss.xy, [999, 888]);
+    const none = uiTemplates.locate(image, 'Thieving', 'Unknown', {
+      root: tmp, fallback_anchor: [1, 2], fallback_region: region,
+    });
+    assert.equal(none.hit, false);
+    assert.equal(none.reason, 'no_template');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 const TESTS = {
   test_ammo_guard_flees_only_while_fighting,
   test_bank_equip_all_locates_label_and_equips_relative,
@@ -1398,8 +1622,10 @@ const TESTS = {
   test_target_level_stops_running_training,
   test_target_level_switches_to_playbook_fallback,
   test_thieving_plan_trains_and_falls_back_to_maple,
+  test_thieving_toolbelt_parse_and_dynamic_policy,
   test_tick_catches_action_exception_and_persists_error_state,
   test_tick_outer_exception_updates_status_and_releases_lock,
+  test_ui_templates_only_cache_verified_controls,
 };
 
 if (require.main === module) {

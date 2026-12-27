@@ -1,0 +1,1254 @@
+{
+ "source": "https://melvor2.com/zh/money-making/",
+ "guide_source": "https://melvor2.com/guides/melvor-idle-2-thieving-guide/",
+ "formula_source": "https://melvor2.com/_astro/skill-rates.i7_ZvdLi.js",
+ "build": "27559172",
+ "synced_at": "2026-12-28 02:03:45",
+ "formulas": {
+  "success": "min(1, (100 + floor((level + stealth_flat) * (1 + stealth_percent/100))) / (100 + perception))",
+  "expected_attempt_ms": "base_interval_ms + (1 - success) * stun_ms * (1 - stun_avoid_percent/100)",
+  "stun_ms": 2000
+ },
+ "targets": {
+  "LockedThugChest": {
+   "id": "LockedThugChest",
+   "name": "Locked Thug Chest",
+   "level": 10,
+   "xp": 38,
+   "base_interval_ms": 8000,
+   "perception": 203,
+   "stages": 1,
+   "gp_per_success": 7,
+   "requirements": [
+    {
+     "text": "a Lockpick per attempt or the Thug Chest Key",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Locked Thug Chest 上锁的恶棍宝箱",
+   "category": "Lowtown District"
+  },
+  "Chieftain": {
+   "id": "Chieftain",
+   "name": "Chieftain",
+   "level": 97,
+   "xp": 94,
+   "base_interval_ms": 3000,
+   "perception": 1126,
+   "stages": 1,
+   "gp_per_success": 148.75,
+   "requirements": [],
+   "name_zh": "Chieftain 酋长",
+   "category": "Gol Camp"
+  },
+  "AbyssalVaultDoor": {
+   "id": "AbyssalVaultDoor",
+   "name": "Abyssal Vault Door",
+   "level": 50,
+   "xp": 137,
+   "base_interval_ms": 8000,
+   "perception": 1100,
+   "stages": 1,
+   "gp_per_success": 48,
+   "requirements": [
+    {
+     "text": "Abyssal Vault Key in the toolbelt",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Abyssal Vault Door 深渊宝库大门",
+   "category": "Ivory Athenaeum"
+  },
+  "Craftsman": {
+   "id": "Craftsman",
+   "name": "Craftsman",
+   "level": 17,
+   "xp": 14,
+   "base_interval_ms": 3000,
+   "perception": 124,
+   "stages": 1,
+   "gp_per_success": 10.5,
+   "requirements": [],
+   "name_zh": "Craftsman 工匠",
+   "category": "Seashade Port"
+  },
+  "ThugChief": {
+   "id": "ThugChief",
+   "name": "Thug Chief",
+   "level": 15,
+   "xp": 13,
+   "base_interval_ms": 3000,
+   "perception": 120,
+   "stages": 1,
+   "gp_per_success": 10.4,
+   "requirements": [],
+   "name_zh": "Thug Chief 恶棍头目",
+   "category": "Lowtown District"
+  },
+  "Carpenter": {
+   "id": "Carpenter",
+   "name": "Carpenter",
+   "level": 72,
+   "xp": 47,
+   "base_interval_ms": 3000,
+   "perception": 765,
+   "stages": 1,
+   "gp_per_success": 85.39999999999999,
+   "requirements": [],
+   "name_zh": "Carpenter 木匠",
+   "category": "Keltesta Mining Town"
+  },
+  "PalaceGuard": {
+   "id": "PalaceGuard",
+   "name": "Palace Guard",
+   "level": 89,
+   "xp": 83,
+   "base_interval_ms": 3000,
+   "perception": 960,
+   "stages": 1,
+   "gp_per_success": 126.35,
+   "requirements": [],
+   "name_zh": "Palace Guard 王宫守卫",
+   "category": "Desert Palace"
+  },
+  "ForbiddenLibrary": {
+   "id": "ForbiddenLibrary",
+   "name": "Forbidden Library",
+   "level": 50,
+   "xp": 1213,
+   "base_interval_ms": 4000,
+   "perception": 1420,
+   "stages": 10,
+   "gp_per_success": 101,
+   "requirements": [],
+   "name_zh": "Forbidden Library 禁书库",
+   "category": "Mage Tower"
+  },
+  "WizardScholar": {
+   "id": "WizardScholar",
+   "name": "Wizard Scholar",
+   "level": 28,
+   "xp": 20,
+   "base_interval_ms": 3000,
+   "perception": 189,
+   "stages": 1,
+   "gp_per_success": 18.2,
+   "requirements": [],
+   "name_zh": "Wizard Scholar 巫师学者",
+   "category": "Mage Tower"
+  },
+  "PalaceVault": {
+   "id": "PalaceVault",
+   "name": "Palace Vault",
+   "level": 92,
+   "xp": 5152,
+   "base_interval_ms": 4000,
+   "perception": 3580,
+   "stages": 25,
+   "gp_per_success": 297.5,
+   "requirements": [
+    {
+     "text": "Agility level 80",
+     "skill": "Agility",
+     "level": 80
+    }
+   ],
+   "name_zh": "Palace Vault 王宫宝库",
+   "category": "Desert Palace"
+  },
+  "Hunter": {
+   "id": "Hunter",
+   "name": "Hunter",
+   "level": 94,
+   "xp": 87,
+   "base_interval_ms": 3000,
+   "perception": 1122,
+   "stages": 1,
+   "gp_per_success": 140,
+   "requirements": [],
+   "name_zh": "Hunter 猎人",
+   "category": "Gol Camp"
+  },
+  "Herbalist": {
+   "id": "Herbalist",
+   "name": "Herbalist",
+   "level": 38,
+   "xp": 25,
+   "base_interval_ms": 3000,
+   "perception": 251,
+   "stages": 1,
+   "gp_per_success": 28.7,
+   "requirements": [],
+   "name_zh": "Herbalist 草药师",
+   "category": "Farmer's Market"
+  },
+  "CapitalCitizen": {
+   "id": "CapitalCitizen",
+   "name": "Capital Citizen",
+   "level": 65,
+   "xp": 61,
+   "base_interval_ms": 3000,
+   "perception": 600,
+   "stages": 1,
+   "gp_per_success": 70.69999999999999,
+   "requirements": [],
+   "name_zh": "Capital Citizen 都城公民",
+   "category": "Capital Marketplace"
+  },
+  "Archivist": {
+   "id": "Archivist",
+   "name": "Archivist",
+   "level": 50,
+   "xp": 48,
+   "base_interval_ms": 3000,
+   "perception": 550,
+   "stages": 1,
+   "gp_per_success": 48,
+   "requirements": [],
+   "name_zh": "Archivist 典藏官",
+   "category": "Ivory Athenaeum"
+  },
+  "BanditLeader": {
+   "id": "BanditLeader",
+   "name": "Bandit Leader",
+   "level": 57,
+   "xp": 47,
+   "base_interval_ms": 3000,
+   "perception": 465,
+   "stages": 1,
+   "gp_per_success": 56,
+   "requirements": [],
+   "name_zh": "Bandit Leader 强盗首领",
+   "category": "Bandit Encampment"
+  },
+  "Bandit": {
+   "id": "Bandit",
+   "name": "Bandit",
+   "level": 33,
+   "xp": 22,
+   "base_interval_ms": 3000,
+   "perception": 243,
+   "stages": 1,
+   "gp_per_success": 23.099999999999998,
+   "requirements": [],
+   "name_zh": "Bandit 强盗",
+   "category": "Bandit Encampment"
+  },
+  "Astrologer": {
+   "id": "Astrologer",
+   "name": "Astrologer",
+   "level": 36,
+   "xp": 25,
+   "base_interval_ms": 3000,
+   "perception": 248,
+   "stages": 1,
+   "gp_per_success": 26.599999999999998,
+   "requirements": [],
+   "name_zh": "Astrologer 占星师",
+   "category": "Mage Tower"
+  },
+  "BanditWoodcutter": {
+   "id": "BanditWoodcutter",
+   "name": "Bandit Woodcutter",
+   "level": 50,
+   "xp": 41,
+   "base_interval_ms": 3000,
+   "perception": 454,
+   "stages": 1,
+   "gp_per_success": 44.449999999999996,
+   "requirements": [],
+   "name_zh": "Bandit Woodcutter 强盗木匠",
+   "category": "Bandit Encampment"
+  },
+  "CapitalSeedStall": {
+   "id": "CapitalSeedStall",
+   "name": "Capital Seed Stall",
+   "level": 70,
+   "xp": 57,
+   "base_interval_ms": 6000,
+   "perception": 583,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Capital Seed Stall 都城种子摊",
+   "category": "Capital Marketplace"
+  },
+  "PalaceBattlemage": {
+   "id": "PalaceBattlemage",
+   "name": "Palace Battlemage",
+   "level": 92,
+   "xp": 112,
+   "base_interval_ms": 3000,
+   "perception": 1118,
+   "stages": 1,
+   "gp_per_success": 134.75,
+   "requirements": [],
+   "name_zh": "Palace Battlemage 王宫战斗法师",
+   "category": "Desert Palace"
+  },
+  "Farmer": {
+   "id": "Farmer",
+   "name": "Farmer",
+   "level": 25,
+   "xp": 19,
+   "base_interval_ms": 3000,
+   "perception": 185,
+   "stages": 1,
+   "gp_per_success": 15.749999999999998,
+   "requirements": [],
+   "name_zh": "Farmer 农夫",
+   "category": "Farmer's Market"
+  },
+  "PalaceCitizen": {
+   "id": "PalaceCitizen",
+   "name": "Palace Citizen",
+   "level": 80,
+   "xp": 53,
+   "base_interval_ms": 3000,
+   "perception": 946,
+   "stages": 1,
+   "gp_per_success": 103.6,
+   "requirements": [],
+   "name_zh": "Palace Citizen 王宫居民",
+   "category": "Desert Palace"
+  },
+  "LockedBeastChest": {
+   "id": "LockedBeastChest",
+   "name": "Locked Beast Chest",
+   "level": 90,
+   "xp": 379,
+   "base_interval_ms": 8000,
+   "perception": 2370,
+   "stages": 1,
+   "gp_per_success": 129.15,
+   "requirements": [
+    {
+     "text": "a Lockpick per attempt or the Beast Chest Key",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Locked Beast Chest 上锁的野兽宝箱",
+   "category": "Gol Camp"
+  },
+  "Chef": {
+   "id": "Chef",
+   "name": "Chef",
+   "level": 30,
+   "xp": 22,
+   "base_interval_ms": 3000,
+   "perception": 238,
+   "stages": 1,
+   "gp_per_success": 19.95,
+   "requirements": [],
+   "name_zh": "Chef 大厨",
+   "category": "Seashade Port"
+  },
+  "StoneMason": {
+   "id": "StoneMason",
+   "name": "Stone Mason",
+   "level": 66,
+   "xp": 62,
+   "base_interval_ms": 3000,
+   "perception": 602,
+   "stages": 1,
+   "gp_per_success": 73.14999999999999,
+   "requirements": [],
+   "name_zh": "Stone Mason 石匠",
+   "category": "Keltesta Mining Town"
+  },
+  "Fisherman": {
+   "id": "Fisherman",
+   "name": "Fisherman",
+   "level": 20,
+   "xp": 17,
+   "base_interval_ms": 3000,
+   "perception": 177,
+   "stages": 1,
+   "gp_per_success": 11.899999999999999,
+   "requirements": [],
+   "name_zh": "Fisherman 渔夫",
+   "category": "Seashade Port"
+  },
+  "Blacksmith": {
+   "id": "Blacksmith",
+   "name": "Blacksmith",
+   "level": 53,
+   "xp": 42,
+   "base_interval_ms": 3000,
+   "perception": 458,
+   "stages": 1,
+   "gp_per_success": 49.699999999999996,
+   "requirements": [],
+   "name_zh": "Blacksmith 铁匠",
+   "category": "Capital Marketplace"
+  },
+  "Runecrafter": {
+   "id": "Runecrafter",
+   "name": "Runecrafter",
+   "level": 47,
+   "xp": 35,
+   "base_interval_ms": 3000,
+   "perception": 357,
+   "stages": 1,
+   "gp_per_success": 40.25,
+   "requirements": [],
+   "name_zh": "Runecrafter 符文匠",
+   "category": "Mage Tower"
+  },
+  "Miner": {
+   "id": "Miner",
+   "name": "Miner",
+   "level": 61,
+   "xp": 54,
+   "base_interval_ms": 3000,
+   "perception": 594,
+   "stages": 1,
+   "gp_per_success": 63.349999999999994,
+   "requirements": [],
+   "name_zh": "Miner 矿工",
+   "category": "Keltesta Mining Town"
+  },
+  "LockedBankChest": {
+   "id": "LockedBankChest",
+   "name": "Locked Bank Chest",
+   "level": 63,
+   "xp": 187,
+   "base_interval_ms": 8000,
+   "perception": 1247,
+   "stages": 1,
+   "gp_per_success": 67.19999999999999,
+   "requirements": [
+    {
+     "text": "a Lockpick per attempt or the Bank Chest Key",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Locked Bank Chest 上锁的仓库宝箱",
+   "category": "Capital Marketplace"
+  },
+  "BanditFletcher": {
+   "id": "BanditFletcher",
+   "name": "Bandit Fletcher",
+   "level": 42,
+   "xp": 30,
+   "base_interval_ms": 3000,
+   "perception": 349,
+   "stages": 1,
+   "gp_per_success": 33.599999999999994,
+   "requirements": [],
+   "name_zh": "Bandit Fletcher 强盗弓匠",
+   "category": "Bandit Encampment"
+  },
+  "DeepMine": {
+   "id": "DeepMine",
+   "name": "Deep Mine",
+   "level": 70,
+   "xp": 2364,
+   "base_interval_ms": 4000,
+   "perception": 2420,
+   "stages": 15,
+   "gp_per_success": 180.5,
+   "requirements": [
+    {
+     "text": "Agility level 60",
+     "skill": "Agility",
+     "level": 60
+    }
+   ],
+   "name_zh": "Deep Mine 深层矿井",
+   "category": "Keltesta Mining Town"
+  },
+  "Wizard": {
+   "id": "Wizard",
+   "name": "Wizard",
+   "level": 53,
+   "xp": 42,
+   "base_interval_ms": 3000,
+   "perception": 458,
+   "stages": 1,
+   "gp_per_success": 49.699999999999996,
+   "requirements": [],
+   "name_zh": "Wizard 巫师",
+   "category": "Mage Tower"
+  },
+  "StolenGoods": {
+   "id": "StolenGoods",
+   "name": "Stolen Goods",
+   "level": 60,
+   "xp": 2515,
+   "base_interval_ms": 4000,
+   "perception": 1870,
+   "stages": 15,
+   "gp_per_success": 138,
+   "requirements": [
+    {
+     "text": "Agility level 50",
+     "skill": "Agility",
+     "level": 50
+    }
+   ],
+   "name_zh": "Stolen Goods 赃物",
+   "category": "Bandit Encampment"
+  },
+  "CapitalGuard": {
+   "id": "CapitalGuard",
+   "name": "Capital Guard",
+   "level": 32,
+   "xp": 17,
+   "base_interval_ms": 3000,
+   "perception": 414,
+   "stages": 1,
+   "gp_per_success": 48,
+   "requirements": [],
+   "name_zh": "Capital Guard 都城守卫",
+   "category": "Quests"
+  },
+  "LowerFloors": {
+   "id": "LowerFloors",
+   "name": "Lower Floors",
+   "level": 50,
+   "xp": 4000,
+   "base_interval_ms": 3000,
+   "perception": 1420,
+   "stages": 30,
+   "gp_per_success": 48,
+   "requirements": [
+    {
+     "text": "Agility level 40",
+     "skill": "Agility",
+     "level": 40
+    },
+    {
+     "text": "Ivory Athenaeum Key in the toolbelt",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Lower Floors 下层",
+   "category": "Ivory Athenaeum"
+  },
+  "Thug": {
+   "id": "Thug",
+   "name": "Thug",
+   "level": 5,
+   "xp": 9,
+   "base_interval_ms": 3000,
+   "perception": 40,
+   "stages": 1,
+   "gp_per_success": 6.4,
+   "requirements": [],
+   "name_zh": "Thug 恶棍",
+   "category": "Lowtown District"
+  },
+  "LockedRanchersChest": {
+   "id": "LockedRanchersChest",
+   "name": "Locked Rancher's Chest",
+   "level": 33,
+   "xp": 74,
+   "base_interval_ms": 8000,
+   "perception": 480,
+   "stages": 1,
+   "gp_per_success": 23.099999999999998,
+   "requirements": [
+    {
+     "text": "a Lockpick per attempt or the Rancher's Chest Key",
+     "skill": null,
+     "level": null
+    }
+   ],
+   "name_zh": "Locked Rancher's Chest 上锁的牧场主宝箱",
+   "category": "Farmer's Market"
+  },
+  "Citizen": {
+   "id": "Citizen",
+   "name": "Citizen",
+   "level": 1,
+   "xp": 7,
+   "base_interval_ms": 3000,
+   "perception": 32,
+   "stages": 1,
+   "gp_per_success": 6.375,
+   "requirements": [],
+   "name_zh": "Citizen 公民",
+   "category": "Lowtown District"
+  },
+  "CraftingStall": {
+   "id": "CraftingStall",
+   "name": "Crafting Stall",
+   "level": 55,
+   "xp": 39,
+   "base_interval_ms": 6000,
+   "perception": 339,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Crafting Stall 制造用品摊",
+   "category": "Capital Marketplace"
+  },
+  "GemStall": {
+   "id": "GemStall",
+   "name": "Gem Stall",
+   "level": 92,
+   "xp": 76,
+   "base_interval_ms": 6000,
+   "perception": 873,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Gem Stall 宝石摊",
+   "category": "Desert Palace"
+  },
+  "OreStall": {
+   "id": "OreStall",
+   "name": "Ore Stall",
+   "level": 85,
+   "xp": 71,
+   "base_interval_ms": 6000,
+   "perception": 739,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Ore Stall 矿石摊",
+   "category": "Keltesta Mining Town"
+  },
+  "MarketSeedStall": {
+   "id": "MarketSeedStall",
+   "name": "Market Seed Stall",
+   "level": 35,
+   "xp": 20,
+   "base_interval_ms": 6000,
+   "perception": 164,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Market Seed Stall 集市种子摊",
+   "category": "Farmer's Market"
+  },
+  "CookingStall": {
+   "id": "CookingStall",
+   "name": "Cooking Stall",
+   "level": 12,
+   "xp": 10,
+   "base_interval_ms": 6000,
+   "perception": 60,
+   "stages": 1,
+   "gp_per_success": 0,
+   "requirements": [],
+   "name_zh": "Cooking Stall 熟食摊",
+   "category": "Seashade Port"
+  }
+ },
+ "gear": {
+  "Balaclava": {
+   "id": "Balaclava",
+   "name": "Balaclava",
+   "slot": "Helmet",
+   "needs": "Nothing",
+   "effects": [
+    "+15 Stealth in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 15,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "FireWizardHat": {
+   "id": "FireWizardHat",
+   "name": "Fire Wizard Hat",
+   "slot": "Helmet",
+   "needs": "Magic level 30",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "IvoryAthenaeumHood": {
+   "id": "IvoryAthenaeumHood",
+   "name": "Ivory Athenaeum Hood",
+   "slot": "Helmet",
+   "needs": "Thieving level 50",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "FancyTop": {
+   "id": "FancyTop",
+   "name": "Fancy Top",
+   "slot": "Torso",
+   "needs": "Nothing",
+   "effects": [
+    "5% Increased Currency Loot chance in Thieving",
+    "20% Increased Rare Loot chance in Thieving",
+    "+3% Thieving Target Perception"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 3
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "5% Increased Currency Loot chance in Thieving",
+    "20% Increased Rare Loot chance in Thieving"
+   ]
+  },
+  "FireWizardRobes": {
+   "id": "FireWizardRobes",
+   "name": "Fire Wizard Robe",
+   "slot": "Torso",
+   "needs": "Magic level 30",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "IvoryAthenaeumRobes": {
+   "id": "IvoryAthenaeumRobes",
+   "name": "Ivory Athenaeum Robe",
+   "slot": "Torso",
+   "needs": "Thieving level 50",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "KeltestaTop": {
+   "id": "KeltestaTop",
+   "name": "Keltesta Top",
+   "slot": "Torso",
+   "needs": "Nothing",
+   "effects": [
+    "+40 Stealth in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 40,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "IvoryAthenaeumBottoms": {
+   "id": "IvoryAthenaeumBottoms",
+   "name": "Ivory Athenaeum Bottoms",
+   "slot": "Legs",
+   "needs": "Thieving level 50",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "ShadowTailPants": {
+   "id": "ShadowTailPants",
+   "name": "Shadow Tail Pants",
+   "slot": "Legs",
+   "needs": "Nothing",
+   "effects": [
+    "+40 Stealth in Thieving",
+    "-2% Thieving Interval",
+    "+5% Currency reward quantity in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 40,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": -2,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+5% Currency reward quantity in Thieving"
+   ]
+  },
+  "CommonerShoes": {
+   "id": "CommonerShoes",
+   "name": "Commoner Shoes",
+   "slot": "Boots",
+   "needs": "Nothing",
+   "effects": [
+    "-35 Thieving Target Perception",
+    "+3% Currency reward quantity in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": -35,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+3% Currency reward quantity in Thieving"
+   ]
+  },
+  "BanditGloves": {
+   "id": "BanditGloves",
+   "name": "Bandit Gloves",
+   "slot": "Gloves",
+   "needs": "Nothing",
+   "effects": [
+    "+30 Stealth in Thieving",
+    "+3% Output Doubling chance in Thieving",
+    "15% Increased Rare Loot chance in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 30,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+3% Output Doubling chance in Thieving",
+    "15% Increased Rare Loot chance in Thieving"
+   ]
+  },
+  "GraverobbersSatchel": {
+   "id": "GraverobbersSatchel",
+   "name": "Graverobber's Satchel",
+   "slot": "Cape",
+   "needs": "Nothing",
+   "effects": [
+    "10% Increased Common Loot chance in Thieving",
+    "25% Increased Rare Loot chance in Thieving",
+    "+3% Thieving XP"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 3,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "10% Increased Common Loot chance in Thieving",
+    "25% Increased Rare Loot chance in Thieving"
+   ]
+  },
+  "AbyssalVaultKey": {
+   "id": "AbyssalVaultKey",
+   "name": "Abyssal Vault Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "BankChestKey": {
+   "id": "BankChestKey",
+   "name": "Bank Chest Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [
+    "+500 Stealth in Thieving for Locked Bank Chest only",
+    "+50 Fortune in Thieving for Locked Bank Chest only"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [
+    "+500 Stealth in Thieving for Locked Bank Chest only",
+    "+50 Fortune in Thieving for Locked Bank Chest only"
+   ],
+   "unknown_effects": []
+  },
+  "BeastChestKey": {
+   "id": "BeastChestKey",
+   "name": "Beast Chest Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [
+    "+500 Stealth in Thieving for Locked Beast Chest only",
+    "+50 Fortune in Thieving for Locked Beast Chest only"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [
+    "+500 Stealth in Thieving for Locked Beast Chest only",
+    "+50 Fortune in Thieving for Locked Beast Chest only"
+   ],
+   "unknown_effects": []
+  },
+  "GrapplingHook": {
+   "id": "GrapplingHook",
+   "name": "Grappling Hook",
+   "slot": "Tool",
+   "needs": "Agility level 70",
+   "effects": [
+    "+30 Stealth in Thieving",
+    "-1% Thieving Interval",
+    "+5% chance to avoid being Stunned in Thieving (Does not avoid damage)"
+   ],
+   "bonuses": {
+    "stealth_flat": 30,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": -1,
+    "stun_percent": 0,
+    "stun_avoid_percent": 5,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "IvoryAthenaeumKey": {
+   "id": "IvoryAthenaeumKey",
+   "name": "Ivory Athenaeum Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "Lockpick": {
+   "id": "Lockpick",
+   "name": "Lockpick",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "RanchersChestKey": {
+   "id": "RanchersChestKey",
+   "name": "Rancher's Chest Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [
+    "+500 Stealth in Thieving for Locked Rancher's Chest only",
+    "+50 Fortune in Thieving for Locked Rancher's Chest only"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [
+    "+500 Stealth in Thieving for Locked Rancher's Chest only",
+    "+50 Fortune in Thieving for Locked Rancher's Chest only"
+   ],
+   "unknown_effects": []
+  },
+  "ThugChestKey": {
+   "id": "ThugChestKey",
+   "name": "Thug Chest Key",
+   "slot": "Tool",
+   "needs": "Nothing",
+   "effects": [
+    "+500 Stealth in Thieving for Locked Thug Chest only",
+    "+50 Fortune in Thieving for Locked Thug Chest only"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [
+    "+500 Stealth in Thieving for Locked Thug Chest only",
+    "+50 Fortune in Thieving for Locked Thug Chest only"
+   ],
+   "unknown_effects": []
+  },
+  "AphirosMedallion": {
+   "id": "AphirosMedallion",
+   "name": "Aphiros Medallion",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [
+    "+100 Fortune in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+100 Fortune in Thieving"
+   ]
+  },
+  "JewelledNecklace": {
+   "id": "JewelledNecklace",
+   "name": "Jewelled Necklace",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [
+    "+5% Currency reward quantity in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+5% Currency reward quantity in Thieving"
+   ]
+  },
+  "SandstormRing": {
+   "id": "SandstormRing",
+   "name": "Sandstorm Ring",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  },
+  "SnakeskinCoinbag": {
+   "id": "SnakeskinCoinbag",
+   "name": "Snakeskin Coinbag",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [
+    "+10% Currency reward quantity in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+10% Currency reward quantity in Thieving"
+   ]
+  },
+  "ThugArmband": {
+   "id": "ThugArmband",
+   "name": "Thug Armband",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [
+    "+3% Thieving Target Perception",
+    "+5% Currency reward quantity in Thieving",
+    "15% Increased Rare Loot chance in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 0,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 0,
+    "interval_percent": 0,
+    "stun_percent": 0,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 3
+   },
+   "conditional_effects": [],
+   "unknown_effects": [
+    "+5% Currency reward quantity in Thieving",
+    "15% Increased Rare Loot chance in Thieving"
+   ]
+  },
+  "ThugChiefRing": {
+   "id": "ThugChiefRing",
+   "name": "Thug Chief Ring",
+   "slot": "Utility",
+   "needs": "Nothing",
+   "effects": [
+    "+3% Thieving XP",
+    "-5% Thieving Stun interval",
+    "+25 Stealth in Thieving"
+   ],
+   "bonuses": {
+    "stealth_flat": 25,
+    "stealth_percent": 0,
+    "xp_flat": 0,
+    "xp_percent": 3,
+    "interval_percent": 0,
+    "stun_percent": -5,
+    "stun_avoid_percent": 0,
+    "target_perception_flat": 0,
+    "target_perception_percent": 0
+   },
+   "conditional_effects": [],
+   "unknown_effects": []
+  }
+ }
+}

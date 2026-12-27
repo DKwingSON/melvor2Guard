@@ -26,6 +26,7 @@ const winio = require('./winio');
 const gameDataDriver = require('./game_data_driver');
 const skillPlaybooks = require('./skill_playbook_driver');
 const selfRepair = require('./self_repair');
+const uiTemplates = require('./ui_templates');
 
 const R = module.exports = {};
 
@@ -150,6 +151,106 @@ function verify(pb, before, after) {
   return [true, `${aEnt} / ${aAct}（动作名与预期关键词 ${match.join('/')} 不完全一致，但实体正确）`];
 }
 
+/** Strict enough to label an observation: entity AND an expected action match. */
+function actionVerified(pb, after) {
+  if (!pb || pb.expect_idle || !pb.expect_entity || !Array.isArray(pb.match) ||
+      !pb.match.length) return false;
+  const a = (after || {}).active || {};
+  return a.entity === pb.expect_entity &&
+    pb.match.some(m => String(a.action || '').toLowerCase().includes(String(m).toLowerCase()));
+}
+
+/**
+ * Record a pre-click observation only when the post-click save strictly
+ * matched the expected action. The returned record (if any) is not used for
+ * decisions; target selection remains independent of this cache.
+ */
+function maybeRecordUiTemplate(pb, after, pre, ok, options = {}) {
+  if (!ok || !pb || !pb.ui_template || !pre || !pre.image ||
+      !actionVerified(pb, after)) return null;
+  const root = options.root || path.join(R.STATE, 'ui_templates');
+  return uiTemplates.record({
+    skill: pb.ui_template.skill,
+    action: pb.ui_template.action,
+    image: pre.image,
+    region: pre.region,
+    anchor: pre.anchor,
+    source: {
+      skill: pb.ui_template.skill,
+      action: pb.ui_template.action,
+      playbook: pb.ui_template.action,
+    },
+    root,
+    confidence: 1,
+  });
+}
+
+function lastClickIndex(steps) {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    if (steps[i] && steps[i].op === 'click' && Array.isArray(steps[i].xy)) return i;
+  }
+  return -1;
+}
+
+/**
+ * Execute steps up to the action click, try the runtime template cache on the
+ * pre-click frame, then click either the matched anchor or the reviewed
+ * fallback. The pre-click frame is returned so a later save match can be
+ * recorded.
+ */
+function executeWithTemplate(pb, quiet = false) {
+  const log = quiet ? null : console.log;
+  const steps = pb.steps;
+  const ui = pb.ui_template;
+  if (!ui || !ui.observe || !Array.isArray(ui.observe.region)) {
+    winio.runSteps(steps, log);
+    return { image: null, region: null, anchor: null };
+  }
+  const clickIndex = lastClickIndex(steps);
+  if (clickIndex < 0) {
+    winio.runSteps(steps, log);
+    return { image: null, region: null, anchor: null };
+  }
+  if (clickIndex > 0) winio.runSteps(steps.slice(0, clickIndex), log);
+  const fallbackAnchor = steps[clickIndex].xy.slice(0, 2);
+  const fallbackRegion = ui.observe.region.slice(0, 4);
+  let image = null;
+  try { image = winio.printWindow(); } catch (e) { image = null; }
+  let anchor = fallbackAnchor.slice();
+  let region = fallbackRegion.slice();
+  if (image) {
+    let found = null;
+    try {
+      found = uiTemplates.locate(image, ui.skill, ui.action, {
+        root: path.join(R.STATE, 'ui_templates'),
+        fallback_anchor: fallbackAnchor,
+        fallback_region: fallbackRegion,
+        search_margin: ui.observe.search_margin,
+        min_score: ui.observe.min_score,
+      });
+    } catch (e) {
+      found = null;
+    }
+    if (found && found.hit) {
+      anchor = found.xy.slice(0, 2);
+      if (Array.isArray(found.region)) region = found.region.slice(0, 4);
+      if (!quiet) {
+        console.log(`  UI模板命中 ${ui.skill}/${ui.action}（score=${found.score}，` +
+          `偏移=${JSON.stringify(found.offset || [0, 0])}）`);
+      }
+    } else if (!quiet) {
+      console.log(`  UI模板未命中 ${ui.skill}/${ui.action}（${found ? found.reason : 'unknown'}），` +
+        '使用校准坐标并在成功后采样');
+    }
+  }
+  const rest = steps.slice(clickIndex).map((step, i) => {
+    if (i !== 0) return step;
+    return { ...step, xy: anchor.slice() };
+  });
+  winio.runSteps(rest, log);
+  return { image, region, anchor };
+}
+
 /**
  * Execute + verify one playbook. Returns [ok, detail, afterState].
  * Verification is save-driven: wait for autosaves newer than the click; a save
@@ -167,7 +268,7 @@ function runPlaybook(name, uiMap, st, quiet = false, dry = false, request = null
   const before = st;
   let mtime = saveMtime(st.save);
   say(`执行 ${name}（${pb.label || ''}）…`, quiet);
-  winio.runSteps(pb.steps, quiet ? null : console.log);
+  const observed = executeWithTemplate(pb, quiet);
   const tDone = Date.now();
   const deadline = tDone + 18000;
   let lastSt = null;
@@ -187,7 +288,18 @@ function runPlaybook(name, uiMap, st, quiet = false, dry = false, request = null
     const [ok, detail] = verify(pb, before, st2);
     lastSt = st2;
     lastDetail = detail;
-    if (ok) return [true, detail, st2];
+    if (ok) {
+      try {
+        const recorded = maybeRecordUiTemplate(pb, st2, observed, true);
+        if (recorded && !quiet) {
+          console.log(`  UI模板已采样 ${pb.ui_template.skill}/${pb.ui_template.action}` +
+            `${recorded.added ? '（新样本）' : '（重复样本已合并）'}，共 ${recorded.count} 个样本`);
+        }
+      } catch (e) {
+        console.error('[WARN] UI模板采样失败：%s', e && e.message ? e.message : e);
+      }
+      return [true, detail, st2];
+    }
     if (m >= tDone / 1000 + 0.8) { // save written after the action had time to register
       return [false, detail, st2];
     }
@@ -1057,6 +1169,7 @@ function main(argv = process.argv.slice(2)) {
 
 Object.assign(R, {
   now, logEvent, say, saveMtime, waitForNewSave, ammoOf, verify, runPlaybook,
+  actionVerified, maybeRecordUiTemplate, executeWithTemplate,
   recordFail, hasGoal, goalSummaryLines, saveProgressLine, foodBrief, ammoBrief,
   buildSummary, appendHistory, preferredMonster, refreshDecisionView, acquireLock,
   recordUnexpectedTick, tick, _tick,
