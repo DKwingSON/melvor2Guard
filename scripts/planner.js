@@ -828,11 +828,11 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
             message: `贪心消耗品 ${g.targetItem} 的银行库存已变化，本轮不装弹；下一轮会按最新存档重新计算`,
           }];
         }
-        if (g.selected.icon_ready !== true) {
+        if (!g.choice || g.choice.icon_ready !== true) {
           return ['blocked', {
             kind: 'icon_unavailable', rule: 'ammo',
             message: `已选择更优消耗品 ${g.targetItem}（${g.selected.xp_per_hour ?? '?'} XP/h），` +
-              `但官方图标未就绪${g.selected.icon_error ? `：${g.selected.icon_error}` : ''}；` +
+              `但官方图标未就绪${g.choice && g.choice.icon_error ? `：${g.choice.icon_error}` : ''}；` +
               '不会盲点物品格，下一轮会重试下载/识别',
           }];
         }

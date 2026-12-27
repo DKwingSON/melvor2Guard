@@ -149,7 +149,7 @@
 }
 ```
 
-- `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `state/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。
+- `op`: `click` / `move` / `wheel` / `sleep` / `type` / `pick_icon` / `bank_equip_all`（旧的 `pick_blue` 仅遗留）。`click` 带 `wait`（点后停顿秒数）；`wheel` 带 `notches`（正=上滚）、`gap`（每格间隔，默认 0.05）、`wait`；`pick_icon` 带 `item`（存档物品 ID）和 `boxes`（候选格），使用 `state/icon_cache/<id>.json` 的官方图标模板匹配后点击最高分格，匹配失败即抛错不点击。`bank_equip_all` 在 `region` 指定的右侧按钮列定位亮色两字“全部”标签（按钮可能是灰色或绿色，不靠填充颜色识别），点击后按 `equip_dx`/`equip_dy`（当前 -311/+58）派生装备按钮坐标；标签位置随物品详情高度变化，禁止再用固定 y 坐标。
 - 停止类 playbook 用 `"expect_idle": true`（成功后要求 `ActiveActionName` 为空）。
 - `state/ui_map.json` 只需写要新增/覆盖的 playbook，会覆盖合并 `data/ui_map.json`。
 

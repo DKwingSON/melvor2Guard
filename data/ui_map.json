@@ -600,19 +600,16 @@
           "wait": 0.8
         },
         {
-          "op": "click",
-          "xy": [
-            1862,
-            445
+          "op": "bank_equip_all",
+          "region": [
+            1835,
+            300,
+            1890,
+            760
           ],
-          "wait": 0.4
-        },
-        {
-          "op": "click",
-          "xy": [
-            1550,
-            505
-          ],
+          "equip_dx": -311,
+          "equip_dy": 58,
+          "button_wait": 0.4,
           "wait": 0.9
         },
         {

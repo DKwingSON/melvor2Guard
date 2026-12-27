@@ -346,6 +346,103 @@ function pickIconCell(boxes, item, options = {}) {
   return matched.best_index;
 }
 
+/**
+ * Locate the "全部" button in the bank's right-hand panel by its bright,
+ * neutral-coloured label. The button fill is green only when the quantity is
+ * already maxed and grey otherwise, so colour is not a stable identity; the
+ * label position moves with item detail height, so fixed y is not safe either.
+ */
+function findBankAllButton(image, region = {}) {
+  if (!image || !Number.isInteger(image.width) || !Number.isInteger(image.height)) {
+    throw new Error('bank_equip_all: 截图尺寸无效');
+  }
+  const x0 = Math.max(0, Math.trunc(Number(region.x0 ?? 1835)));
+  const y0 = Math.max(0, Math.trunc(Number(region.y0 ?? 300)));
+  const x1 = Math.min(image.width, Math.trunc(Number(region.x1 ?? 1890)));
+  const y1 = Math.min(image.height, Math.trunc(Number(region.y1 ?? 760)));
+  if (x1 - x0 < 8 || y1 - y0 < 8) throw new Error('bank_equip_all: 按钮搜索区域无效');
+  const bgra = Buffer.isBuffer(image.bgra) &&
+    image.bgra.length === image.width * image.height * 4 ? image.bgra : null;
+  const rgbAt = (x, y) => {
+    if (bgra) {
+      const o = (y * image.width + x) * 4;
+      return [bgra[o + 2], bgra[o + 1], bgra[o]];
+    }
+    return image.getPixel(x, y);
+  };
+  const isLabel = (x, y) => {
+    const [r, g, b] = rgbAt(x, y);
+    const hi = Math.max(r, g, b);
+    const lo = Math.min(r, g, b);
+    return hi > 150 && lo > 100 && hi - lo < 35;
+  };
+  const groups = [];
+  let cur = null;
+  for (let y = y0; y < y1; y++) {
+    let minX = Infinity; let maxX = -1; let count = 0;
+    for (let x = x0; x < x1; x++) {
+      if (!isLabel(x, y)) continue;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      count += 1;
+    }
+    if (!count) {
+      if (cur) { groups.push(cur); cur = null; }
+      continue;
+    }
+    if (!cur) {
+      cur = { minX, maxX, minY: y, maxY: y, pixels: count };
+    } else {
+      minX = Math.min(minX, cur.minX);
+      maxX = Math.max(maxX, cur.maxX);
+      cur.minX = minX; cur.maxX = maxX; cur.maxY = y; cur.pixels += count;
+    }
+  }
+  if (cur) groups.push(cur);
+  for (const g of groups) {
+    const cw = g.maxX - g.minX + 1;
+    const ch = g.maxY - g.minY + 1;
+    // The "全部" label is two glyphs (~26x13 at 1920x1080). Wider labels
+    // such as "设为面板图标" and tiny glyph fragments are rejected.
+    // A group clipped by the region edge belongs to a longer label starting
+    // outside the button column (e.g. “设为面板图标”); never use it.
+    if (g.minX <= x0 || g.maxX >= x1 - 1) continue;
+    if (cw < 20 || cw > 34 || ch < 10 || ch > 18 || g.pixels < 40) continue;
+    return {
+      x: g.minX, y: g.minY, width: cw, height: ch, pixels: g.pixels,
+      cx: Math.round((g.minX + g.maxX) / 2),
+      cy: Math.round((g.minY + g.maxY) / 2),
+    };
+  }
+  throw new Error(`bank_equip_all: 未找到银行装备区的“全部”按钮（区域 ${x0},${y0}-${x1},${y1}）`);
+}
+
+/**
+ * Click the detected "全部" label, then the equip button at its calibrated
+ * relative offset. Both clicks derive from the live label position, so item
+ * detail height cannot shift them onto the wrong control.
+ */
+function bankEquipAll(step = {}, options = {}) {
+  const capture = typeof options.printWindow === 'function' ? options.printWindow : printWindow;
+  const clickFn = typeof options.click === 'function' ? options.click : click;
+  const image = capture();
+  if (!image) throw new Error('bank_equip_all: 未找到 Melvor2 窗口');
+  const r = step.region || {};
+  const button = findBankAllButton(image, {
+    x0: r.x0 ?? 1835, y0: r.y0 ?? 300, x1: r.x1 ?? 1890, y1: r.y1 ?? 760,
+  });
+  clickFn(button.cx, button.cy);
+  sleepSync(Math.round(Number(step.button_wait ?? 0.4) * 1000));
+  const equipX = Math.trunc(button.cx + Number(step.equip_dx ?? -311));
+  const equipY = Math.trunc(button.cy + Number(step.equip_dy ?? 58));
+  if (equipX < 0 || equipY < 0 || equipX >= image.width || equipY >= image.height) {
+    throw new Error(`bank_equip_all: 装备按钮派生坐标越界 (${equipX}, ${equipY})`);
+  }
+  clickFn(equipX, equipY);
+  sleepSync(Math.round(Number(step.wait ?? 0.9) * 1000));
+  return { button, equip: [equipX, equipY] };
+}
+
 /** Background wheel scroll at (x, y). Positive notches = scroll up, negative = down. */
 function wheel(x, y, notches, hwnd = null) {
   hwnd = hwnd || findWindow();
@@ -388,6 +485,14 @@ function runSteps(steps, logger = console.log, hooks = {}) {
       });
       if (logger) logger(`  pick_icon chose box ${idx} for ${st.item}`);
       sleepSync(Math.round(Number(st.wait ?? 0.8) * 1000));
+    } else if (op === 'bank_equip_all') {
+      const run = typeof hooks.bankEquipAll === 'function'
+        ? hooks.bankEquipAll : (step => bankEquipAll(step, hooks));
+      const info = run(st);
+      if (logger) {
+        logger(`  bank_equip_all button [${info.button.cx}, ${info.button.cy}]` +
+          ` → equip [${info.equip[0]}, ${info.equip[1]}]`);
+      }
     } else if (op === 'wheel') {
       const [x, y] = st.xy;
       const n = Math.trunc(Number(st.notches ?? 1));
@@ -409,6 +514,7 @@ function runSteps(steps, logger = console.log, hooks = {}) {
 module.exports = {
   ScreenImage, findWindow, windowRect, printWindow,
   click, longpress, typeText, pickBlueCell, pickIconCell, wheel, runSteps,
+  findBankAllButton, bankEquipAll,
   encodePng,
 };
 

@@ -518,6 +518,13 @@ function test_equip_ammo_uses_official_icon_selection() {
   assert.equal(pb.expect_item, 'CopperArrows');
   assert.equal(pick.item, 'CopperArrows');
   assert.deepEqual(pick.boxes, [[222, 225, 308, 295], [308, 225, 388, 295]]);
+  const equipStep = pb.steps.find(s => s.op === 'bank_equip_all');
+  assert.ok(equipStep, 'bank equip must locate the “全部” button from the live panel');
+  assert.equal(equipStep.equip_dx, -311);
+  assert.equal(equipStep.equip_dy, 58);
+  assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy &&
+    (s.xy[0] === 1862 || s.xy[0] === 1550)),
+  'bank equip buttons must not use fixed, item-height-dependent coordinates');
   assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy && s.xy[0] === 265 && s.xy[1] === 260),
     'equip_ammo must not blindly click the first bank result cell');
 }
@@ -693,7 +700,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   const selected = {
     item: 'IronArrows', name: 'Iron Arrows', xp_per_hour: 9768,
     ammo_per_hour: 1012.1, monster_name: 'Jack O Lantern',
-    icon_ready: true, ui_ready: true, requires_equip: true,
+    ui_ready: true, requires_equip: true,
   };
   const search = driver.searchTextForItem('IronArrows');
   assert.equal(search, '铁制箭');
@@ -705,13 +712,15 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   assert.ok(pb.steps.some(s => s.op === 'type' && s.text === search));
   const pick = pb.steps.find(s => s.op === 'pick_icon');
   assert.ok(pick && pick.item === 'IronArrows', 'icon picker must target the chosen consumable');
+  assert.ok(pb.steps.some(s => s.op === 'bank_equip_all'));
   assert.ok(!pb.steps.some(s => s.op === 'pick_blue'));
   assert.ok(!pb.steps.some(s => s.op === 'click' && s.xy &&
     s.xy[0] === 265 && s.xy[1] === 260), 'dynamic selection must not click the first result blindly');
   ui.playbooks.equip_ammo = pb;
   ui.consumableChoice = {
     target: 'Ranged', slot: 'Ammo', required_ammo_type: 'Arrows', ammo_min: 200,
-    preferred: selected, selected, candidates: [selected], icon_required: true,
+    preferred: selected, selected, candidates: [selected],
+    icon_required: true, icon_ready: true, icon_status: 'cached',
   };
   const st = baseState({
     bank: { ...GOOD_BANK, CopperArrows: 0, IronArrows: 668, StoneArrows: 518 },
@@ -750,7 +759,7 @@ function test_consumable_greedy_planner_and_icon_equip_playbook() {
   const uiNoIcon = structuredClone(ui);
   uiNoIcon.consumableChoice = {
     ...uiNoIcon.consumableChoice,
-    selected: { ...selected, icon_ready: false, icon_error: 'offline' },
+    icon_ready: false, icon_error: 'offline',
   };
   st.equipment.Equipment.Ammo = 'CopperArrows';
   st.equipment_counts.Equipment.Ammo = 300;
@@ -928,6 +937,55 @@ async function test_icon_templates_pick_only_the_identified_item() {
   }
 }
 
+function test_bank_equip_all_locates_label_and_equips_relative() {
+  const winio = require(path.join(ROOT, 'scripts', 'winio'));
+  const W = 240;
+  const H = 200;
+  const bgra = Buffer.alloc(W * H * 4);
+  for (let i = 0; i < bgra.length; i += 4) {
+    bgra[i] = 25; bgra[i + 1] = 30; bgra[i + 2] = 28; bgra[i + 3] = 255;
+  }
+  const labelRect = (x, y, w, h) => {
+    for (let yy = y; yy < y + h; yy++) {
+      for (let xx = x; xx < x + w; xx++) {
+        const o = (yy * W + xx) * 4;
+        bgra[o] = 190; bgra[o + 1] = 190; bgra[o + 2] = 190;
+      }
+    }
+  };
+  labelRect(110, 50, 70, 13); // wider unrelated label, must be ignored
+  labelRect(150, 90, 12, 13); // the two glyphs of “全部”
+  labelRect(164, 90, 12, 13);
+  labelRect(150, 140, 26, 13); // a lower “全部” (sell section), must not win
+  const img = new winio.ScreenImage(W, H, bgra);
+  const region = { x0: 100, y0: 40, x1: 220, y1: 170 };
+  const button = winio.findBankAllButton(img, region);
+  assert.deepEqual(
+    { cx: button.cx, cy: button.cy, width: button.width, height: button.height },
+    { cx: 163, cy: 96, width: 26, height: 13 });
+  const dark = Buffer.alloc(W * H * 4);
+  assert.throws(() => winio.findBankAllButton({ width: W, height: H, bgra: dark }, region),
+    /bank_equip_all: 未找到银行装备区的“全部”按钮/);
+
+  const clicks = [];
+  const step = {
+    op: 'bank_equip_all', region, equip_dx: -40, equip_dy: 20,
+    button_wait: 0, wait: 0,
+  };
+  const info = winio.bankEquipAll(step, {
+    printWindow: () => img,
+    click: (x, y) => clicks.push([x, y]),
+  });
+  assert.deepEqual(clicks, [[163, 96], [123, 116]]);
+  assert.deepEqual(info.equip, [123, 116]);
+
+  let seen = null;
+  winio.runSteps([step], null, {
+    bankEquipAll: s => { seen = s; return { button, equip: [123, 116] }; },
+  });
+  assert.deepEqual(seen, step);
+}
+
 function test_tick_catches_action_exception_and_persists_error_state() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const tmp = mkTmp('_tick_err_test_');
@@ -1054,6 +1112,7 @@ function test_tick_outer_exception_updates_status_and_releases_lock() {
 
 const TESTS = {
   test_ammo_guard_flees_only_while_fighting,
+  test_bank_equip_all_locates_label_and_equips_relative,
   test_busy_supply_actions,
   test_consumable_greedy_planner_and_icon_equip_playbook,
   test_consumable_greedy_uses_official_simulation,

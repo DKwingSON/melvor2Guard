@@ -22,8 +22,9 @@ S.DATA_DIR = path.join(S.HERE, 'game_data');
 S.CACHE_DIR = path.join(S.ROOT, 'state', 'icon_cache');
 S.CACHE_VERSION = 1;
 S.TTL_MS = 7 * 24 * 60 * 60 * 1000;
-S.DEFAULT_MIN_SCORE = 0.80;
-S.DEFAULT_MIN_MARGIN = 0.04;
+S.DEFAULT_MIN_SCORE = 0.75;
+S.DEFAULT_MIN_MARGIN = 0.08;
+S.OVERLAY = { right: 0.58, top: 0.38, bottom: 0.58 };
 // Bank/search cells draw official roughly-48px icons at 100% UI scale. Keep a
 // range so another UI scale / icon asset size still has an exact-size template.
 S.DEFAULT_SCALES = Array.from({ length: 29 }, (_, i) => 24 + i * 2);
@@ -69,8 +70,8 @@ S.iconIsFresh = iconIsFresh;
 function overlayMasked(x, y, w, h) {
   // The bank/equipment draw the stack count at a top or bottom corner. Do not
   // let those white digits dominate the template score.
-  if (x < Math.floor(w * 0.66)) return false;
-  return y <= Math.ceil(h * 0.34) || y >= Math.floor(h * 0.66);
+  if (x < Math.floor(w * S.OVERLAY.right)) return false;
+  return y <= Math.ceil(h * S.OVERLAY.top) || y >= Math.floor(h * S.OVERLAY.bottom);
 }
 
 function hydrateScale(scale) {
