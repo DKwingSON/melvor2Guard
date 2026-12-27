@@ -69,6 +69,13 @@
 - **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `train_Ranged_auto`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
 - **战斗中的打断规则**：正常训练不打断；仅两种自动 `flee_combat`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
 
+## 扒窃要点（2026-12-28 实测）
+
+- 扒窃页默认显示海滨港；顶部「选择地点」(340,108) → 面板中农贸集市「选择」(1197,382) → 草药师「开始」(493,592)。存档头 `Thieving / Herbalist`；停止后 `ActiveActionName` 为空。
+- 失败会掉血，回血消耗食物槽成品（当前 Perch）。顶部绿色「进食」按钮 (1421,96) 每点一次吃 1 个；实测 164/370 → 370/370 消耗 3 个 Perch，满血点击不消耗。`train_Thieving_Herbalist` 开始前连点 6 次进食补血。
+- 农贸集市草药师：要求扒窃 38，单次 2.85s，成功约 +26 XP；成功率随等级变化（40 级 53.25%、41 级 53.55%）。`skill_actions.json` 里其官方 xp 字段为 25。41 级到 60 级约需 26 万 XP。
+- 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100，当前食物槽 Perch；空闲且食物不足时自动烹饪/钓鱼补足。训练进行中不打断，所以食物可能在失败掉血时继续消耗到低位，待空闲再补。
+
 ## 进度口径
 
 - 游戏官方 Completion 为六项等权平均（各约 16.67%）：Skills（25 项技能、每项上限 99，共 2475 总等级）、Items、Mastery Guild、Pets、Bestiary、Quests（官网 meta：`levelCap:99`）。当前 `core` 只解析技能/银行/装备/食物，`save_progress` 只计算 Skills 项（total_level / 2475），**不是**官方六项总完成度；不要把它当六项总完成度汇报。

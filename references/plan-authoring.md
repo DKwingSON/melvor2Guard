@@ -64,7 +64,7 @@
   "label": "远程",
   "train": {
     "label": "远程战斗（官网游戏数据自动选怪）", "playbook": "train_Ranged_auto", "manual": false,
-    "stop_playbook": "flee_combat",                              // 达标后停旧训练用（Ranged=flee_combat，Fletching=stop_fletching，Smithing=stop_smithing）
+    "stop_playbook": "flee_combat",                              // 达标后停旧训练用（Ranged=flee_combat，Fletching=stop_fletching，Smithing=stop_smithing，Thieving=stop_thieving）
     // 禁止写死 tiers/怪物表：最优怪由 scripts/recommend_monster.js + choose_monster.mjs
     // 用 melvor2.com 同步的游戏数据与战斗公式实时计算，game_data_driver.js 动态生成步骤
     "actions": ["Ranged", "Combat"],                              // 存档 entity/action 命中即视为在练目标（busy_ok）
@@ -91,7 +91,8 @@
 - 动态贪心选择没有可立即装备的候选、且配置的回退目标（`ammo.equip_item`，当前 `CopperArrows`）不足时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 
 - `train.playbook` 指向 `train_Ranged_auto`（`ui_map.json` 中标记 `_dynamic: true`）：`runner.js` 每轮调用 `game_data_driver.injectDynamicTrain()`，把官网计算结果（区域、怪物 index、动态坐标、校验关键词）注入内存 playbook；`planner.decide(..., preferred_monster=...)` 还会在当前战斗不是最优怪时先 `flee_combat` 再切换。**配置里不写死任何怪物名、等级门槛或每怪坐标**。
-- 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）。
+- 现已配置：`train_Ranged_auto`（官网数据算最优怪）+ `hunt_Feathers`（腐化农田→巨型鸡 lv7 补羽毛）；停止类 `stop_smithing` / `stop_fletching` / `stop_woodcutting` / `stop_mining` / `stop_thieving`（先切侧栏技能页再点红色停止，避免在别的页面误点；打鸡达标用 `flee_combat` 脱战）。原料采集 `cut_NormalLog`（普通树→NormalLog）、`cut_OakLog`（橡树→OakLog）、`cut_MapleLog`（枫树→MapleLog）、`mine_CopperOre`（铜矿石→CopperOre）；弓箭制造 `craft_NormalBow`（2 普通原木 + 1 弓弦 → 普通弓）；扒窃 `train_Thieving_Herbalist`（农贸集市草药师，要求扒窃 38）。
+- Thieving 方案（`plans.json → skills.Thieving`）的 `train.actions` 为 `["Thieving"]`，`supplies` 里带一条 `kind:"food"` 规则（熟食下限 400、生料下限 100，配方依赖官网 Cooking 数据）：扒窃失败掉血会消耗食物槽成品；空闲且熟食/生料不足时，规划器自动走 `cook_Perch`/`fish_Perch` 或对应 `*_Mackerel`/`cook_Beef` 补齐，达标后停止。当前只校准了草药师一个训练动作，未做跨 NPC 动态选优。
 
 ### 特殊规则 `kind: "food"`（战斗食物链）
 

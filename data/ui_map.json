@@ -802,6 +802,31 @@
         }
       ]
     },
+    "cut_MapleLog": {
+      "label": "伐木·枫树（MapleLog）",
+      "expect_entity": "Woodcutting",
+      "match": [
+        "Maple Tree"
+      ],
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            504
+          ],
+          "wait": 1.0
+        },
+        {
+          "op": "click",
+          "xy": [
+            321,
+            865
+          ],
+          "wait": 0.4
+        }
+      ]
+    },
     "stop_woodcutting": {
       "label": "伐木页·停止砍伐（右侧进行中面板红色按钮）",
       "expect_idle": true,
@@ -909,6 +934,133 @@
             983
           ],
           "wait": 0.3
+        }
+      ]
+    },
+    "train_Thieving_Herbalist": {
+      "label": "扒窃·农贸集市·草药师（开始前自动进食补血）",
+      "expect_entity": "Thieving",
+      "match": [
+        "Herbalist"
+      ],
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            920
+          ],
+          "wait": 1.2
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            1421,
+            96
+          ],
+          "wait": 0.3
+        },
+        {
+          "op": "click",
+          "xy": [
+            340,
+            108
+          ],
+          "wait": 0.8
+        },
+        {
+          "op": "click",
+          "xy": [
+            1197,
+            382
+          ],
+          "wait": 1.5
+        },
+        {
+          "op": "click",
+          "xy": [
+            493,
+            592
+          ],
+          "wait": 0.6
+        }
+      ]
+    },
+    "stop_thieving": {
+      "label": "扒窃页·农贸集市·草药师→停止（先切到该地点再点卡片停止）",
+      "expect_idle": true,
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            920
+          ],
+          "wait": 1.0
+        },
+        {
+          "op": "click",
+          "xy": [
+            340,
+            108
+          ],
+          "wait": 0.8
+        },
+        {
+          "op": "click",
+          "xy": [
+            1197,
+            382
+          ],
+          "wait": 1.0
+        },
+        {
+          "op": "click",
+          "xy": [
+            493,
+            592
+          ],
+          "wait": 0.6
         }
       ]
     },

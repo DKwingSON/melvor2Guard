@@ -48,8 +48,15 @@
 
 **伐木 Woodcutting**（侧栏 45,504）
 - 两列树木卡片，每张卡右下有绿色 `砍伐` 按钮（绿色像素检测的真实中心）：左列 普通树 **(321,306)**、橡树 **(321,492)**、柳树 **(321,678)**、枫树 **(321,864)**、桃花心木 (~321,1050 滚下去)；右列 亚麻丛 (873,306)、琥珀蘑菇 (873,492)、榆树 (873,678)、刺莓灌木 (873,864)。
-- 点绿色按钮立即开始（无需确认）；存档 `Woodcutting / Normal Tree`、`Woodcutting / Oak Tree`。实测 `cut_NormalLog`、`cut_OakLog`。
+- 点绿色按钮立即开始（无需确认）；存档 `Woodcutting / Normal Tree`、`Woodcutting / Oak Tree`、`Woodcutting / Maple Tree`。实测 `cut_NormalLog`、`cut_OakLog`、`cut_MapleLog`（枫树绿色砍伐按钮真实中心 (321,865)）。
 - 进行中右侧「制作中」面板底部红色 **停止砍伐** 中心 **(1700,928)**（范围约 x1620–1775, y862–902）；`stop_woodcutting` 先点侧栏 伐木 再点它 → 空闲（实测）。
+
+**扒窃 Thieving**（侧栏 45,920）
+- 进入后顶部左侧「选择地点」框中心约 **(340,108)**，点击打开地点选择面板（4 列网格）。面板内绿色 `选择` 按钮：下城区约 (528,382)、海滨港约 (861,382)、**农贸集市 (1197,382)**、强盗营地约 (527,638)。进页默认显示海滨港；离开页面后再点侧栏会回到默认地点，所以训练/停止 playbook 每次都要重新选地点。
+- 农贸集市页：NPC 列 `农夫` 绿色「开始」中心 **(493,367)**，`草药师` 绿色「开始」中心 **(493,592)**（要求扒窃 38；单次 2.85s，成功 +26 XP 左右；失败掉血，最大伤害 100）；摊位列 集市种子摊 (912,367)；上锁宝箱列 (1330,367) 需要撬锁器/钥匙，未自动化。
+- 顶部绿色 **进食** 按钮中心 **(1421,96)**（bbox 约 x1362–1481, y76–116），每次吃 1 个食物槽成品：实测 164/370 → 370/370 消耗 3 个 Perch；满血点击不消耗。
+- 点击 NPC「开始」后存档头为 `Thieving / Herbalist`（其他 NPC 同理，如 `Thieving / Craftsman`、`Thieving / Fisherman`）；当前卡片右侧变为「已启用」，原按钮位置变成红色 **停止**（草药师仍为 **(493,592)**）。`stop_thieving` 先侧栏 45,920 → 选择地点 → 农贸集市 (1197,382) → 停止 (493,592)，实测回到空闲。
+- Playbook：`train_Thieving_Herbalist`（侧栏 → 连点 6 次 `进食` 补血 → 选地点 → 农贸集市 → 草药师开始；实测 `[OK] Thieving / Herbalist`）与 `stop_thieving`。训练方案按官网 `skill_actions.json` 的等级/经验数据选定草药师（当前仅校准该 NPC；其余 NPC/摊位未自动化）。
 
 **采矿 Mining**（侧栏 45,632）
 - 四列矿石卡片，绿色 `开始采矿` 按钮（真实中心）：第一行 石头 (387,539)、陶土 (642,539)、**铜矿石 (897,539)**、符文精华 (1152,539)；第二行 铁矿石 (387,971)、黄宝石矿脉 (642,971)、银矿石 (897,971)、煤炭 (1152,971)。
@@ -104,6 +111,7 @@
 - 有了自动存档校验后，`runner.js tick` 已实测跑通：`cook_Perch`（Cooking/Perch）→ 达标 `stop_cook` → 空闲；`fish_Perch`（Fishing/Dock Waters）→ 生料达标 `stop_fish` → 空闲。
 - **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`flee_combat`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`equip_ammo` 整套实测（见上「仓库/银行」）；`stop_smithing`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `stop_fletching`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`craft_HeadlessArrows` → `stop_fletching` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `stop_craft` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `stop_smithing` / `stop_fletching`。
 - **本轮（去 blocked 改造）新实测**：`cut_NormalLog`→`Woodcutting/Normal Tree`、`cut_OakLog`→`Woodcutting/Oak Tree`、`stop_woodcutting`→空闲、`mine_CopperOre`→`Mining/Copper Ore`、`stop_mining`→空闲、`craft_NormalBow`→`Fletching/Normal Bow`、`hunt_Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`craft_CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`craft_ArrowShafts`→`Fletching/Arrow Shaft`、`craft_HeadlessArrows`→`Fletching/Headless Arrow`、`craft_CopperArrowtips`→`Smithing/Copper Arrowtips`、`craft_CopperBar`→`Smithing/Copper Bar`、`stop_smithing`/`stop_fletching`→空闲、`equip_ammo`→箭袋 ×128→×313。一次真实 `runner.js tick` 完整跑通 **stop_fletching → equip_ammo → 开战**（3 动作，全 OK；后升级为动态 `train_Ranged_auto`）。
+- **扒窃与枫树新实测（2026-12-28）**：`train_Thieving_Herbalist` → `Thieving / Herbalist`（扒窃页默认海滨港；选农贸集市后点草药师开始；开始前连点进食把 164/370 补到 370/370）；`stop_thieving` → 空闲；`cut_MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
 - **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`craft_NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
@@ -122,5 +130,5 @@
 - 配方网格位置固定，但新增/解锁分类可能改变列表高度；跨版本先截一张图确认。
 - 数量输入（一次做多少）和「设置停止条件」对话框未校准；当前靠库存水位 + `stop_smithing` / `stop_fletching` 控制产量。
 - 选怪已数据驱动：`train_Ranged_auto` 依据官网游戏数据算出的最优安全怪覆盖所有有怪战斗区域（由 `game_data_driver.LAYOUT` 映射 UI）；食物槽成品切换仍靠用户在战斗页弹窗选择。`flee_combat` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
-- 采集/制造链已校准：伐木（普通树/橡树）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方未校准，需要时按上表方式截图补。
+- 采集/制造链已校准：伐木（普通树/橡树/枫树）、扒窃（农贸集市草药师）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方/NPC 未校准，需要时按上表方式截图补。
 - 战斗食物弹窗（本轮手动切到 Perch 用过）：点食物槽/底部食物区域弹出 `选择食物` 列表（鲤鱼 y≈735、鸡肉 y≈805、**鲈鱼 y≈885**、鲭鱼 y≈952、狗鱼 y≈1020，x≈900）；点 `鲈鱼` 后存档 `food.default` 变为 Perch（实测）。

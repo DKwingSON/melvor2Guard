@@ -50,7 +50,7 @@
 ### 目标等级与保底阶段（`planner.resolveGoal()`）
 
 - 每轮沿保底链解析：技能等级 < 目标等级 → 继续练该技能；≥ 目标等级 → 进入 `fallback`。`fallback` 是 `skill` 时继续判断它的等级，直到 `playbook` / `supply` 终端任务。
-- 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `flee_combat`、Fletching → `stop_fletching`、Smithing → `stop_smithing`），下一次判定进入保底阶段。
+- 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `flee_combat`、Fletching → `stop_fletching`、Smithing → `stop_smithing`、Thieving → `stop_thieving`），下一次判定进入保底阶段。
 - `playbook` 保底（如 `{"type":"playbook","playbook":"cut_NormalLog"}`）：空闲或接管时执行该 playbook；存档动作命中 playbook 的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
 - `supply` 保底（如 `{"type":"supply","skill":"Ranged","rule":"arrows"}`）：只关注所选规则及其官网配方依赖；缺则沿现有补料链补齐；选中规则达标时 `maintenance_ok`（待命），不会 `blocked`。
 - 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；新目标达标却缺保底会 `blocked/fallback_config`。

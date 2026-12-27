@@ -276,6 +276,54 @@
           "note": "缺矿自动采矿"
         }
       ]
+    },
+    "Thieving": {
+      "label": "扒窃",
+      "train": {
+        "label": "扒窃训练·草药师（农贸集市）",
+        "playbook": "train_Thieving_Herbalist",
+        "stop_playbook": "stop_thieving",
+        "manual": false,
+        "actions": [
+          "Thieving"
+        ],
+        "hint": "扒窃页→选择地点「农贸集市」→草药师「开始」。要求扒窃等级 38；每次成功约 +26 XP（官网动作表 xp=25），单次 2.85s，失败会掉血，开始前自动进食补血，食物不足时先沿官网烹饪/钓鱼配方补齐。"
+      },
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "扒窃食物（食物槽指定）",
+          "min": 400,
+          "raw_min": 100,
+          "recipes": {
+            "Perch": {
+              "cook": "cook_Perch",
+              "fish": "fish_Perch"
+            },
+            "Mackerel": {
+              "cook": "cook_Mackerel",
+              "fish": "fish_Mackerel"
+            },
+            "Beef": {
+              "cook": "cook_Beef"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "stop_cook",
+          "fish_stop": "stop_fish",
+          "stop_when_met": true,
+          "note": "扒窃失败会掉血，游戏低血量自动进食会消耗食物槽成品（当前 Perch）。训练中不打断；掉线/眩晕空闲时若熟食<400 或生料<100，自动沿官网配方烹饪/钓鱼补足后再继续训练。"
+        }
+      ]
     }
   }
 }
