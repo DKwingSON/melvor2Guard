@@ -1,0 +1,31 @@
+# 技能级 PlayBook 双重验证记录
+
+规则：每个技能级 playbook 必须通过**两轮真实 MCP 执行**（每轮的启动动作与 stop 动作都成功并校验存档），才可标记为完成。未完成项保持 pending。
+
+| Skill / PlayBook | 状态 | 第 1 轮证据 | 第 2 轮证据 | 备注 |
+|---|---|---|---|---|
+| Firemaking / `firemaking` | ✅ 2/2 | 01:44:13 `TeakLog` → `Firemaking / Teak Log` OK；01:44:29 stop → 空闲 OK | 01:44:40 `TeakLog` OK；01:44:49 stop → 空闲 OK | 已校准普通/橡/柳/柚木卡片与停止按钮 |
+| Woodcutting / `cutting` | 待双轮复核 | 历史实测（迁移前） | — | 现有 Normal/Oak/Maple 模板，待 MCP 两轮复核 |
+| Mining / `mining` | 待双轮复核 | 历史实测 | — | 仅 CopperOre |
+| Fishing / `fishing` | 待双轮复核 | 历史实测 | — | DockWaters / WindsweptShores |
+| Cooking / `cooking` | 待双轮复核 | 历史实测 | — | Perch / Mackerel / Beef |
+| Smithing / `smithing` | 待双轮复核 | 历史实测 | — | CopperBar / CopperArrowtips |
+| Fletching / `fletching` | 待双轮复核 | 历史实测 | — | ArrowShaft / HeadlessArrows / CopperArrows / NormalBow |
+| Thieving / `thieving` | 待双轮复核 | 历史实测 | — | 仅 Herbalist |
+| Ranged / `ranged` | 待双轮复核 | 历史实测 | — | 动态选怪 + Feathers + stop/equip |
+| Attack | 未建 playbook | — | — | manual |
+| Strength | 未建 playbook | — | — | manual |
+| Defence | 未建 playbook | — | — | manual |
+| Hitpoints | 未建 playbook | — | — | manual |
+| Magic | 未建 playbook | — | — | manual |
+| Prayer | 未建 playbook | — | — | manual |
+| Slayer | 未建 playbook | — | — | manual |
+| Farming | 未建 playbook | — | — | manual |
+| Ranching | 未建 playbook | — | — | manual |
+| Crafting | 未建 playbook | — | — | manual |
+| Runecrafting | 未建 playbook | — | — | manual |
+| Hunting | 未建 playbook | — | — | manual |
+| Beastcrafting | 未建 playbook | — | — | manual |
+| Astrology | 未建 playbook | — | — | manual |
+| Herblore | 未建 playbook | — | — | manual |
+| Agility | 未建 playbook | — | — | manual |

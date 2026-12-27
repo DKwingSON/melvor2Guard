@@ -1100,6 +1100,199 @@
           }
         ]
       }
+    },
+    "firemaking": {
+      "label": "生火（技能级 playbook）",
+      "skill": "Firemaking",
+      "expect_entity": "Firemaking",
+      "handler": "skilling",
+      "_dynamic": true,
+      "actions": {
+        "NormalLog": {
+          "label": "普通原木（NormalLog）",
+          "item": null,
+          "match": [
+            "Normal Log"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                536
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                214,
+                144
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                400,
+                180
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1182,
+                948
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "OakLog": {
+          "label": "橡木（OakLog）",
+          "item": null,
+          "match": [
+            "Oak Log"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                536
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                214,
+                144
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                400,
+                272
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1182,
+                948
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "WillowLog": {
+          "label": "柳木（WillowLog）",
+          "item": null,
+          "match": [
+            "Willow Log"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                536
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                214,
+                144
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                400,
+                362
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1182,
+                948
+              ],
+              "wait": 0.6
+            }
+          ]
+        },
+        "TeakLog": {
+          "label": "柚木（TeakLog）",
+          "item": null,
+          "match": [
+            "Teak Log"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                536
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                214,
+                144
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                400,
+                450
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1182,
+                948
+              ],
+              "wait": 0.6
+            }
+          ]
+        }
+      },
+      "stop": {
+        "steps": [
+          {
+            "op": "click",
+            "xy": [
+              45,
+              536
+            ],
+            "wait": 0.9
+          },
+          {
+            "op": "click",
+            "xy": [
+              1182,
+              948
+            ],
+            "wait": 0.4
+          }
+        ]
+      }
     }
   }
 }

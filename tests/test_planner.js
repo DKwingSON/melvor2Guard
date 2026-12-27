@@ -146,7 +146,7 @@ function test_plan_integrity() {
   assert.ok(!tr.tiers, 'hardcoded monster tiers must be removed');
   assert.ok(PBS[tr.playbook]);
   assert.deepEqual(Object.keys(PBS).sort(),
-    ['cooking', 'cutting', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
+    ['cooking', 'cutting', 'firemaking', 'fishing', 'fletching', 'mining', 'ranged', 'smithing', 'thieving'],
     'ui_map.playbooks must contain only skill-level playbooks');
   for (const [name, pb] of Object.entries(PBS)) {
     assert.ok(pb.handler && pb.skill, `skill playbook ${name} needs handler + skill`);
@@ -661,6 +661,12 @@ function test_skill_playbook_resolution_engine() {
   assert.equal(pb.expect_entity, 'Combat');
   assert.deepEqual(pb.match, ['Chicken']);
   assert.equal(skillPlaybooks.resolve(UI, 'ranged', { intent: 'stop' }, st).expect_idle, true);
+
+  st.skills.Firemaking = { level: 41, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'firemaking', { intent: 'train' }, st);
+  assert.equal(pb.expect_entity, 'Firemaking');
+  assert.deepEqual(pb.match, ['Teak Log'], 'lv41 should pick Teak (highest calibrated XP/h)');
+  assert.equal(skillPlaybooks.resolve(UI, 'firemaking', { intent: 'stop' }, st).expect_idle, true);
 
   const uiEquip = structuredClone(UI);
   uiEquip.consumableChoice = {
