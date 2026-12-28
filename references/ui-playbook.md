@@ -1,7 +1,5 @@
 # UI 坐标与校准手册（Melvor Idle 2 v0.11.9-alpha.7，1920×1080 无边框窗口）
 
-> **Agent 操作入口已改为 MCP 工具。** 本文用于内部实现与坐标校准；文中的 `node scripts/...` 命令只是内部/人工应急用法，不应作为 Agent 的操作方式（预演用 MCP `melvor_preview`，真实单次执行用 `melvor_playbook_run`）。
-
 > 自 2026-12-28 起 `data/ui_map.json → playbooks` 只保留技能级 playbook（当前列表以 `data/ui_map.json` 为准）。具体动作模板在该 playbook 的 `actions`（key=官网 action id，含 `item`/`match`/`steps`，可选 `observe` 观察区域）、`stop`、`equip` 内部；下文的 `cutting:NormalLog` 等写法表示“技能 playbook 内的动作模板”，不再是顶层 playbook 名。新增动作请加到对应技能条目里并跑 `node scripts/runner.js play <skill> --item <产物> [--dry-run]` 或 `play <skill> --stop`。
 
 ## 1. 截屏与输入（锁屏可用，已实测）
@@ -76,7 +74,7 @@
 **农务 Farming（单次收获+补种 playbook `farming`；计划仍 manual）**（侧栏 45,406）
 - 顶部标签：`农作物` **(310,105)**、`草药` **(516,105)**、`堆肥箱` **(724,105)**、`树木` **(930,105)**；每类下方是地块卡片。作物成熟（显示 `可收获`）时卡片底部绿色 `收获` 按钮约在 `(x,496)`；收获后同一卡片的空地显示 `种植` 按钮约 `(x,456)`。第一列中心 x≈510、第二列 x≈856、第三列 x≈1233。
 - 实测（2026-12-28）：`农作物` 第二/三块成熟生菜 `收获` (856,496)/(1233,496) → `种植` (856,456)/(1233,456)；`草药` 第一块成熟酸模草 `收获` (511,496) → `种植` (510,456)。收获是**瞬时动作**，不会改变存档 ActiveAction（仍保持原训练动作）；Farming XP 在存档更新后增加：两块生菜 +154.5、一块酸模草 +88.58。`种植` 本身不给 XP 并消耗种子（生菜 3 粒/块、酸模草 2 粒/块）。
-- `farming` playbook 的 `Lettuce`/`SourweedHerb` action 用 `expect_skill_xp: Farming` 校验（`runner.verify()` 比较动作前后 XP，只有 XP 真正增加才判成功；无变化判失败）。脚本仍保持 `manual: true`：作物成熟以小时计（生菜约 2.5h、酸模草约 3h），且 `自动化（已种植产物/已选产物）` 需在商店购买「农务 → 农场帮工I」并消耗 Wine，当前没有该升级、Wine 仅 1，无法无人值守循环；可用 `melvor_playbook_run(playbook='farming', item='Lettuce'|'SourweedHerb')` 单次执行收获+补种。
+- `farming` playbook 的 `Lettuce`/`SourweedHerb` action 用 `expect_skill_xp: Farming` 校验（`runner.verify()` 比较动作前后 XP，只有 XP 真正增加才判成功；无变化判失败）。脚本仍保持 `manual: true`：作物成熟以小时计（生菜约 2.5h、酸模草约 3h），且 `自动化（已种植产物/已选产物）` 需在商店购买「农务 → 农场帮工I」并消耗 Wine，当前没有该升级、Wine 仅 1，无法无人值守循环；可用 `node scripts/runner.js play farming --item Lettuce`（或 `--item SourweedHerb`）单次执行收获+补种。
 - 生长中的地块有 `长按浇水` 按钮（第一列约 **(560,490)**，长按约 1s）。浇水后按钮变 `已浇水`、自动化条百分比 86%→93%，剩余成熟计时仍按真实时间递减（实测 1h55m→1h54m），不会立即成熟；第二/三列在 (866,490)/(1244,490) 附近。
 - 顶部标签可直接点击切换；点地块下的 `自动化` 条会弹出说明（提示购买农场帮工I），再点一次同位置关闭；弹窗打开时不要点地里的 `种植`（会被弹窗遮挡）。
 

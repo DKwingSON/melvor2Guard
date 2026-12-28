@@ -2,12 +2,10 @@
   "name": "melvor2guard",
   "version": "1.0.0",
   "private": true,
-  "description": "Melvor Idle 2 guard workspace: read-only save parsing, planner, Windows background input, MCP server.",
+  "description": "Melvor Idle 2 guard workspace: read-only save parsing, planner, Windows background input.",
   "main": "scripts/runner.js",
   "scripts": {
-    "test": "node tests/test_planner.js && node tests/test_advisor.mjs && node tests/test_mcp.mjs",
-    "test:mcp": "node tests/test_mcp.mjs",
-    "mcp": "node scripts/mcp_server.mjs",
+    "test": "node tests/test_planner.js && node tests/test_advisor.mjs",
     "status": "node scripts/runner.js status",
     "dry-run": "node scripts/runner.js tick --dry-run",
     "scheduler:start": "node scripts/scheduler.js start",
@@ -21,9 +19,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
     "koffi": "^2.15.1",
-    "sharp": "^0.35.6",
-    "zod": "^4.6.7"
+    "sharp": "^0.35.6"
   }
 }

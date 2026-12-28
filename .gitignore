@@ -2,4 +2,3 @@ node_modules/
 .runtime/
 .worktrees/
 .acl-recovery/
-.dsh-bundles/

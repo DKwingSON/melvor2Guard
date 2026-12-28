@@ -505,7 +505,7 @@
         "actions": [
           "Farming"
         ],
-        "hint": "农务为被动成长：收获已成熟作物才给 Farming XP（生菜 ≤75、酸模草 86 等），种植本身不给 XP。单次收获+补种动作已做成 farming playbook（Lettuce/SourweedHerb），可用 MCP melvor_playbook_run 指定 item 执行；但作物成熟需数小时且自动收获需要商店购买农场帮工I与 Wine，暂不能无人值守循环，所以计划仍标 manual。"
+        "hint": "农务为被动成长：收获已成熟作物才给 Farming XP（生菜 ≤75、酸模草 86 等），种植本身不给 XP。单次收获+补种动作已做成 farming playbook（Lettuce/SourweedHerb），可用 node scripts/runner.js play farming --item Lettuce（或 SourweedHerb）执行；但作物成熟需数小时且自动收获需要商店购买农场帮工I与 Wine，暂不能无人值守循环，所以计划仍标 manual。"
       },
       "supplies": []
     },

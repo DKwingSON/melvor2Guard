@@ -1,6 +1,6 @@
 # 技能级 PlayBook 双重验证记录
 
-规则：每个技能级 playbook 必须通过**两轮真实 MCP 执行**（每轮的启动动作与 stop 动作都成功并校验存档），才可标记为完成。未完成项保持 pending。
+规则：每个技能级 playbook 必须通过**两轮真实 CLI 执行**（`node scripts/runner.js play <playbook>`，每轮的启动动作与 stop 动作都成功并校验存档），才可标记为完成。未完成项保持 pending。
 
 | Skill / PlayBook | 状态 | 第 1 轮证据 | 第 2 轮证据 | 备注 |
 |---|---|---|---|---|
