@@ -901,29 +901,6 @@ function test_skill_playbook_resolution_engine() {
   assert.throws(() => skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState),
     /未配置当前动作 UnknownNpc 的停止按钮/);
 
-  // A resolution failure must not stay permanently paused after the UI/config
-  // has been fixed; runtime failures must still keep their two-strike brake.
-  const runner = require(path.join(ROOT, 'scripts', 'runner'));
-  const chefState = structuredClone(st);
-  chefState.active = { entity: 'Thieving', action: 'Chef' };
-  const chefFail = {
-    sig: 'thieving|Thieving|Chef', count: 2, playbook: 'thieving',
-    reason: 'playbook 解析失败：thieving 未配置当前动作 Chef 的停止按钮',
-  };
-  assert.equal(runner.shouldResetResolutionFailure(
-    chefFail, 'thieving|Thieving|Chef', UI, 'thieving', { intent: 'stop' }, chefState), true,
-  'the old Chef resolution failure can retry once the stop route resolves');
-  assert.equal(runner.shouldResetResolutionFailure(
-    { ...chefFail, reason: '动作未变化' }, 'thieving|Thieving|Chef',
-    UI, 'thieving', { intent: 'stop' }, chefState), false,
-  'runtime verification failures must keep the two-strike brake');
-  const unknownState = structuredClone(st);
-  unknownState.active = { entity: 'Thieving', action: 'UnknownNpc' };
-  assert.equal(runner.shouldResetResolutionFailure(
-    { ...chefFail, sig: 'thieving|Thieving|UnknownNpc' }, 'thieving|Thieving|UnknownNpc',
-    UI, 'thieving', { intent: 'stop' }, unknownState), false,
-  'an action with no stop template still stays blocked');
-
   pb = skillPlaybooks.resolve(UI, 'cooking', { intent: 'produce', item: 'Beef' }, st);
   assert.deepEqual(pb.match, ['Beef']);
   pb = skillPlaybooks.resolve(UI, 'fishing', { intent: 'produce', item: 'RawMackerel' }, st);
@@ -1655,6 +1632,79 @@ function test_tick_catches_action_exception_and_persists_error_state() {
   }
 }
 
+function test_tick_retries_after_repeated_failure() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const tmp = mkTmp('_tick_retry_test_');
+  const names = ['STATE', 'GOALS', 'STATUS', 'FAIL', 'LOG', 'SUMMARY', 'HISTORY', 'LOCK'];
+  const saved = {};
+  for (const n of names) saved[n] = runner[n];
+  const oldRun = runner.runPlaybook;
+  const oldPick = runner.preferredMonster;
+  const oldRefresh = runner.refreshDecisionView;
+  const oldPreflight = runner.selfRepair.preflight;
+  const oldInject = runner.gameDataDriver.injectDynamicTrain;
+  const oldReadState = runner.core.readState;
+  const oldPrintWindow = runner.winio.printWindow;
+  try {
+    for (const n of names) runner[n] = path.join(tmp, n.toLowerCase());
+    fs.writeFileSync(runner.GOALS, JSON.stringify({ target: 'Ranged', interrupt_unrelated: true }));
+    // Pretend this exact state already failed twice; the next tick must still
+    // call the playbook instead of pausing automation.
+    fs.writeFileSync(runner.FAIL, JSON.stringify({
+      sig: 'ranged||', count: 2, playbook: 'ranged',
+      t: '2026-12-29 00:00:00', reason: '动作仍为空（点击未生效）',
+    }));
+    const st = baseState({ quiver: 150, bank: { CopperArrows: 385 } });
+    const fakeDec = {
+      mode: 'idle_action', message: '需要补装弹药', goal: {},
+      supplies: [], action: null, blocked: null,
+      save_progress: {}, ammo: { min: 200 },
+    };
+    const fakeStatus = {
+      mode: 'idle_action', message: '需要补装弹药', goal: {},
+      supplies: [], active: st.active, blocked: null,
+      pending: null, save_progress: {}, ammo: { min: 200 },
+    };
+    let attempts = 0;
+    const fail = () => {
+      attempts += 1;
+      throw makeErr('RuntimeError', 'simulated repeated failure');
+    };
+    runner.preferredMonster = () => null;
+    runner.gameDataDriver.injectDynamicTrain = () => {};
+    runner.core.readState = () => baseState({ quiver: 150, bank: { CopperArrows: 385 } });
+    runner.selfRepair.preflight = () => ({ detected: [], repairs: [] });
+    runner.runPlaybook = fail;
+    runner.refreshDecisionView = (state, goals) => [structuredClone(fakeDec), structuredClone(fakeStatus)];
+    runner.winio.printWindow = () => null;
+    const oldErr = console.error;
+    console.error = () => {};
+    let rc;
+    try {
+      rc = runner._tick(false, true);
+    } finally {
+      console.error = oldErr;
+    }
+    assert.equal(rc, 1);
+    assert.equal(attempts, 1, 'a previously failed state must still be retried');
+    const failState = runner.readJson(runner.FAIL) || {};
+    assert.equal(failState.count, 3, 'the failed attempt must still be counted for diagnostics');
+    const status = runner.readJson(runner.STATUS) || {};
+    assert.notEqual(status.mode, 'blocked', 'repeated failures must not pause the scheduler');
+    assert.equal(status.last_result.ok, false);
+  } finally {
+    for (const n of names) runner[n] = saved[n];
+    runner.runPlaybook = oldRun;
+    runner.preferredMonster = oldPick;
+    runner.refreshDecisionView = oldRefresh;
+    runner.selfRepair.preflight = oldPreflight;
+    runner.gameDataDriver.injectDynamicTrain = oldInject;
+    runner.core.readState = oldReadState;
+    runner.winio.printWindow = oldPrintWindow;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 function test_tick_outer_exception_updates_status_and_releases_lock() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const tmp = mkTmp('_tick_outer_test_');
@@ -1927,6 +1977,7 @@ const TESTS = {
   test_thieving_plan_trains_and_falls_back_to_maple,
   test_thieving_toolbelt_parse_and_dynamic_policy,
   test_tick_catches_action_exception_and_persists_error_state,
+  test_tick_retries_after_repeated_failure,
   test_tick_outer_exception_updates_status_and_releases_lock,
   test_ui_templates_only_cache_verified_controls,
   test_verify_loadout_requires_weapon_kind,

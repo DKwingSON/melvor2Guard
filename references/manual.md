@@ -46,7 +46,7 @@
 - 每次调用 `runner.js tick` 在执行动作前自动预检：读取 `.runtime/tick.log` 上次游标之后的新异常（游标保存在 `.runtime/auto_repair.json`），不会重复处理旧日志。
 - **方案自愈**：若本地 `.runtime/ui_map.json` 留有旧的固定首格盲选覆盖或蓝格启发式，tick 只在内存中恢复默认的 `ranged --equip`：搜索目标物品并用官方图标模板匹配物品格，绝不盲点第一个结果。每轮还会为贪心选中的消耗品动态生成带 `pick_icon` 的装弹步骤。
 - **识别失败**：`pick_icon_cell` 的抓图、模板缺失、低分或区分度不足都会记录在 `.runtime/auto_repair.json` 并等待下一轮重试或人工排查；旧的 `pick_blue_cell` 也仅记录。两者都不会自动降级为颜色猜测或固定首格盲选，也不会仅因识别失败自动清除失败计数。
-- **异常兜底**：动作抛异常时不再让整轮退出，会记录 `action_error`、失败计数、摘要和状态；连续两次同状态失败后按既有规则暂停自动点击。未预期异常会记录 `tick_error` 并刷新 `status.json` / `summary.md` / `history.md`，下一轮自动重试；未知异常只记录在 `auto_repair.json`，不会盲目重置游戏 UI、目标或补给配置。
+- **异常兜底**：动作抛异常时不再让整轮退出，会记录 `action_error`、失败计数、摘要和状态；重复失败不会暂停值守，下一 tick 仍会继续重试。未预期异常会记录 `tick_error` 并刷新 `status.json` / `summary.md` / `history.md`，下一轮自动重试；未知异常只记录在 `auto_repair.json`，不会盲目重置游戏 UI、目标或补给配置。
 - 可单独运行只读预检：`node scripts/runner.js repair`（不点击游戏）；`runner.js status` 会显示最近一次自动修复，`status --json` 的 `auto_repair` 字段包含检测计数、最近错误与修复结果。修复能力有边界：游戏离线、配置缺失、UI 改版等未知/永久故障仍需人工处理，不会无限重试。
 
 ### 目标等级与保底阶段（`planner.resolveGoal()`）
@@ -73,9 +73,9 @@
 | 正在做与目标无关的事 | `busy_other` | 不干预；仅 `goals.interrupt_unrelated=true` 时接管 |
 | `kind=food` 没食物（熟食<min）：有生料 | `idle_action` | 执行 `cook_*` 烹饪 |
 | `kind=food` 没食物且没生料，或生料<raw_min | `idle_action` | 执行 `fish_*` 去钓鱼 |
-| 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手排查，留 `.runtime/last_fail.png`（异常兜底，不是补给策略） |
+| 同一 playbook 在同一状态下重复失败 | 继续重试 | 写入 `.runtime/fail.json` 与 `.runtime/last_fail.png` 供排障；下一 tick 仍执行，成功后自动清除 |
 
-> 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`food_config`/`no_food_route`（食物需要补货但未配置补料路线，属配置错误）。
+> 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`food_config`/`no_food_route`（食物需要补货但未配置补料路线，属配置错误）。重复失败不再暂停自动操作，仍每轮重试并保留失败记录。
 
 补给规则按该目标 `supplies[]` 顺序求值；**依赖不在 `plans.json` 里手写**：planner 用 `recipe_data.deriveSupplyNeeds()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 从 melvor2.com 技能计算器页的 `data-ingredients` 抓取）推导每个产物的原料，再映射到同技能覆盖该原料的 supply 规则。`ensure()` 会先递归满足这些依赖再执行本规则，所以**原料规则可以不写在前面**。官方 Cooking 配方同时用于推导战斗食物的生料（`raw`）。Ranged 完整生产树（阈值与官网配方原料）：
 
@@ -157,14 +157,14 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
 - **`maintenance_ok`**：不是错误。表示 `supply` 保底任务的目标规则已达标，当前待命；缺料时会自动沿补料链补齐。
 - **远程打不出伤害 / 只掉血 / 弹药不足**：先看 `runner.js status` 的「弹药」行——箭袋空或 `Equipment.Ammo` 不是当前武器所需弹药时角色会站着挨打。状态还会显示官方模拟的贪心选择与 XP/h；若当前选择不是想要的，看 `.runtime/recommendation.json` 的 `consumable_choice.candidates`（候选库存、等级、XP/h、ammo/h）。银行有更优可用弹药时会自动 `ranged --equip`；没有可立即装备的候选才按 `arrows` 铜箭链补齐。战斗中箭袋<200 或发现更优弹药会先 `ranged --stop`。若装弹失败看 `.runtime/last_fail.png`、`.runtime/icon_match.json`、`.runtime/icon_match_fail.png`：图标下载失败/模板缺失/分数低只记录并重试，不会盲点；搜索框要先点进输入框再用 `winio.typeText` 输入中文，且只在当前页签 面板1 内过滤。
-- **自动伐木 / 采矿 / 打巨型鸡未生效**：`cutting:NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mining:CopperOre`（(45,632) → 铜矿石 (897,539)）、`ranged:Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (915,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `cutting --stop` (1700,928)、`mining --stop` (1695,882)、`ranged --stop` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
+- **自动伐木 / 采矿 / 打巨型鸡未生效**：`cutting:NormalLog`（侧栏伐木 45,504 → 普通树 砍伐 (321,306)）、`mining:CopperOre`（(45,632) → 铜矿石 (897,539)）、`ranged:Feathers`（远程 → 6 次进食 → 未选择区域 → 战斗区域页签 (850,148) → 腐化农田 (480,415) → 巨型鸡 战斗 (1702,536)）；停止分别是 `cutting --stop` (1700,928)、`mining --stop` (1695,882)、`ranged --stop` (45,244) → (1513,983)。全部已实测（存档校验到 `Woodcutting/Normal Tree`、`Woodcutting/Oak Tree`、`Mining/Copper Ore`、`Combat/Giant Chicken` 及空闲）。
 - **自动开战没生效 / 选错怪 / 不切弹药**：先看 `.runtime/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play ranged --dry-run` 与 `runner.js play ranged --equip --dry-run` 打印的动态步骤。`ranged --equip` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `.runtime/tick.log` 的 `[WARN] dynamic train recommendation failed`。若 UI 改版或弹窗没滚到顶，看 `.runtime/last_fail.png` 重测 `game_data_driver.LAYOUT` 的通用布局参数（区域首行/行距、怪物首行/行距/滚轮位移/战斗列 x）。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
 - **测试开战/补料流程**：`node scripts/runner.js play ranged`（或 `play fletching --item CopperArrows` / `play cutting --item NormalLog` / `play mining --item CopperOre` / `play ranged --item Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
-- **`blocked/repeated_failure`**：看 `.runtime/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。修好 playbook 后删 `.runtime/fail.json`，再 `runner.js play <name>` 验证。
+- **重复失败 / `.runtime/fail.json`**：看 `.runtime/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。重复失败不再暂停自动操作，下一 tick 会继续重试；修好 playbook 后直接等下一轮或 `runner.js play <name>` 验证，成功后失败记录自动清除。
  - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `.runtime/tick.log`（Node 路径、`node_modules` 等错误）、`.runtime/summary.md` 的生成时间和 `.runtime/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
-- **自动修复与残留问题**：看 `.runtime/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_icon_cell`（及旧 `pick_blue_cell`）抓图/匹配失败只记录并等待下一轮重试或人工排查，不会切到颜色猜测或固定首格盲选；非已知异常只记录并按两次失败暂停，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
+- **自动修复与残留问题**：看 `.runtime/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_icon_cell`（及旧 `pick_blue_cell`）抓图/匹配失败只记录并等待下一轮重试或人工排查，不会切到颜色猜测或固定首格盲选；非已知异常只记录并继续下一轮重试，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。
 - **坐标依赖**：所有坐标基于 1920×1080 无边框窗口与 v0.11.9-alpha.7，换分辨率/改 UI 要重校准（`references/ui-playbook.md`）。
 - **动作校验**：`runPlaybook` 以存档刷新为准；点击后 0.8s 内写入的存档可能还是旧状态，会继续等下一次存档再判，避免把已生效的点击误报失败。
 
@@ -172,7 +172,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**最终装弹/动作校验基于存档**；截图用于按官方图标模板定位待点击物品格（`pick_icon`）、校准坐标与失败排查，不能作为“装错物品仍成功”的依据。
 - 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
-- **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。
+- **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。重复失败只记录并继续重试。
 - 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；羽毛规则达标后从打鸡 `ranged --stop` 回来继续箭矢链/训练。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`cooking --stop` / `fishing --stop`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。

@@ -141,7 +141,7 @@
    - 都不是 → `busy_other`（默认不干预）；`interrupt_unrelated=true` 时直接执行下一步 playbook。
 3. 空闲时：`pending_step()` —— 先看 `ammo` 守卫：有官方推荐的贪心候选且银行有货（或当前箭袋<min 需补装）时先做图标识别装弹（即使箭袋还高于 min，只要银行有更优候选也会切换）；没有可立即装备的候选时才回退到对 `ensure(含回退物品的规则)`，再对 `pending_rule` 调 `ensure()` 得链上第一个缺口动作；都满足则看 `train`（动态 playbook 由官网数据生成后执行）。装弹/图标未就绪时明确 `blocked`，绝不盲点。
 
-**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`ammo_no_route`（回退补给链本身缺失）、`icon_unavailable`（官方图标未下载/缓存不可用）、`consumable_ui_unavailable`（缺动态装弹步骤/官方中文名）、`consumable_choice_stale`（推荐与当前存档瞬时不一致，等待下一轮重算）。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
+**blocked 类型（只剩异常兜底）**：`no_plan`（技能没方案）、`no_supply_route`（某规则缺 playbook，配置错误）、`no_food_route` / `food_config`（食物链配置错误）、`train_manual`（训练要手动/未校准）、`ammo_no_route`（回退补给链本身缺失）、`icon_unavailable`（官方图标未下载/缓存不可用）、`consumable_ui_unavailable`（缺动态装弹步骤/官方中文名）、`consumable_choice_stale`（推荐与当前存档瞬时不一致，等待下一轮重算）。重复失败不再暂停值守，只保留失败记录并在下一轮重试。`tests/test_planner.js` 断言正常缺料场景一律 `idle_action`。
 
 ## ui_map.json：`playbooks.<skill>`
 
