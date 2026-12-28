@@ -97,6 +97,7 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         首把已校准生产�
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。
+- **用户人工约束（不可移除）**：不自动更换单件武器、护甲、饰品；允许自动切换整套 loadout（射手/战士/法师）和自动选择/装填 Ranged 弹药，食物槽切换不属于装备。当前自动装备只有 `ui_map.loadouts` 整套切换和 `*.equip` 弹药装填两条路径，任何新增功能都不得增加单件武器/护甲/饰品的替换。
 - `state['equipment']['Equipment']['Ammo']` = 箭袋里的箭种，`state['equipment_counts']['Equipment']['Ammo']` = 堆叠数量（解析槽值前 4 字节 int32）。
 - `plans.json` 的 `skills.Ranged.ammo = {min: 200, equip_item: "CopperArrows", equip_playbook: "ranged", flee_playbook: "ranged"}`；`equip_item`/`equip_playbook` 现在是动态推荐不可用时的安全回退，不再决定正常情况用哪种箭。
 - **统一贪心规则**：`choose_monster.mjs` 按当前装备的武器所需弹药类型（弓→Arrows、弩→Bolts）枚举**银行+当前箭袋中实际拥有**、且满足官网等级要求的同类型弹药；对每种候选分别用官网模拟器算最优安全怪与目标 XP/h，按 XP/h 降序、平局按更低弹药/小时排序。只有能立即使用的候选才可被选中：银行有库存，或当前已装备且箭袋 ≥ `ammo.min`。因此箭袋还有 200+ 支铜箭但银行有 668 支铁箭时，会选更高 XP/h 的铁箭（当前存档实测 IronArrows 9768 XP/h > CopperArrows 9311 > StoneArrows 8945）。库存为 0 或等级不够的候选自动剔除。

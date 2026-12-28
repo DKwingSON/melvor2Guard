@@ -213,6 +213,27 @@ function test_remaining_explicit_choices_are_allowlisted() {
   assert.deepEqual(PLANS.skills.Cooking.supplies, []);
 }
 
+function test_auto_equipment_is_limited_to_whole_loadouts_and_ammo() {
+  // User constraint: never auto-replace one weapon, armour piece or jewellery.
+  const loadouts = Object.entries(UI.loadouts || {});
+  assert.ok(loadouts.length > 0);
+  for (const [name, meta] of loadouts) {
+    assert.ok(meta.weapon_kind, `${name} loadout must declare its weapon kind`);
+    assert.ok(Array.isArray(meta.steps) && meta.steps.length,
+      `${name} loadout must be a calibrated whole-loadout switch`);
+  }
+  const equipTemplates = Object.entries(UI.playbooks || {}).filter(([, pb]) => pb.equip);
+  assert.ok(equipTemplates.length > 0);
+  for (const [name, pb] of equipTemplates) {
+    assert.equal(pb.equip.expect_ammo, true,
+      `${name}.equip must only equip ammunition, never a single weapon/armour/jewellery item`);
+    assert.ok(/弹药|箭袋/.test(String(pb.equip.label || '')),
+      `${name}.equip label must state that it equips ammunition`);
+    assert.ok((pb.equip.steps || []).some(st => st.op === 'bank_equip_all'),
+      `${name}.equip must target the calibrated ammo equip control`);
+  }
+}
+
 function test_runtime_files_use_gitignored_runtime_dir() {
   const { execFileSync } = require('node:child_process');
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
@@ -2434,6 +2455,7 @@ const TESTS = {
   test_training_inputs_are_derived_from_selected_recipe,
   test_plan_integrity,
   test_remaining_explicit_choices_are_allowlisted,
+  test_auto_equipment_is_limited_to_whole_loadouts_and_ammo,
   test_preferred_monster_switch,
   test_combat_playbook_uses_calibrated_area_category_tab,
   test_runtime_files_use_gitignored_runtime_dir,

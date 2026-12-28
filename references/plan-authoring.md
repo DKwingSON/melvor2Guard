@@ -235,6 +235,7 @@
 
 以下项目经审计后保留；它们是安全阈值、当前存档未解析的数据或自动化必须依赖的 UI 校准，不是遗漏的逐项依赖清单：
 
+- **用户人工约束（不可移除）**：不自动更换单件武器、护甲、饰品。允许整套 loadout（射手/战士/法师）自动切换、Ranged 弹药自动选择与装填、食物槽自动切换；不得新增任何单件武器/护甲/饰品替换入口。当前装备类自动模板仅 `ui_map.loadouts`（整套）与各战斗 playbook 的 `equip`（弹药，`expect_ammo:true`）。
 - `Ranged.supplies.arrows.items=[CopperArrows]` 与 `ammo.equip_item=CopperArrows`：这是“没有任何可用箭矢、也没有可装备候选”时的安全回退；只要银行/箭袋有可用弹药，`evaluateConsumables()` 会按官网模拟器从已拥有且等级达标的箭种中动态选优，回退规则不会抢占已选中的其他箭种。要移除回退，还需把“没有库存时选择哪一种可制造箭”的策略完整建模，当前保留最小回退以避免空弹。
 - `Magic.supplies.water_rune.items=[WaterRune]`：`core.readState()` 目前不解析角色当前装备的法术，无法从存档得出法术对应符文；水符文是当前法术的显式安全约束，后续解析法术后可改为按法术自动推导。
 - `Fishing.train.item=RawPerch`：官网钓鱼动作表没有把荧光饵等消耗品列成 `ingredients`，自动选 `WindsweptShores` 可能因饵料不足卡住，故保留无饵点作为最小固定项；其余钓鱼动作仍按已校准动作与官网等级运行。
