@@ -338,6 +338,24 @@ function recordFail(playbook, active, reason) {
   return cur;
 }
 
+/**
+ * A two-failure pause is a safety brake for runtime failures. A resolution
+ * failure is different: after a UI/config fix, the exact same signature can
+ * resolve correctly now, so a permanent pause would make the fix ineffective
+ * until a human edits .runtime/fail.json. Only reset that narrow case, and
+ * only when the current request resolves to an executable template.
+ */
+function shouldResetResolutionFailure(fail, sig, uiMap, name, request, state) {
+  if (!fail || fail.sig !== sig || (Number(fail.count) || 0) < 2) return false;
+  if (!/^playbook 解析失败/.test(String(fail.reason || ''))) return false;
+  try {
+    const pb = skillPlaybooks.resolve(uiMap, name, request || {}, state);
+    return Boolean(pb && Array.isArray(pb.steps) && pb.steps.length);
+  } catch (e) {
+    return false;
+  }
+}
+
 function hasGoal(goals) {
   const g = goals || {};
   return Boolean(g.target || ((g.targets || []).length));
@@ -681,11 +699,34 @@ function _tick(dry = false, quiet = false) {
     const fail = readJson(R.FAIL, {}) || {};
     const sig = `${name}|${st.active.entity}|${st.active.action}`;
     if (fail.sig === sig && (fail.count || 0) >= 2) {
-      blockedOverride = {
-        kind: 'repeated_failure', playbook: name,
-        message: `同一状态连续失败 2 次，暂停自动操作：${fail.reason}`,
-      };
-      break;
+      if (R.shouldResetResolutionFailure(fail, sig, uiMap, name, act, st)) {
+        let cleared = Boolean(dry);
+        if (!dry) {
+          try {
+            if (fs.existsSync(R.FAIL)) fs.unlinkSync(R.FAIL);
+            cleared = true;
+            logEvent('fail_reset', {
+              playbook: name, active: sig, reason: fail.reason,
+              detail: '旧解析失败现已可解析，清除暂停计数并重试',
+            });
+          } catch (e) {
+            cleared = false;
+          }
+        }
+        if (!cleared) {
+          blockedOverride = {
+            kind: 'repeated_failure', playbook: name,
+            message: `同一状态连续失败 2 次，暂停自动操作：${fail.reason}`,
+          };
+          break;
+        }
+      } else {
+        blockedOverride = {
+          kind: 'repeated_failure', playbook: name,
+          message: `同一状态连续失败 2 次，暂停自动操作：${fail.reason}`,
+        };
+        break;
+      }
     }
     let ok;
     let detail;
@@ -1180,7 +1221,7 @@ function main(argv = process.argv.slice(2)) {
 
 Object.assign(R, {
   now, logEvent, say, saveMtime, waitForNewSave, ammoOf, verify, runPlaybook,
-  actionVerified, maybeRecordUiTemplate, executeWithTemplate,
+  actionVerified, maybeRecordUiTemplate, executeWithTemplate, shouldResetResolutionFailure,
   recordFail, hasGoal, goalSummaryLines, saveProgressLine, foodBrief, ammoBrief,
   buildSummary, appendHistory, preferredMonster, refreshDecisionView, acquireLock,
   recordUnexpectedTick, tick, _tick,

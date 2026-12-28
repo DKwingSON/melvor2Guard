@@ -36,6 +36,29 @@ function stopPlaybook(meta, name, state = null) {
     ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
   }));
   const active = String((((state || {}).active || {}).action) || '');
+  // Some skills keep several locations in one skill page (e.g. thieving's
+  // Seashade Port vs Farmer's Market). `routes` lets an action override every
+  // click of the stop template (location navigation AND the final stop button)
+  // instead of only the last click like `buttons` does.
+  const route = stop.routes && typeof stop.routes === 'object' ? stop.routes[active] : undefined;
+  if (route !== undefined) {
+    if (!Array.isArray(route)) throw new Error(`${name} 的 ${active} 停止路线必须是坐标数组`);
+    const clickSteps = steps.filter(step => step.op === 'click' && Array.isArray(step.xy));
+    if (route.length !== clickSteps.length) {
+      throw new Error(`${name} 的 ${active} 停止路线点击次数(${route.length})与 stop 模板(${clickSteps.length})不一致`);
+    }
+    route.forEach((xy, n) => {
+      if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) {
+        throw new Error(`${name} 的 ${active} 停止路线第 ${n + 1} 个坐标无效`);
+      }
+      clickSteps[n].xy = [xy[0], xy[1]];
+    });
+    return {
+      label: `${meta.label || name}·停止`,
+      expect_idle: true,
+      steps,
+    };
+  }
   if (stop.buttons && typeof stop.buttons === 'object') {
     if (active && !Array.isArray(stop.buttons[active])) {
       throw new Error(`${name} 未配置当前动作 ${active} 的停止按钮`);

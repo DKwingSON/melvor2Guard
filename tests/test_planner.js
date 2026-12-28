@@ -559,6 +559,9 @@ function test_thieving_plan_trains_and_falls_back_to_maple() {
   assert.ok(PBS.thieving.actions.Farmer, 'Farmer action must be calibrated');
   assert.deepEqual(PBS.thieving.stop.buttons.Farmer, [494, 368]);
   assert.deepEqual(PBS.thieving.stop.buttons.Herbalist, [493, 592]);
+  assert.deepEqual(PBS.thieving.stop.routes.Chef,
+    [[45, 920], [340, 108], [863, 380], [494, 818]],
+    'Chef stop route must navigate to Seashade Port before clicking its stop button');
   const goals = {
     target: 'Thieving', target_level: 60, start_level: 42, start_xp: 46352.81,
     fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog', label: '砍枫树' },
@@ -786,9 +789,43 @@ function test_skill_playbook_resolution_engine() {
   stopState.active = { entity: 'Thieving', action: 'Farmer' };
   stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
   assert.deepEqual(stopPb.steps[stopPb.steps.length - 1].xy, [494, 368]);
+  stopState.active = { entity: 'Thieving', action: 'Chef' };
+  stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
+  assert.equal(stopPb.expect_idle, true);
+  assert.deepEqual(
+    stopPb.steps.filter(s => s.op === 'click' && Array.isArray(s.xy)).map(s => s.xy),
+    [[45, 920], [340, 108], [863, 380], [494, 818]],
+    'an action in another location must override the whole stop click route');
+  const badUI = structuredClone(UI);
+  badUI.playbooks.thieving.stop.routes.Chef = [[45, 920]];
+  assert.throws(() => skillPlaybooks.resolve(badUI, 'thieving', { intent: 'stop' }, stopState),
+    /点击次数\(1\)与 stop 模板\(4\)不一致/);
   stopState.active = { entity: 'Thieving', action: 'UnknownNpc' };
   assert.throws(() => skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState),
     /未配置当前动作 UnknownNpc 的停止按钮/);
+
+  // A resolution failure must not stay permanently paused after the UI/config
+  // has been fixed; runtime failures must still keep their two-strike brake.
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const chefState = structuredClone(st);
+  chefState.active = { entity: 'Thieving', action: 'Chef' };
+  const chefFail = {
+    sig: 'thieving|Thieving|Chef', count: 2, playbook: 'thieving',
+    reason: 'playbook 解析失败：thieving 未配置当前动作 Chef 的停止按钮',
+  };
+  assert.equal(runner.shouldResetResolutionFailure(
+    chefFail, 'thieving|Thieving|Chef', UI, 'thieving', { intent: 'stop' }, chefState), true,
+  'the old Chef resolution failure can retry once the stop route resolves');
+  assert.equal(runner.shouldResetResolutionFailure(
+    { ...chefFail, reason: '动作未变化' }, 'thieving|Thieving|Chef',
+    UI, 'thieving', { intent: 'stop' }, chefState), false,
+  'runtime verification failures must keep the two-strike brake');
+  const unknownState = structuredClone(st);
+  unknownState.active = { entity: 'Thieving', action: 'UnknownNpc' };
+  assert.equal(runner.shouldResetResolutionFailure(
+    { ...chefFail, sig: 'thieving|Thieving|UnknownNpc' }, 'thieving|Thieving|UnknownNpc',
+    UI, 'thieving', { intent: 'stop' }, unknownState), false,
+  'an action with no stop template still stays blocked');
 
   pb = skillPlaybooks.resolve(UI, 'cooking', { intent: 'produce', item: 'Beef' }, st);
   assert.deepEqual(pb.match, ['Beef']);
