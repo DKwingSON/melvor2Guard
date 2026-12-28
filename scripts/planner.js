@@ -1056,17 +1056,24 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   if (fr) {
     warn = `；⚠ 食物不足（${fr.current || '?'} ${fr.have}/${fr.need}，生料 ${fr.raw || '?'} ` +
       `${fr.raw_have ?? 0}/${fr.raw_min ?? 0}），` +
-      (fr.combat_min > 0 ? `低于安全线 ${fr.combat_min} 会先脱战补料` : '战斗中不打断，结束后会自动补');
+      (fr.combat_min > 0 ? `低于安全线 ${fr.combat_min} 会先停止当前训练补料` : '战斗中不打断，结束后会自动补');
   }
-  // A combat target does not end on its own, so waiting for it to finish with
-  // no food can kill the character and block every subsequent action behind
-  // the death modal. Leave combat before the food reaches zero, then let the
-  // normal supply chain cook/fish and resume the same target.
+  const ruleHit = activeRules.find(r => ruleMatches(r, entity, action)) || null;
+  // Continuous target training does not end on its own, so waiting for it to
+  // finish with no food can kill the character and block every subsequent
+  // action behind the death modal. Stop before the food reaches zero, then
+  // let the normal supply chain cook/fish and resume the same target.
+  const trainNames = trainInfo
+    ? new Set([...(trainInfo.actions || []), trainInfo.target || ''])
+    : new Set();
+  const isTargetTraining = Boolean(trainInfo) &&
+    (trainNames.has(entity) || trainNames.has(action) ||
+      matchesAction(action, trainInfo.actions || []));
   if (fr && fr.combat_min > 0 && fr.have < fr.combat_min && trainReady && trainInfo &&
-      entity === 'Combat' && trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
+      !ruleHit && isTargetTraining && trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
     const [kind, payload] = pendingStep();
-    const why = `战斗食物过低：${fr.current || '?'} ${fr.have}/${fr.need}（安全线 ${fr.combat_min}）` +
-      ` → 先脱离战斗补食物，避免阵亡`;
+    const why = `食物过低：${fr.current || '?'} ${fr.have}/${fr.need}（安全线 ${fr.combat_min}）` +
+      ` → 先停止当前训练补食物，避免阵亡`;
     const actionObj = {
       type: 'playbook', playbook: trainInfo.stop_playbook,
       intent: 'stop', why, rule: fr.id, target: fr.target,
@@ -1078,7 +1085,6 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     res.message = why;
     return res;
   }
-  const ruleHit = activeRules.find(r => ruleMatches(r, entity, action)) || null;
   if (ruleHit) {
     const r = ruleHit;
     let done;

@@ -66,7 +66,7 @@
 | 空闲 | 第一条未达标的补给规则（`ensure` 按官网配方派生的依赖递归先补原料） | 执行链上第一个缺口的 playbook；全部达标 → 执行 `train` |
 | 空闲，官网模拟选出与当前不同的更优可用弹药（例如当前 CopperArrows、银行有 IronArrows），或当前箭袋 < `ammo.min` 且银行有可补的选定弹药 | `idle_action` | `ranged --equip`：搜索该物品 → 官方图标 `pick_icon` 识别物品格 → 全部 → 装备至：弹药。非消耗装备不动；装后等待存档精确校验物品 ID 与数量 |
 | 空闲，没有可立即装备的动态候选，且配置的目标弹药不足（如 `CopperArrows` 银行也没有） | `idle_action` | 回退到 `arrows` 规则按官网配方派生的依赖链补齐：缺无头箭→做无头箭（缺箭杆→做箭杆，缺原木→`cutting:NormalLog` 伐木；缺羽毛→`ranged:Feathers` 打巨型鸡）；缺铜制箭头→做箭头（缺铜锭→熔铜锭→缺铜矿石→`mining:CopperOre` 采矿）→ 造铜箭 → 下轮 `ranged --equip` 装箭 |
-| 正在练目标技能（entity/action 命中 `train.actions`），箭袋弹药 ≥ `ammo.min` | `busy_ok` | 不打扰；食物不足会追加 ⚠ 警告，`kind=food` 规则设置了 `combat_min` 且熟食低于该安全线时先脱战，交给补料链补足后再继续目标 |
+| 正在练目标技能（entity/action 命中 `train.actions`），箭袋弹药 ≥ `ammo.min` | `busy_ok` | 不打扰；食物不足会追加 ⚠ 警告，`kind=food` 规则设置了 `combat_min` 且熟食低于该安全线时先停止当前训练，交给补料链补足后再继续目标 |
 | 正在练 Ranged，但箭袋弹药 < `ammo.min`，或官方模拟发现更优可用弹药 | `idle_action` | 先 `ranged --stop` 脱离战斗，随后同 tick 装弹/续练；不会在战斗中切换非消耗装备 |
 | 正在做某条补给（伐木/采矿/熔炼/锻造/弓匠/烹饪/钓鱼/打巨型鸡）且该项仍未达标 | `busy_ok` | 让它继续，message 写“正在补齐 …” |
 | 正在做补给但该项已达标（含烹饪熟食够了 / 钓鱼生料够了 / 羽毛≥240 / 原木≥60 / 铜矿≥120 …） | `idle_action` | 点停止（`stop_playbook` / `cutting --stop` / `mining --stop` / `smithing --stop` / `fletching --stop` / `cooking --stop` / `fishing --stop` / 打鸡用 `ranged --stop`），同 tick 继续判下一步，避免无限囤积 |
@@ -173,7 +173,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**最终装弹/动作校验基于存档**；截图用于按官方图标模板定位待点击物品格（`pick_icon`）、校准坐标与失败排查，不能作为“装错物品仍成功”的依据。
 - 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
 - **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。重复失败只记录并继续重试。
-- 战斗进行中一般不打断（不点暂停）；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；`kind=food` 规则熟食低于 `combat_min`（Ranged/Magic 为 20）时先脱战补食物，避免耗尽阵亡；羽毛规则达标后从打鸡 `ranged --stop` 回来继续箭矢链/训练。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标，不会一直卡在失败重试。
+- 战斗与掉血技能进行中一般不打断（不点暂停）；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；`kind=food` 规则熟食低于 `combat_min`（默认 20）时先停止当前训练补食物，避免耗尽阵亡；羽毛规则达标后从打鸡 `ranged --stop` 回来继续箭矢链/训练。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标，不会一直卡在失败重试。所有战斗技能（Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer）及会掉血的 Thieving/Agility 都必须配置 `kind=food` 规则。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`cooking --stop` / `fishing --stop`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。

@@ -109,7 +109,7 @@
 ```json
 {"id": "food", "kind": "food", "label": "战斗食物（食物槽指定）",
  "min": 150, "raw_min": 40,                // 熟食下限 / 生料下限
- "combat_min": 20,                         // 可选：战斗中熟食低于此值先脱战补料，避免耗尽阵亡
+ "combat_min": 20,                         // 可选：训练中熟食低于此值先停止当前目标补料，避免耗尽阵亡
  "recipes": {                              // key = 存档 Food 槽里显示的成品 id
    "Perch":    {"cook": "cooking",    "fish": "fishing"},
    "Mackerel": {"cook": "cooking",    "fish": "fishing"},
@@ -127,7 +127,7 @@
   - `ok = have >= min 且 (raw_have >= raw_min 或 没配 fish)`。
 - 动作：熟食不足且有生料→`cook`；熟食不足且无生料→`fish`；熟食够但生料 < raw_min→`fish`。
 - 停止：正在 `Cooking` 且熟食≥min→`cook_stop`；正在 `Fishing` 且生料≥raw_min→`fish_stop`（各管各的一半，避免卡死）。
-- 战斗中：命中目标训练且 `combat_min > 0`、`have < combat_min` 时，先发出目标 `stop_playbook` 脱战，下一轮按正常 food 链烹饪/钓鱼补足，再回到训练。
+- 训练中：命中目标训练（且当前不是补料动作）且 `combat_min > 0`、`have < combat_min` 时，先发出目标 `stop_playbook`，下一轮按正常 food 链烹饪/钓鱼补足，再回到训练。战斗技能与 Thieving/Agility 都必须配置 food 规则。
 - 新食物支持：确认官网 Cooking 配方里有该成品及原料 + 在 `recipes` 配好 cook/fish playbook；缺官网配方或没配 playbook 会 `blocked/food_config`。
 - `blocked/no_food_route`：没食物且没生料，同时缺 cook/fish playbook。
 

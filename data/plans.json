@@ -324,7 +324,8 @@
           "cook_stop": "cooking",
           "fish_stop": "fishing",
           "stop_when_met": true,
-          "note": "扒窃失败会掉血，游戏低血量自动进食会消耗食物槽成品（当前 Perch）。训练中不打断；掉线/眩晕空闲时若熟食<400 或生料<100，自动沿官网配方烹饪/钓鱼补足后再继续训练。"
+          "note": "扒窃失败会掉血，游戏低血量自动进食会消耗食物槽成品。熟食<400或生料<100时先沿官网配方烹饪/钓鱼补足；扒窃中熟食低于20会先停止当前目标补料，避免耗尽阵亡。",
+          "combat_min": 20
         }
       ]
     },
@@ -412,7 +413,42 @@
         ],
         "hint": "attack 按当前装备用官网 Attack 模拟动态选怪，并在开战后点「戳刺」姿态 (315,755)；实测戳刺只给 Attack/Hitpoints XP。需要当前 Weapon 为近战武器（运行时按官网武器类型校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Strength": {
       "label": "力量",
@@ -426,7 +462,42 @@
         ],
         "hint": "strength 按当前装备用官网 Strength 模拟动态选怪，并在开战后点「劈砍」姿态 (448,755)；实测劈砍给 Strength（并附带部分 Attack）与 Hitpoints XP。需要当前 Weapon 为近战武器（运行时校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Defence": {
       "label": "防御",
@@ -440,7 +511,42 @@
         ],
         "hint": "defence 复用 ranged 动态选怪与脱战流程，开战前点击角色面板「长距」姿态（447,756）；训练前会自动切换到「射手」配装，当前远程武器在长距姿态下同时给予 Defence 与 Ranged 经验。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Hitpoints": {
       "label": "生命值",
@@ -454,7 +560,42 @@
         ],
         "hint": "hitpoints 复用 ranged 的战斗流程（动态选安全怪、进食、脱战）；训练前会自动切换到「射手」配装，当前远程装备的伤害会同时给 Ranged 与 Hitpoints 经验。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Magic": {
       "label": "魔法",
@@ -517,7 +658,42 @@
         ],
         "hint": "prayer 复用 ranged 动态选怪与脱战流程；开战前打开祝祭槽 (346,850)，取消旧选择后点第一行「守卫」(480,536) 并关闭弹窗。守卫在战斗中自动生效，Prayer XP 随战斗增长并消耗祝祭点；训练前会自动切换到「射手」配装。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Slayer": {
       "label": "屠杀者",
@@ -531,7 +707,42 @@
         ],
         "hint": "slayer 打开战斗页后点击任务卡上的「跳转至敌人」(751,893)，游戏会自动与当前屠杀者任务怪开战；任务计数达到后会自动接取新任务并继续打新任务怪；训练前会自动切换到「射手」配装。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "战斗训练会消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
+        }
+      ]
     },
     "Farming": {
       "label": "农务",
@@ -673,7 +884,42 @@
         ],
         "hint": "agility 已校准跳跃1的简单/高级路线与停止（官方 skill_actions.json 对 Agility 无动作表，所以方案用 train.item=Jump1Easy 固定动作）；其他障碍需校准后加入 actions。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "灵巧食物（食物槽指定）",
+          "min": 400,
+          "raw_min": 100,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "灵巧障碍失败会直接扣血并消耗 Agility 食物槽。熟食<400时先沿官网配方烹饪/钓鱼补足；训练中熟食低于20会先停止路线补料，避免耗尽阵亡。"
+        }
+      ]
     }
   }
 }

@@ -451,6 +451,63 @@ function test_magic_food_supply_and_combat_safety() {
   assert.equal(d.mode, 'busy_ok', 'above the safety floor Magic keeps training');
 }
 
+function test_all_hp_consuming_skills_have_food_safety() {
+  const required = [
+    'Attack', 'Strength', 'Defence', 'Hitpoints', 'Ranged', 'Magic', 'Prayer', 'Slayer',
+    'Thieving', 'Agility',
+  ];
+  for (const skill of required) {
+    const rule = (PLANS.skills[skill].supplies || []).find(r => r.kind === 'food');
+    assert.ok(rule, `${skill} must have a food supply rule`);
+    assert.ok(rule.min > 0 && rule.combat_min > 0,
+      `${skill} food rule must define refill and low-food safety thresholds`);
+  }
+
+  // Non-combat skills that damage HP must also stop their own training before
+  // food runs out, not only combat skills with entity=Combat.
+  const thieving = baseState({
+    bank: { MoonlightMinnow: 10, RawMoonlightMinnow: 200 },
+  });
+  thieving.active = { entity: 'Thieving', action: 'Farmer' };
+  thieving.skills.Thieving = { level: 56, xp: 0 };
+  thieving.food = { default: 'Mackerel', loadouts: {}, skills: { Thieving: 'MoonlightMinnow' } };
+  let d = planner.decide(thieving, {
+    target: 'Thieving', target_level: 60, start_level: 56, start_xp: 0,
+    fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog' },
+  }, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'thieving');
+  assert.equal(d.action.intent, 'stop');
+  assert.ok(d.action.why.includes('安全线 20'), d.action.why);
+
+  const agility = baseState({ bank: { Perch: 10, RawPerch: 200 } });
+  agility.active = { entity: 'Agility', action: 'Jump 1' };
+  agility.skills.Agility = { level: 1, xp: 0 };
+  agility.food = { default: 'Mackerel', loadouts: {}, skills: { Agility: 'Perch' } };
+  d = planner.decide(agility, {
+    target: 'Agility', target_level: 40, start_level: 1, start_xp: 0,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz' },
+  }, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'agility');
+  assert.equal(d.action.intent, 'stop');
+  assert.ok(d.action.why.includes('安全线 20'), d.action.why);
+
+  const attack = baseState({ bank: { Mackerel: 10, RawMackerel: 100 } });
+  attack.active = { entity: 'Combat', action: 'Giant Chicken' };
+  attack.equipment.Equipment.Weapon = 'Steel2HSword';
+  attack.skills.Attack = { level: 37, xp: 0 };
+  attack.food = { default: 'Mackerel', loadouts: {}, skills: {} };
+  d = planner.decide(attack, {
+    target: 'Attack', target_level: 40, start_level: 37, start_xp: 0,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz' },
+  }, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'attack');
+  assert.equal(d.action.intent, 'stop');
+  assert.ok(d.action.why.includes('安全线 20'), d.action.why);
+}
+
 function test_goal_chain_specs_and_progress() {
   const st = baseState();
   let [fb, err] = planner.buildFallback(['playbook:cutting:NormalLog'], st, PLANS, UI);
@@ -2036,6 +2093,7 @@ const TESTS = {
   test_food_uses_skill_specific_slot,
   test_goal_chain_specs_and_progress,
   test_magic_food_supply_and_combat_safety,
+  test_all_hp_consuming_skills_have_food_safety,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,
   test_legacy_goal_still_trains_without_level,
