@@ -178,6 +178,41 @@ function test_plan_integrity() {
   }
 }
 
+function test_remaining_explicit_choices_are_allowlisted() {
+  const supplyItems = [];
+  const trainItems = [];
+  const ammoFallbacks = [];
+  for (const [skill, plan] of Object.entries(PLANS.skills)) {
+    if (plan.train && plan.train.item) trainItems.push(`${skill}:${plan.train.item}`);
+    if (plan.ammo && plan.ammo.equip_item) {
+      ammoFallbacks.push(`${skill}:${plan.ammo.equip_item}`);
+    }
+    for (const rule of plan.supplies || []) {
+      if (Array.isArray(rule.items)) {
+        for (const item of rule.items) supplyItems.push(`${skill}:${rule.id}:${item}`);
+      }
+      if (rule.kind === 'food') {
+        assert.equal(rule.selection, 'auto', `${skill}/${rule.id} must select food dynamically`);
+        assert.equal(rule.recipes, undefined, `${skill}/${rule.id} must not hardcode recipes`);
+      }
+    }
+  }
+  // Every remaining explicit item is a reviewed safety fallback or a
+  // documented data gap. New deps should be derived automatically instead.
+  assert.deepEqual(supplyItems.sort(), [
+    'Magic:water_rune:WaterRune',
+    'Ranged:arrows:CopperArrows',
+  ]);
+  assert.deepEqual(trainItems.sort(), ['Agility:Jump1Easy', 'Fishing:RawPerch']);
+  assert.deepEqual(ammoFallbacks, ['Ranged:CopperArrows']);
+  const bow = PLANS.skills.Ranged.supplies.find(r => r.id === 'bow');
+  assert.equal(bow.items, undefined);
+  assert.equal(bow.items_from, 'weapon:Bow');
+  assert.deepEqual(PLANS.skills.Fletching.supplies, []);
+  assert.deepEqual(PLANS.skills.Smithing.supplies, []);
+  assert.deepEqual(PLANS.skills.Cooking.supplies, []);
+}
+
 function test_runtime_files_use_gitignored_runtime_dir() {
   const { execFileSync } = require('node:child_process');
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
@@ -2398,6 +2433,7 @@ const TESTS = {
   test_ranged_bow_candidates_come_from_official_weapon_types,
   test_training_inputs_are_derived_from_selected_recipe,
   test_plan_integrity,
+  test_remaining_explicit_choices_are_allowlisted,
   test_preferred_monster_switch,
   test_combat_playbook_uses_calibrated_area_category_tab,
   test_runtime_files_use_gitignored_runtime_dir,

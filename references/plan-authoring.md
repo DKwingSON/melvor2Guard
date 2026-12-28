@@ -230,3 +230,16 @@
 - 其他技能/其他消耗品槽位要接入这套规则时，必须提供对应槽位已校准的 `ammo`-like 配置与装备 playbook（或先扩展 evaluator 的槽位描述），并确保 `pick_icon` 的候选格与存档校验对应；不能直接复用 Ranged 的坐标假设。
 - 正在练该目标且箭袋 < min：先执行 `flee_playbook`，同一 tick 继续补箭/装弹/续练。
 - 箭矢类 supply 规则请设 `"include_equipment": true`：`stockOf` 会把 `state['equipment_counts']['Equipment']` 的堆叠数（如 Ammo ×555）计入库存，而不是只算 1 件。
+
+## 仍保留的人工策略（2026-12-29 审计）
+
+以下项目经审计后保留；它们是安全阈值、当前存档未解析的数据或自动化必须依赖的 UI 校准，不是遗漏的逐项依赖清单：
+
+- `Ranged.supplies.arrows.items=[CopperArrows]` 与 `ammo.equip_item=CopperArrows`：这是“没有任何可用箭矢、也没有可装备候选”时的安全回退；只要银行/箭袋有可用弹药，`evaluateConsumables()` 会按官网模拟器从已拥有且等级达标的箭种中动态选优，回退规则不会抢占已选中的其他箭种。要移除回退，还需把“没有库存时选择哪一种可制造箭”的策略完整建模，当前保留最小回退以避免空弹。
+- `Magic.supplies.water_rune.items=[WaterRune]`：`core.readState()` 目前不解析角色当前装备的法术，无法从存档得出法术对应符文；水符文是当前法术的显式安全约束，后续解析法术后可改为按法术自动推导。
+- `Fishing.train.item=RawPerch`：官网钓鱼动作表没有把荧光饵等消耗品列成 `ingredients`，自动选 `WindsweptShores` 可能因饵料不足卡住，故保留无饵点作为最小固定项；其余钓鱼动作仍按已校准动作与官网等级运行。
+- `Agility.train.item=Jump1Easy`：官网 `skill_actions.json` 对 Agility 的动作表为空，没有可比较的等级/XP 数据，只能保留已校准路线作为最小约束。
+- 所有 `min`、`raw_min`、`combat_min`、`ammo.min`、`train.supply_batches`、食物排序中的可持续优先与安全优先级：这些是保命/防抖动的策略阈值，不是“选哪个依赖”的清单；如需调整应显式 review，而不是从物品表猜。
+- 食物规则中的 `selection:"auto"`、`cook_action_match`/`fish_action_match` 与 `food_select` 坐标：由 `food_policy` 从官网食物疗效和当前等级/库存计算目标，模板只负责把选择落到 UI；新增掉血技能必须补校准模板。
+
+审计验证：`plans.json` 中 `supplies[].items`、`train.item`、`ammo.equip_item` 之外没有硬编码中间产物；Ranged 弓集合使用 `items_from:"weapon:Bow"`，训练耗材由 `recipeForAction()` 自动推导，Fletching/Smithing/Cooking 的 `supplies` 为空。计划器回归必须继续通过。
