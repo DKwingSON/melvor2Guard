@@ -137,6 +137,31 @@
               "wait": 0.4
             }
           ]
+        },
+        "Topaz": {
+          "label": "黄宝石矿脉（Topaz）",
+          "item": "Topaz",
+          "match": [
+            "Topaz Vein"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                632
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                643,
+                971
+              ],
+              "wait": 0.4
+            }
+          ]
         }
       },
       "stop": {

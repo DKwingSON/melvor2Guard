@@ -765,6 +765,15 @@ function test_skill_playbook_resolution_engine() {
   pb = skillPlaybooks.resolve(UI, 'cutting', { intent: 'stop' }, st);
   assert.equal(pb.expect_idle, true);
 
+  st.skills.Mining = { level: 55, xp: 0 };
+  pb = skillPlaybooks.resolve(UI, 'mining', { intent: 'produce', item: 'Topaz' }, st);
+  assert.equal(pb.expect_entity, 'Mining');
+  assert.deepEqual(pb.match, ['Topaz Vein']);
+  assert.deepEqual(
+    pb.steps.filter(s => s.op === 'click' && Array.isArray(s.xy)).map(s => s.xy),
+    [[45, 632], [643, 971]],
+    'Topaz Vein template must click the mining tab then the Topaz start button');
+
   st.skills.Thieving = { level: 42, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Thieving');

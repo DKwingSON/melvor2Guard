@@ -351,7 +351,7 @@
         "actions": [
           "Mining"
         ],
-        "hint": "mining 当前仅校准 CopperOre（要求采矿等级 5）；更高等级/其他矿石仍需在 mining.actions 里加入官方 action id 模板。"
+        "hint": "mining 已校准 CopperOre（Lv5）与 Topaz（黄宝石矿脉，Lv12）；更高等级/其他矿石仍需在 mining.actions 里加入官方 action id 模板。"
       },
       "supplies": []
     },

@@ -13,7 +13,7 @@
 | Beastcrafting / `beastcrafting` | ✅ 2/2 | 02:01:02 `RabbitFootNecklace` → `Beastcrafting / Rabbit Foot Necklace` OK；02:01:09 stop → 空闲 OK | 02:01:19 `RabbitFootNecklace` OK；02:01:29 stop → 空闲 OK | 野兽配饰·兔脚项链；缺原料补给链 |
 | Hunting / `hunting` | ✅ 2/2 | 02:04:13 `WildChicken` → `Hunting / Wild Chicken` OK；02:04:30 stop → 空闲 OK | 02:04:39 `WildChicken` OK；02:04:49 stop → 空闲 OK | 灌木地·野鸡；消耗圈套陷阱（BasicSnare），缺补给链 |
 | Woodcutting / `cutting` | ✅ 2/2 | 02:10:22 `MapleLog` → `Woodcutting / Maple Tree` OK；02:10:30 stop → 空闲 OK | 02:10:40 `MapleLog` OK；02:10:51 stop → 空闲 OK | Normal/Oak/Maple 模板；本次用 MapleLog 验证 |
-| Mining / `mining` | ✅ 2/2 | 02:11:00 `CopperOre` → `Mining / Copper Ore` OK；02:11:10 stop → 空闲 OK | 02:11:20 `CopperOre` OK；02:11:30 stop → 空闲 OK | 仅 CopperOre |
+| Mining / `mining` | ✅ 2/2 | 02:11:00 `CopperOre` → `Mining / Copper Ore` OK；02:11:10 stop → 空闲 OK；23:52 `Topaz` → `Mining / Topaz Vein` OK；stop → 空闲 OK | 02:11:20 `CopperOre` OK；02:11:30 stop → 空闲 OK；23:52 `Topaz` OK（UI 模板命中）；stop → 空闲 OK | 已校准 CopperOre（开始按钮 `[897,539]`）与 Topaz（黄宝石矿脉，开始按钮 `[643,971]`） |
 | Fishing / `fishing` | ✅ 2/2 | 02:26:11 `RawPerch` → `Fishing / Dock Waters` OK（UI 模板采样）；02:26:22 stop → 空闲 OK | 02:26:30 `RawPerch` → `Fishing / Dock Waters` OK（UI 模板命中）；02:26:40 stop → 空闲 OK | 已修复：先打开右侧「选择钓点」下拉并选第一项 `码头水域` 再开始；需先停止当前钓鱼再切换钓点。Windswept/其他钓点未单独实跑 |
 | Cooking / `cooking` | ✅ 2/2 | 02:13:30 `Perch` → `Cooking / Perch` OK；02:13:40 stop → 空闲 OK | 02:14:35 `Perch` → `Cooking / Perch` OK；02:14:50 stop → 空闲 OK | Perch 模板已校验（UI 模板命中/采样）；另两张配方未单独实跑 |
 | Smithing / `smithing` | ✅ 2/2 | 02:15:29 `CopperBar` → `Smithing / Copper Bar` OK（UI 模板采样）；02:15:39 stop → 空闲 OK | 02:15:50 `CopperBar` OK（UI 模板命中）；02:16:00 stop → 空闲 OK | CopperBar 模板已校验；CopperArrowtips 未单独实跑 |
