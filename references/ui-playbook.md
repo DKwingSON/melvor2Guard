@@ -94,7 +94,7 @@
 
 **符文锻造 Runecrafting**（侧栏 45,760）
 - 左侧 `标准符文` 类别中心 **(330,135)**；中列 `混沌符文` 卡片中心 **(946,459)**（官方 `ChaosRune`，符文精华×1，要求 35 级）；绿色 `制作` 中心 **(1313,988)**；右侧「制作中」红色 `停止` 中心 **(1661,731)**。
-- `runecrafting` 技能级 playbook 已校准 `ChaosRune` 与 stop（实测 `Runecrafting / Chaos Rune`、停止空闲）；其他符文/法杖/fashion 配方需补 actions 模板，符文精华补给链尚未接入。
+- `标准符文` 中 `流水符文` 卡片中心实测 **(946,232)**；`runecrafting` 已校准 `WaterRune`（制作后存档 `Runecrafting / Water Rune`），并由 Magic 的 `water_rune`/`rune_essence` 规则接入自动补给。`ChaosRune` 仍可用；其他符文/法杖/fashion 配方需补 actions 模板。
 
 **草药学 Herblore**（侧栏 45,888）
 - 左侧 `技能药水` 类别中心 **(330,135)**；中列 `采矿药水P1-A` 卡片中心 **(638,691)**（官方 `MiningPotionP1A`，药瓶包+潘利尔草+陶土）；绿色 `制作` 中心 **(1313,991)**；右侧「制作中」红色 `停止` 中心 **(1671,989)**（此处与制造/符文锻造不同，y≈989）。

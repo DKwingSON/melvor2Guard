@@ -128,6 +128,7 @@
 - 动作：熟食不足且有生料→`cook`；熟食不足且无生料→`fish`；熟食够但生料 < raw_min→`fish`。
 - 停止：正在 `Cooking` 且熟食≥min→`cook_stop`；正在 `Fishing` 且生料≥raw_min→`fish_stop`（各管各的一半，避免卡死）。
 - 训练中：命中目标训练（且当前不是补料动作）且 `combat_min > 0`、`have < combat_min` 时，先发出目标 `stop_playbook`，下一轮按正常 food 链烹饪/钓鱼补足，再回到训练。战斗技能与 Thieving/Agility 都必须配置 food 规则。
+- `combat_min` 是所有 supply 规则通用的安全线，不只适用于 food。例如 Magic 的 `water_rune` 规则：`items:["WaterRune"], min:500, combat_min:100, playbook:"runecrafting", action_match:["Water Rune"]`；原料 `rune_essence`：`items:["RuneEssence"], min:600, playbook:"mining"`。`deriveSupplyNeeds()` 会从官网 WaterRune 配方自动建立 `water_rune → rune_essence` 依赖。当前已接入 `WaterRune` 制作与 `RuneEssence` 采矿动作。
 - 新食物支持：确认官网 Cooking 配方里有该成品及原料 + 在 `recipes` 配好 cook/fish playbook；缺官网配方或没配 playbook 会 `blocked/food_config`。
 - `blocked/no_food_route`：没食物且没生料，同时缺 cook/fish playbook。
 

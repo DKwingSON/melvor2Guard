@@ -417,6 +417,7 @@ function test_magic_food_supply_and_combat_safety() {
   const st = baseState({
     bank: {
       Mackerel: 0, RawMackerel: 77, Perch: 0, RawPerch: 0, Beef: 0, RawBeef: 0,
+      WaterRune: 150, RuneEssence: 1000,
     },
   });
   st.skills.Magic = { level: 12, xp: 1601 };
@@ -449,6 +450,52 @@ function test_magic_food_supply_and_combat_safety() {
   st.bank.Mackerel = 30;
   d = planner.decide(st, goals, PLANS, UI);
   assert.equal(d.mode, 'busy_ok', 'above the safety floor Magic keeps training');
+}
+
+function test_magic_rune_supply_chain_and_safety() {
+  const goals = {
+    target: 'Magic', target_level: 40, start_level: 12, start_xp: 1600.64,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz' },
+  };
+  const makeState = () => {
+    const st = baseState({
+      bank: {
+        Mackerel: 200, RawMackerel: 100, WaterRune: 50, RuneEssence: 1000,
+      },
+    });
+    st.skills.Magic = { level: 12, xp: 1601 };
+    st.equipment.Equipment.Weapon = 'WaterWand';
+    st.food = { default: 'Mackerel', loadouts: {}, skills: {} };
+    return st;
+  };
+
+  let st = makeState();
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'runecrafting');
+  assert.equal(d.action.item, 'WaterRune');
+  assert.deepEqual(d.supplies.find(s => s.id === 'water_rune').needs, ['rune_essence']);
+
+  st.bank.RuneEssence = 0;
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'mining', 'missing essence must mine RuneEssence first');
+  assert.equal(d.action.item, 'RuneEssence');
+
+  st = makeState();
+  st.active = { entity: 'Combat', action: 'Giant Chicken' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'magic');
+  assert.equal(d.action.intent, 'stop', 'combat must leave before runes run out');
+  assert.equal(d.action.rule, 'water_rune');
+
+  st.bank.WaterRune = 150;
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'busy_ok', 'above the rune safety floor Magic keeps training');
+  assert.deepEqual(UI.playbooks.runecrafting.actions.WaterRune.steps[2].xy, [946, 232]);
+  assert.equal(UI.playbooks.fishing.actions.MoonlitStream.item, 'RawMoonlightMinnow');
+  assert.equal(UI.playbooks.mining.actions.RuneEssence.item, 'RuneEssence');
 }
 
 function test_all_hp_consuming_skills_have_food_safety() {
@@ -655,15 +702,17 @@ function test_food_uses_skill_specific_slot() {
   assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_auto',
     JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
 
-  // No replenish route is configured for MoonlightMinnow yet: it is fine
-  // while stocks are healthy and only blocks once food actually runs low.
+  // MoonlightMinnow must be replenishable when its own food slot drops below
+  // the floor; raw stock is cooked using the calibrated cooking card.
   st.bank.MoonlightMinnow = 399;
   d = planner.decide(st, goals, PLANS, UI);
   food = d.supplies.find(s => s.id === 'food');
   assert.equal(food.food, 'MoonlightMinnow');
   assert.equal(food.ok, false);
-  assert.equal(d.mode, 'blocked');
-  assert.equal(d.blocked.kind, 'food_config');
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'cooking');
+  assert.equal(d.action.item, 'MoonlightMinnow');
+  assert.equal(UI.playbooks.cooking.actions.MoonlightMinnow.steps[1].xy[1], 590);
 }
 
 function test_loadout_dynamic_templates_and_auto_switch() {
@@ -705,6 +754,8 @@ function test_loadout_dynamic_templates_and_auto_switch() {
   };
   const st = baseState();
   st.skills.Magic = { level: 10, xp: 1321.2 };
+  st.bank.WaterRune = 500;
+  st.bank.RuneEssence = 600;
   let d = planner.decide(st, goals, PLANS, UI);
   assert.ok(d.mode === 'idle_action' && d.action.playbook === 'loadout:法师',
     JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
@@ -2093,6 +2144,7 @@ const TESTS = {
   test_food_uses_skill_specific_slot,
   test_goal_chain_specs_and_progress,
   test_magic_food_supply_and_combat_safety,
+  test_magic_rune_supply_chain_and_safety,
   test_all_hp_consuming_skills_have_food_safety,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,

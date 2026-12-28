@@ -40,6 +40,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -310,6 +314,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -432,6 +440,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -481,6 +493,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -530,6 +546,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -579,6 +599,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -607,7 +631,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。训练前会按 ui_map.loadouts 自动整套切换到「法师」配装。"
+        "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。训练前会按 ui_map.loadouts 自动整套切换到「法师」配装。水符文不足会自动用符文精华制作，精华不足会自动去符文精华矿脉采矿；战斗中水符文低于安全线会先停战补符文。"
       },
       "supplies": [
         {
@@ -628,6 +652,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -643,6 +671,41 @@
           "fish_stop": "fishing",
           "stop_when_met": true,
           "note": "魔法战斗同样消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免食物耗尽阵亡。"
+        },
+        {
+          "id": "water_rune",
+          "label": "魔法水符文（WaterRune）",
+          "items": [
+            "WaterRune"
+          ],
+          "min": 500,
+          "combat_min": 100,
+          "playbook": "runecrafting",
+          "entity_match": [
+            "Runecrafting"
+          ],
+          "action_match": [
+            "Water Rune"
+          ],
+          "stop_playbook": "runecrafting",
+          "note": "当前水系法术每次施放消耗 WaterRune。少于500时用符文精华制作；战斗中低于100时先停战补符文，避免空蓝挨打。"
+        },
+        {
+          "id": "rune_essence",
+          "label": "符文精华（WaterRune原料）",
+          "items": [
+            "RuneEssence"
+          ],
+          "min": 600,
+          "playbook": "mining",
+          "entity_match": [
+            "Mining"
+          ],
+          "action_match": [
+            "Rune Essence"
+          ],
+          "stop_playbook": "mining",
+          "note": "水符文原料；少于600时去符文精华矿脉采矿。"
         }
       ]
     },
@@ -677,6 +740,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -726,6 +793,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [
@@ -903,6 +974,10 @@
             },
             "Beef": {
               "cook": "cooking"
+            },
+            "MoonlightMinnow": {
+              "cook": "cooking",
+              "fish": "fishing"
             }
           },
           "entity_match": [

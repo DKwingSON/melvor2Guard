@@ -1069,14 +1069,19 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   const isTargetTraining = Boolean(trainInfo) &&
     (trainNames.has(entity) || trainNames.has(action) ||
       matchesAction(action, trainInfo.actions || []));
-  if (fr && fr.combat_min > 0 && fr.have < fr.combat_min && trainReady && trainInfo &&
+  const criticalSupply = activeRules.find(r =>
+    r.combat_min > 0 && (Number(r.have) || 0) < r.combat_min) || null;
+  if (criticalSupply && trainReady && trainInfo &&
       !ruleHit && isTargetTraining && trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
     const [kind, payload] = pendingStep();
-    const why = `食物过低：${fr.current || '?'} ${fr.have}/${fr.need}（安全线 ${fr.combat_min}）` +
-      ` → 先停止当前训练补食物，避免阵亡`;
+    const why = criticalSupply.kind === 'food'
+      ? `食物过低：${criticalSupply.current || '?'} ${criticalSupply.have}/${criticalSupply.need}` +
+        `（安全线 ${criticalSupply.combat_min}） → 先停止当前训练补食物，避免阵亡`
+      : `${criticalSupply.label}过低：${criticalSupply.have}/${criticalSupply.need}` +
+        `（安全线 ${criticalSupply.combat_min}） → 先停止当前训练补料，避免空耗`;
     const actionObj = {
       type: 'playbook', playbook: trainInfo.stop_playbook,
-      intent: 'stop', why, rule: fr.id, target: fr.target,
+      intent: 'stop', why, rule: criticalSupply.id, target: criticalSupply.target,
     };
     if (kind === 'supply' || kind === 'train') actionObj.then = payload;
     res.mode = 'idle_action';

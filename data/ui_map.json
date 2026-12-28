@@ -257,6 +257,31 @@
               "wait": 0.4
             }
           ]
+        },
+        "RuneEssence": {
+          "label": "符文精华矿脉（RuneEssence）",
+          "item": "RuneEssence",
+          "match": [
+            "Rune Essence"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                632
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1152,
+                539
+              ],
+              "wait": 0.4
+            }
+          ]
         }
       },
       "stop": {
@@ -359,6 +384,63 @@
                 725
               ],
               "wait": 0.3
+            }
+          ]
+        },
+        "MoonlitStream": {
+          "label": "月光溪流（RawMoonlightMinnow）",
+          "item": "RawMoonlightMinnow",
+          "match": [
+            "Moonlit Stream"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                568
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                697,
+                150
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1090,
+                105
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1510,
+                357
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1383,
+                608
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1513,
+                728
+              ],
+              "wait": 0.5
             }
           ]
         }
@@ -478,6 +560,39 @@
               "xy": [
                 640,
                 320
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "MoonlightMinnow": {
+          "label": "月光鲦鱼（MoonlightMinnow）",
+          "item": "MoonlightMinnow",
+          "match": [
+            "Moonlight Minnow"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                600
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                940,
+                590
               ],
               "wait": 0.8
             },
@@ -1928,6 +2043,47 @@
               "xy": [
                 946,
                 459
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1313,
+                988
+              ],
+              "wait": 0.5
+            }
+          ]
+        },
+        "WaterRune": {
+          "label": "流水符文（WaterRune）",
+          "item": "WaterRune",
+          "match": [
+            "Water Rune"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                760
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                330,
+                135
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                946,
+                232
               ],
               "wait": 0.8
             },
