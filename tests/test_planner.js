@@ -327,6 +327,29 @@ function test_supply_graph_expands_without_handwritten_intermediates() {
   assert.deepEqual(needs.bowstring, ['flax']);
 }
 
+function test_ranged_bow_candidates_come_from_official_weapon_types() {
+  const weaponTypes = require(path.join(ROOT, 'scripts', 'weapon_types'));
+  const rule = PLANS.skills.Ranged.supplies.find(r => r.id === 'bow');
+  assert.equal(rule.items, undefined, 'the bow list must not be hand-maintained in plans.json');
+  assert.equal(rule.items_from, 'weapon:Bow');
+  assert.equal(rule.playbook, undefined,
+    'the producer playbook must be bound from the selected official recipe, not the plan');
+
+  const officialBows = weaponTypes.idsOfType('Bow');
+  assert.ok(officialBows.length > 8,
+    'selector must include all official bows, not only the old hand-written subset');
+  assert.ok(officialBows.includes('NormalBow') && officialBows.includes('RaptorBow'));
+  assert.deepEqual(recipeData.resolveSupplyItems(rule), officialBows);
+
+  const recipes = recipeData.loadRecipes();
+  const expanded = recipeData.expandSupplyRules([rule], recipes, UI)
+    .find(r => r.id === 'bow');
+  assert.deepEqual(expanded.items, officialBows);
+  assert.equal(expanded.playbook, 'fletching');
+  assert.deepEqual(expanded.action_match, ['Normal Bow']);
+  assert.ok(expanded.recipe_id, 'the first calibrated bow recipe must be bound automatically');
+}
+
 function test_training_inputs_are_derived_from_selected_recipe() {
   // No hand-written item list or fixed training product for these skills.
   for (const skill of ['Fletching', 'Smithing', 'Cooking']) {
@@ -2348,6 +2371,7 @@ const TESTS = {
   test_no_blocked_anywhere,
   test_official_recipe_dependencies,
   test_supply_graph_expands_without_handwritten_intermediates,
+  test_ranged_bow_candidates_come_from_official_weapon_types,
   test_training_inputs_are_derived_from_selected_recipe,
   test_plan_integrity,
   test_preferred_monster_switch,

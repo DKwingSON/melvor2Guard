@@ -6,6 +6,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const weaponTypes = require('./weapon_types');
 
 const HERE = __dirname;
 const RECIPES_PATH = path.join(HERE, 'game_data', 'recipes.json');
@@ -56,6 +57,20 @@ function recipeForAction(recipes, skill, actionId, item = null) {
     if (byOutput) return byOutput;
   }
   return null;
+}
+
+/**
+ * Resolve a rule's official item selector into concrete item ids. A selector
+ * lets plans describe a class of usable equipment (for example every official
+ * Bow) instead of hand-maintaining an item list as the game adds new items.
+ */
+function resolveSupplyItems(rule) {
+  if (Array.isArray(rule && rule.items)) return rule.items.slice();
+  const selector = String((rule && rule.items_from) || '');
+  if (selector.startsWith('weapon:')) {
+    return weaponTypes.idsOfType(selector.slice('weapon:'.length));
+  }
+  return [];
 }
 
 /**
@@ -149,7 +164,7 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
   }
   const out = (baseRules || []).map(r => ({
     ...r,
-    ...(Array.isArray(r.items) ? { items: [...r.items] } : {}),
+    items: resolveSupplyItems(r),
   }));
   const byId = new Map(out.map(r => [r.id, r]));
   const explicitIds = new Set(out.map(r => r.id));
@@ -241,5 +256,5 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
 
 module.exports = {
   RECIPES_PATH, loadRecipes, indexByOutput, ingredientsFor, deriveSupplyNeeds,
-  snakeId, recipeForAction, expandSupplyRules,
+  snakeId, recipeForAction, resolveSupplyItems, expandSupplyRules,
 };

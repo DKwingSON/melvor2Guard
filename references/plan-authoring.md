@@ -100,6 +100,7 @@
   - 示例：Fletching Lv1 只能选 HeadlessArrows 时推导 ArrowShaft×10（≥600）、Feathers×1（≥60）并继续推导 NormalLog；Lv10 按 XP/h 改选 CopperArrows 时自动换成 CopperArrowtips×4、HeadlessArrows×4（各≥240），再递归出 CopperBar/CopperOre 与 ArrowShaft/Feathers/NormalLog。
   - 当前已清空手写 `supplies`：Fletching、Smithing、Cooking；已去掉固定 `train.item`：Fletching、Smithing、Runecrafting、Crafting。Cooking 的训练原料随官网最优配方变化（当前为 MoonlightMinnow→RawMoonlightMinnow），不再是固定的 `raw_perch`。
   - 其余仍保留显式种子的场景：战斗箭袋/弓/符文、食物、以及官方动作表缺时间数据或当前等级无法自动选择的技能（如 Fishing 的饵料约束、Agility 无官方动作时间、Herblore/Hunting 无 action_ms）。遇到这类数据缺口时保留最小人工约束，但生产输入仍按配方自动展开；待官网数据或校准动作补齐后再移除。
+- **装备类选择器**：补给规则可以用 `items_from` 表示“官方某类可用装备”而不是逐个列物品。当前支持 `weapon:<官方 weapon.type>`：`recipe_data.resolveSupplyItems()` 调用 `weapon_types.idsOfType()` 从官网战斗物品数据解析，例如 `{"id":"bow","items_from":"weapon:Bow","min":1,"include_equipment":true}` 会得到全部官方 Bow（当前 20 种，含旧手写清单之外的弓）。这类规则不写 `playbook`/`action_match`，`expandSupplyRules()` 会按首个带已校准生产者的弓自动绑定配方；任何一把在库/已装备即满足 `min:1`。
 - `scripts/game_data/recipes.json` 由 `node scripts/sync_game_data.js` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
 - 动态贪心选择没有可立即装备的候选、且配置的回退目标（`ammo.equip_item`，当前 `CopperArrows`）不足时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 

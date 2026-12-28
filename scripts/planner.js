@@ -733,7 +733,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   // 1) supply rules, top-down
   const rules = [];
   const declaredSupplies = sk[target].supplies || [];
-  const declaredItems = new Set(declaredSupplies.flatMap(r => r.items || []));
+  const declaredItems = new Set(declaredSupplies.flatMap(recipeData.resolveSupplyItems));
   const derivedTrainingInputs = supplyOnly ? [] : trainingInputRules(
     state, sk[target].train, uiMap, recipes).filter(r =>
     !(r.items || []).some(item => declaredItems.has(item)));

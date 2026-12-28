@@ -57,24 +57,10 @@
         {
           "id": "bow",
           "label": "远程武器（弓）",
-          "items": [
-            "NormalBow",
-            "OakBow",
-            "HardOakBow",
-            "WillowBow",
-            "MapleBow",
-            "YewBow",
-            "MagicBow",
-            "RedwoodBow"
-          ],
           "min": 1,
           "include_equipment": true,
-          "playbook": "fletching",
-          "action_match": [
-            "Normal Bow"
-          ],
-          "stop_playbook": "fletching",
-          "note": "普通弓 = 2 普通原木 + 1 弓弦（银行现有 132 弓弦）；已装备/在库即算满足，缺了自动造。"
+          "note": "从官网战斗物品数据中取所有 weapon.type=Bow 的武器（含已装备/在库）；任意一把即满足，缺弓时由依赖图绑定当前已校准的制弓生产者，不再手写弓清单。",
+          "items_from": "weapon:Bow"
         }
       ]
     },

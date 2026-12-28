@@ -58,4 +58,12 @@ function isRangedWeapon(itemId) {
   return RANGED.has(weaponTypeOf(itemId));
 }
 
-module.exports = { weaponTypeOf, isMeleeWeapon, isMagicWeapon, isRangedWeapon };
+/** Official weapon ids of one concrete weapon type (for example Bow). */
+function idsOfType(type) {
+  const wanted = String(type || '');
+  return Object.entries(loadWeaponTypes())
+    .filter(([, value]) => value === wanted)
+    .map(([id]) => id);
+}
+
+module.exports = { weaponTypeOf, isMeleeWeapon, isMagicWeapon, isRangedWeapon, idsOfType };
