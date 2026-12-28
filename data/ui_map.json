@@ -1,5 +1,29 @@
 {
   "_comment": "Skill-level playbooks only. One playbook per skill (cutting/mining/fishing/cooking/smithing/fletching/thieving/ranged); concrete UI action templates, stop steps and equip templates live inside each skill entry and are resolved at runtime by scripts/skill_playbook_driver.js from official skill_actions.json + save state. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7.",
+  "food_select": {
+    "_comment": "Open the food picker, search by localized food name, select the first result, then close the picker. Coordinates are calibrated per page layout.",
+    "combat": {
+      "page_xy": [45, 244],
+      "slot_xy": [700, 993],
+      "search_xy": [918, 632],
+      "result_xy": [940, 768],
+      "close_xy": [1750, 850]
+    },
+    "Agility": {
+      "page_xy": [45, 952],
+      "slot_xy": [1450, 123],
+      "search_xy": [1648, 51],
+      "result_xy": [1660, 188],
+      "close_xy": [1000, 850]
+    },
+    "Thieving": {
+      "page_xy": [45, 920],
+      "slot_xy": [1510, 103],
+      "search_xy": [1712, 52],
+      "result_xy": [1700, 188],
+      "close_xy": [1000, 850]
+    }
+  },
   "loadouts": {
     "射手": {
       "label": "射手配装",
@@ -331,6 +355,22 @@
             {
               "op": "click",
               "xy": [
+                960,
+                150
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1090,
+                105
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
                 1510,
                 357
               ],
@@ -380,10 +420,34 @@
             {
               "op": "click",
               "xy": [
-                1560,
-                725
+                1090,
+                105
               ],
-              "wait": 0.3
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1510,
+                357
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1380,
+                402
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1513,
+                728
+              ],
+              "wait": 0.5
             }
           ]
         },

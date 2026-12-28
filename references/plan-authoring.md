@@ -110,27 +110,26 @@
 {"id": "food", "kind": "food", "label": "战斗食物（食物槽指定）",
  "min": 150, "raw_min": 40,                // 熟食下限 / 生料下限
  "combat_min": 20,                         // 可选：训练中熟食低于此值先停止当前目标补料，避免耗尽阵亡
- "recipes": {                              // key = 存档 Food 槽里显示的成品 id
-   "Perch":    {"cook": "cooking",    "fish": "fishing"},
-   "Mackerel": {"cook": "cooking",    "fish": "fishing"},
-   "Beef":     {"cook": "cooking"}          // 没配 fish 则 raw_min 不参与判定
- },
+ "selection": "auto",                      // 当前等级可稳定补给的食物中按官网疗效动态选优
  "entity_match": ["Cooking", "Fishing"],  // 烹饪/钓鱼都算"正在补食物"
- "action_match": ["Perch", "Dock Waters", "Windswept Shores"],
  "cook_stop": "cooking", "fish_stop": "fishing",
  "stop_when_met": true,
  "note": "..."}
 ```
 
-- 判定：当前食物 = `state['food']['skills'][目标技能]`（若设置）否则 `state['food']['default']`（存档 `Food` 块，如 Perch）。
-  - `have = bank[当前食物]`；生料由官网烹饪配方推导（`recipes.json` 中 Cooking 技能输出该食物的配方原料，如 Perch←RawPerch），`raw_have = bank[该原料]`。`plans.json` 不再写 `raw`。
-  - `ok = have >= min 且 (raw_have >= raw_min 或 没配 fish)`。
-- 动作：熟食不足且有生料→`cook`；熟食不足且无生料→`fish`；熟食够但生料 < raw_min→`fish`。
+- 判定：`selection:"auto"` 时，目标食物 `food` 由 `scripts/food_policy.js` 计算，不由存档槽位或 plans 决定；`slot_food = state['food']['skills'][目标技能] || state['food']['default']` 只记录游戏实际槽位。`have = bank[food]`，`raw` 是官网 Cooking 配方原料，`raw_have = bank[raw]`。当前生产 plans 不得写 `recipes`、`action_match` 或 `raw`。
+  - 候选只来自 `ui_map.playbooks.cooking.actions` 中已校准的烹饪动作，并同时要求官网 `food.healing` 存在、当前 Cooking 等级达到配方等级、配方为可处理的单原料；原料来自银行，或来自当前等级满足且已校准的生产动作。
+  - 排序：可稳定补给（原料已有或有已校准生产者）的候选优先；同类按 `food.healing` 降序 → `food.bonuses` 数量降序 → 成品库存+原料库存降序 → 烹饪等级升序 → id。当前真实等级下为 `MoonlightMinnow(107) > Perch(99) > Mackerel(82)`；例如钓鱼降到 30 级时自动退化为 `Perch(99)`。自动候选为空时会回退到当前槽位的官网配方判定；若当前槽位也没有可执行补料路线且确实缺料，才进入 `blocked/food_config` 或 `blocked/no_food_route`。
+  - 规划结果附带 `slot_food`、`auto_selected`、`healing`、`selection_reason`、`food_candidates`、计算出的 `cook_action_match`/`fish_action_match`；`runner.js status` 的「选食策略」显示原因与待切换槽位。
+- 判定：`ok = have >= min 且 (raw_have >= raw_min 或没有鱼料生产者)`。
+- 动作：熟食不足且有生料→`cook`；熟食不足且无生料→`fish`（优先用计算出的鱼料生产者）；熟食够但生料 < raw_min→`fish`。当前烹煮/钓鱼动作不符合动态期望（例如还钓着无关子钓点）时，先停止错误补料，再按期望动作重做。
+- 切换食物槽：空闲或正在训练目标且 `slot_food !== food` 时，planner 发出 `playbook:'food_select'`，`skill_playbook_driver.resolveFoodSelect()` 读取 `ui_map.food_select[combat|Agility|Thieving]`：进对应页面→点食物槽→点搜索框→输入官方中文名→点第一条结果→点外部关闭；`runner.verify()` 等自动存档并核对 `core.selectedFood()`。战斗与 Agility 面板已人工验证落盘；Thieving 面板已定位但自动选择尚待复验。模板缺失时不会盲点。
 - 停止：正在 `Cooking` 且熟食≥min→`cook_stop`；正在 `Fishing` 且生料≥raw_min→`fish_stop`（各管各的一半，避免卡死）。
 - 训练中：命中目标训练（且当前不是补料动作）且 `combat_min > 0`、`have < combat_min` 时，先发出目标 `stop_playbook`，下一轮按正常 food 链烹饪/钓鱼补足，再回到训练。战斗技能与 Thieving/Agility 都必须配置 food 规则。
 - `combat_min` 是所有 supply 规则通用的安全线，不只适用于 food。例如 Magic 的 `water_rune` 种子规则：`items:["WaterRune"], min:500, combat_min:100, playbook:"runecrafting", action_match:["Water Rune"]`。`RuneEssence` 不需要手写：`expandSupplyRules()` 会从官网 WaterRune 配方自动生成 `rune_essence(auto)` 并从 `mining:RuneEssence` 自动绑定 producer 动作；当前已校准 `runecrafting:WaterRune` 与 `mining:RuneEssence`。
-- 新食物支持：确认官网 Cooking 配方里有该成品及原料 + 在 `recipes` 配好 cook/fish playbook；缺官网配方或没配 playbook 会 `blocked/food_config`。
-- `blocked/no_food_route`：没食物且没生料，同时缺 cook/fish playbook。
+- 旧方案兼容：没有 `selection:"auto"` 时仍可使用旧的 `recipes` 固定映射作为离线回退；生产 plans 已全部迁移为自动选择，新增技能不要再写固定食物列表。
+- 新食物支持：在 `ui_map.playbooks.cooking.actions` 校准对应烹饪动作（必要时在 `fishing.actions` 校准原料生产者）；系统会按官网配方/疗效自动纳入候选。多原料烹饪配方、无官方 `food` 数据的成品当前不会进入自动候选。
+- 钓鱼 UI：`DockWaters`、`WindsweptShores`、`MoonlitStream` 都在步骤中显式点地点卡、收起地点选择条、打开子钓点下拉、点对应子钓点再 `开始钓鱼`；不能只点地点卡依赖上次子钓点，否则会钓错生料。
 
 **判定顺序**
 
@@ -193,7 +192,7 @@
 | RawPerch | Fishing | 莱姆沃尔码头：生鲈鱼 100%（5–14s/条） | — | 钓鱼 → 莱姆沃尔码头 (960,150) → 开始钓鱼 (约 1522–1589,723) |
 | RawMackerel | Fishing | 风啸海岸：生鲭鱼 100%（2–7s/条，吃荧光饵） | — | 钓鱼 → 风啸海岸 (1227,150) → 开始钓鱼 (约 1522–1589,723) |
 
-> 战斗食物不是自己选物品吃，而是看存档 `Food` 槽当前放的是哪种成品（当前是 Perch）。熟食的 `bank` 数量会随战斗进食减少；食物规则按该成品 + 其生料自动补货。
+> 战斗食物不是自己选物品吃，而是由脚本动态选目标并切换到存档 `Food` 槽；当前等级算出的最优是 MoonlightMinnow（+107）。熟食的 `bank` 数量会随战斗进食减少；食物规则按动态目标和其生料自动补货与切槽，实际生效槽位始终以存档为准。
 
 ## 给新技能加方案
 

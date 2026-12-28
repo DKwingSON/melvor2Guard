@@ -122,7 +122,8 @@
 - 实测：`cooking:Perch` → `Cooking / Perch`；`cooking:Beef`；`cooking:Mackerel` 选卡；`cooking --stop` → 空闲。
 
 **钓鱼 Fishing**（侧栏 45,568）
-- 当前版本界面：地点卡下方提供多个子钓点；右侧面板顶部 `选择钓点` 下拉中心约 **(1510,357)**，展开后莱姆沃尔码头三项依次为 `码头水域`(约 **1517,409**)、`码头栈道`、`海边`。必须先停止当前钓鱼，再打开下拉选 `码头水域`，最后点 `开始钓鱼` **(1513,728)**，存档才是 `Fishing / Dock Waters`；只点地点卡会沿用该地点上次子钓点（常是 Sea Edge）。右侧「选择优先级鱼类」下拉当前锁定（要求“熟练钓鱼者”），不用于选钓点。
+- 当前版本界面：地点卡下方提供多个子钓点；右侧面板顶部 `选择钓点` 下拉中心约 **(1510,357)**。**只点地点卡会沿用该地点上次子钓点**（实测 `WindsweptShores` 曾沿用 Windy Bay，生料错误），因此每个自动钓鱼动作都显式点地点卡 → 收起地点选择条 **(1090,105)** → 打开下拉 **(1510,357)** → 点目标子钓点 → 点 `开始钓鱼` **(1513,728)**。
+- 已校准子钓点：莱姆沃尔码头卡 **(960,150)** → `码头水域` **(1517,409)** → `Fishing / Dock Waters`（RawPerch）；风啸海岸卡 **(1227,150)** → `风蚀海岸` **(1380,402)** → `Fishing / Windswept Shores`（RawMackerel）；溪流卡 **(697,150)** → `月光溪流` **(1383,608)** → `Fishing / Moonlit Stream`（RawMoonlightMinnow）。`MoonlitStream` 的选点流程此前已实测；`DockWaters`/`WindsweptShores` 的完整新步骤已通过回归和截图核对，尚待下一次真实补料验证。右侧「选择优先级鱼类」下拉当前锁定（要求“熟练钓鱼者”），不用于选钓点。
 - 顶部钓点卡（y≈150）：浅滩 (430,150)、溪流 (697,150)、**莱姆沃尔码头 (960,150)**、**风啸海岸 (1227,150)**、微光深海 (1486,150，锁定)。
 - 选钓点后右下浮动面板：绿色 **开始钓鱼** 中心约 (1589,723)（范围约 x1474–1704, y707–739）；开始后同区域变红色 **停止钓鱼**（Docks 实测点 (1500,722)、Windswept 实测点 (1522,737)；写成 `fishing --stop` 用 (1520,728) 两者都命中）。
 - 面板高度会随"已发现的特殊物品"行数变化（浅滩/溪流/码头/风啸海岸各有 1–2 行），按钮 y 会整体上下移动；`fish_*`/`fishing --stop` 用当前固定坐标，发现新特殊物品后若校验连续失败，先截图重测 y。
@@ -137,6 +138,12 @@
   - 右侧怪物列表（x≈750–1860）：用滚轮在 **(1400,500)** 归一化——先 `+20` 到顶，再 `-6` 到底部。绿色 `战斗` 按钮中心 x 恒为 **1701**（块 x 1612–1791，高约 46）：
     - 滚到顶：哥布林 lv1 y=**328**、哥布林侦察员 y=**536**、哥布林灵术师 lv2 y=**744**、哥布林伏击手 lv4 y=**942**（贴底半露）。
     - 从顶下滚 6 格：哥布林灵术师 lv2 y=**370**、哥布林伏击手 lv4 y=**578**、大哥哥布林 lv12 y=**786**。
+
+**食物槽与动态选食（2026-12-29）**
+- 战斗页底部食物槽图标中心 **(700,993)**，点开 `选择食物` 面板。战斗页模板：页面 **(45,244)** → 槽 **(700,993)** → 搜索框 **(918,632)** → 结果第一行 **(940,768)** → 点面板外 **(1750,850)** 关闭。已实测搜索 `月光鲦鱼` 并切到 MoonlightMinnow，自动存档后 `food.default` 更新。
+- Agility 页模板：页面 **(45,952)** → 右上食物图标 **(1450,123)** → 搜索框 **(1648,51)** → 结果第一行 **(1660,188)** → 点外部 **(1000,850)**。已实测把 `food.skills.Agility` 从 Perch 切到 MoonlightMinnow，不影响正在进行的 Magic 战斗。
+- Thieving 页模板：页面 **(45,920)** → 右上食物图标 **(1510,103)** → 搜索框 **(1712,52)** → 结果第一行 **(1700,188)** → 点外部 **(1000,850)**。已打开并 OCR 定位面板，但尚未做一次真实选择与落盘校验；首次触发时先核对存档。
+- 模板位于 `ui_map.food_select`。`food_select` 由 planner 在 `slot_food !== 动态目标` 时生成，`runner.verify()` 以 `core.selectedFood(after, skill)` 校验；目标食物与中文搜索名来自 `scripts/food_policy.js`，不是配置里写死。
     - 腐化农田（列表短、不用滚）：邪恶植物 lv40 **y=328**、**巨型鸡 lv7 y=536**、魔法奶牛 lv60 y=744、稻草人 lv15 y=942（均为 1701 列）。巨型鸡 50 血、掉 40–70 羽毛（50%）+ 生鸡肉等；实测 20s 打 4 箭得 113 羽毛。
   - 存档头开战后：`Combat / Hobgolbin`（大哥哥布林）、`Combat / Golbin Ambusher`（伏击手）、`Combat / Giant Chicken` 等；击杀后自动刷同区域下一只，继续 `Combat / ...` 直到手动逃离/弹药保护脱离。
 - **区域/怪物布局（仅前两个战斗区域已校准）**：区域列表当前只可靠命中 `哥布林森林` (480,372) 与 `腐化农田` (480,415)；打开弹窗后先把左侧区域列表在 (420,600) 滚轮 +20 到顶再点区域。实测当前 UI 的战斗区域行高约 84px（不再是 43px），锁定区域还带额外要求文字，后面的区域（苍绿红树林、迷雾丛林、淤泥绿洲……）以及 `Slime Forest` 所在的「屠杀区域」页签尚未校准，因此动态选怪只允许 `area_categories:['Combat Areas']` 且 `area_ids:['GolbinForest','CorruptedFarmlands']`。怪物列表在 (1400,500) 先 +20 到顶、index≥2 再 -6；首行 y=328、行距 208、下滚 6 格位移 374，战斗按钮 x=1701（这些仍实测有效）。
@@ -170,7 +177,7 @@
 - 有了自动存档校验后，`runner.js tick` 已实测跑通：`cooking:Perch`（Cooking/Perch）→ 达标 `cooking --stop` → 空闲；`fishing:RawPerch`（Fishing/Dock Waters）→ 生料达标 `fishing --stop` → 空闲。
 - **已实测（战斗与停止）**：`train_Ranged_lv12` 自动开战（`Combat / Hobgolbin`，tick 真实跑通）；`ranged --stop`（先点侧栏远程回战斗页 (45,244) → 红色逃离战斗按钮中心 (1513,983) → 存档空闲，多次实测）；`ranged --equip` 整套实测（见上「仓库/银行」）；`smithing --stop`（侧栏锻造 (45,664) → 红色停止 (1676,732)）与 `fletching --stop`（侧栏弓匠 (45,696) → (1676,732)）都实测回到空闲；`fletching:HeadlessArrows` → `fletching --stop` 整套跑通；`进食` (795,988) 吃 Perch 回血、满血不消耗；`逃离战斗` (1513,983) 立即脱战。注意：旧 `fletching --stop` 单点 (1676,732) 只在对应技能页有效，tick 已改用带侧栏导航的 `smithing --stop` / `fletching --stop`。
 - **本轮（去 blocked 改造）新实测**：`cutting:NormalLog`→`Woodcutting/Normal Tree`、`cutting:OakLog`→`Woodcutting/Oak Tree`、`cutting --stop`→空闲、`mining:CopperOre`→`Mining/Copper Ore`、`mining --stop`→空闲、`fletching:NormalBow`→`Fletching/Normal Bow`、`ranged:Feathers`→`Combat/Giant Chicken`（20 秒 +113 羽毛 / 4 箭）、`fletching:CopperArrows`→`Fletching/Copper Arrows`（实测 ~1.3 支/秒，90 秒 +120 支）、`fletching:ArrowShaft`→`Fletching/Arrow Shaft`、`fletching:HeadlessArrows`→`Fletching/Headless Arrow`、`smithing:CopperArrowtips`→`Smithing/Copper Arrowtips`、`smithing:CopperBar`→`Smithing/Copper Bar`、`smithing --stop`/`fletching --stop`→空闲、`ranged --equip`→箭袋 ×128→×313。一次真实 `runner.js tick` 完整跑通 **fletching --stop → ranged --equip → 开战**（3 动作，全 OK；后升级为动态 `ranged`）。
-- **扒窃与枫树实测（2026-12-28）**：历史实测 `thieving` → `Thieving / Herbalist`，`thieving --stop` → 空闲，`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。现在盗窃训练不固定 NPC：官网目标数据 + 当前等级/工具带计算期望 XP/h 后动态选择；当前已校准的 `Farmer`/`Herbalist` 两个模板都在自动候选池，`train_exclude` 和 `train.action_id` 已删除。按当前工具带（`Balaclava` + `ThugChiefRing`，隐匿 82）Herbalist 略高于 Farmer；隐匿变化时赢家会改变。`plans.json` 的 Thieving 方案含食物规则（熟食下限 400、生料下限 100，当前食物槽 Perch），空闲且食物不足时自动沿官网配方烹饪/钓鱼。
+- **扒窃与枫树实测（2026-12-28）**：历史实测 `thieving` → `Thieving / Herbalist`，`thieving --stop` → 空闲，`cutting:MapleLog` → `Woodcutting / Maple Tree`（按钮 (321,865)）。现在盗窃训练不固定 NPC：官网目标数据 + 当前等级/工具带计算期望 XP/h 后动态选择；当前已校准的 `Farmer`/`Herbalist` 两个模板都在自动候选池，`train_exclude` 和 `train.action_id` 已删除。按当前工具带（`Balaclava` + `ThugChiefRing`，隐匿 82）Herbalist 略高于 Farmer；隐匿变化时赢家会改变。`plans.json` 的 Thieving 方案含 `selection:"auto"` 食物规则（熟食下限 400、生料下限 100），空闲且食物不足时按动态最优目标自动烹饪/钓鱼；食物槽与目标不一致时走 `food_select.Thieving` 模板（首次实机切换尚待存档校验）。
 - **未校准**：姿态切换（默认按官网经验系数选 Accurate，未在 UI 里点切换）、`暂停战斗`；更靠后的战斗区域列表可能需要弹窗滚动（目前通用公式只覆盖前几屏区域）；`fletching:NormalBow` 的弓弦（Bowstring）补给链未做（银行 132 根，缺了暂无 playbook）。
 - **战斗页装备栏**：`Equipment.Ammo` 空槽时图标是灰色剪影，装满箭时显示箭束；角色会在 `Combat / <怪>` 状态下原地挨打 0 伤害（实测 2 分钟怪物血条 70/70 不动、玩家血量持续掉）。空弹必须先在仓库把箭『装备至：弹药』再开战；每 10s 自动存档里箭袋堆叠数会随射击减少（可用来实时校验装备是否生效）。
 - 动作启动后存档头的命名规律（来自历史备份实测）：`entity` 是技能/系统名（`Smithing`、`Fletching`、`Combat`、`Cooking`、`Fishing`、`Mining`、`Thieving`、`Hunting`、`Astrology`、`Agility`…），`action` 是具体目标（`Copper Bar`、`Copper Ore`、`Perch`、`Beef`、`Dock Waters`、`Windswept Shores`、`Thug`、`Hobgolbin`…）。战斗时 action 是怪物/区域名，所以判定「在训练」应看 entity。
@@ -197,6 +204,6 @@
 - 官网当前赚钱数据不含最大单次伤害，`thieving_policy.js` 不会伪造该项；期望 XP/h 使用官网感知/间隔/XP/阶段数和眩晕，掉血风险暂只作为已观测 UI 信息，不参与主排序。地点干扰等未进入存档的加成也未自动叠加，可用 `state.thieving` 的 `stealth`/`interval_percent`/`target_perception_percent` 等覆盖。
 - 配方网格位置固定，但新增/解锁分类可能改变列表高度；跨版本先截一张图确认。
 - 数量输入（一次做多少）和「设置停止条件」对话框未校准；当前靠库存水位 + `smithing --stop` / `fletching --stop` 控制产量。
-- 选怪已数据驱动，但**自动开战 UI 仅校准了 Combat Areas 内的 GolbinForest/CorruptedFarmlands**（`recommend_monster` 的 advisor 调用仍可看全局最佳；动态 playbook 通过 `area_categories:['Combat Areas']` + `area_ids:['GolbinForest','CorruptedFarmlands']` 过滤，新增区域需先校准区域列表坐标/滚动）。食物槽成品切换仍靠用户在战斗页弹窗选择。`ranged --stop` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
+- 选怪已数据驱动，但**自动开战 UI 仅校准了 Combat Areas 内的 GolbinForest/CorruptedFarmlands**（`recommend_monster` 的 advisor 调用仍可看全局最佳；动态 playbook 通过 `area_categories:['Combat Areas']` + `area_ids:['GolbinForest','CorruptedFarmlands']` 过滤，新增区域需先校准区域列表坐标/滚动）。战斗食物槽按 `ui_map.food_select.combat` 自动搜索切换（验证以存档为准）；Thieving 模板仍需首次实机复验。`ranged --stop` 用于三处自动场景：箭袋弹药 <200、羽毛达标停手、当前战斗不是官网数据推荐的最优怪时切换；其余战斗 tick 不打断。
 - 采集/制造链已校准：伐木（普通树/橡树/枫树）、扒窃（农贸集市农夫/草药师）、采矿（铜矿石）、锻造（铜锭/铜制箭头）、弓匠（箭杆/无头箭/铜制箭矢/普通弓）、打巨型鸡补羽毛；其余树/矿/配方/NPC 未校准，需要时按上表方式截图补。
-- 战斗食物弹窗（本轮手动切到 Perch 用过）：点食物槽/底部食物区域弹出 `选择食物` 列表（鲤鱼 y≈735、鸡肉 y≈805、**鲈鱼 y≈885**、鲭鱼 y≈952、狗鱼 y≈1020，x≈900）；点 `鲈鱼` 后存档 `food.default` 变为 Perch（实测）。
+- 食物选择面板顶部有 `仓库` / `生命恢复` 排序与搜索框；自动切换依赖搜索官方中文食物名后取第一条结果。当前 `MoonlightMinnow`（月光鲦鱼）搜索实测结果行为 `[940,768]`（战斗）、`[1660,188]`（Agility），完整坐标见上方模板；请勿沿用旧版按 y 猜列表行的做法。

@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const recipeData = require('./recipe_data');
+const foodPolicy = require('./food_policy');
 const skillPlaybooks = require('./skill_playbook_driver');
 const weaponTypes = require('./weapon_types');
 
@@ -468,28 +469,92 @@ function stockOf(state, items, includeEquipment = false) {
   return total;
 }
 
+function selectedFoodFor(state, skill) {
+  const food = (state || {}).food || {};
+  return (skill && food.skills && food.skills[skill]) || food.default || '';
+}
+
+function actionMatchFor(uiMap, playbook, item) {
+  const actions = ((((uiMap || {}).playbooks || {})[playbook] || {}).actions) || {};
+  for (const entry of Object.values(actions)) {
+    if (entry && entry.item === item) {
+      return Array.isArray(entry.match) ? entry.match.slice() : [item];
+    }
+  }
+  return [];
+}
+
 /**
- * Evaluate a kind=food rule against the current combat-food slot. The raw
- * ingredient is derived from the official cooking recipe, never stored in plans.
+ * Evaluate a food rule. With selection:"auto", the target food is computed
+ * from official healing values, current Cooking/Fishing levels, calibrated
+ * cooking/fishing actions and available ingredients. Legacy fixed recipes are
+ * still accepted as a fallback for old plans and offline unit states.
  */
-function evalFoodRule(state, r, cookingRecipes = null, skill = null) {
-  const food = state.food || {};
-  const current = (skill && food.skills && food.skills[skill]) || food.default || '';
+function evalFoodRule(state, r, cookingRecipes = null, skill = null, uiMap = null, recipes = null) {
   const bank = state.bank || {};
-  const recipes = r.recipes || {};
-  const rec = current ? recipes[current] : null;
-  const cookRecipe = current ? (cookingRecipes || {})[current] : null;
-  const raw = ((cookRecipe || {}).ingredients || []).map(ing => ing.item).find(Boolean) || null;
+  const slotFood = selectedFoodFor(state, skill);
   const need = Math.trunc(Number(r.min || 0));
   const rawMin = Math.trunc(Number(r.raw_min || 0));
+  const auto = r.selection === 'auto' || (!truthy(r.recipes) && Boolean(uiMap));
+  const choice = auto && uiMap ? foodPolicy.bestFood(state, uiMap, recipes || []) : null;
+  let current = slotFood;
+  let raw = null;
+  let rec = null;
+  let autoSelected = false;
+  if (choice && choice.best) {
+    current = choice.best.id;
+    raw = choice.best.raw;
+    rec = {
+      cook: choice.best.canCook ? 'cooking' : null,
+      fish: choice.best.canFish ? 'fishing' : null,
+    };
+    autoSelected = true;
+  } else {
+    const legacy = r.recipes || {};
+    rec = current ? (legacy[current] || null) : null;
+    const cookRecipe = current ? (cookingRecipes || {})[current] : null;
+    raw = ((cookRecipe || {}).ingredients || []).map(ing => ing.item).find(Boolean) || null;
+    if (!rec && cookRecipe && uiMap) {
+      const fishAction = Object.values((((uiMap.playbooks || {}).fishing || {}).actions) || {})
+        .some(entry => entry && entry.item === raw);
+      rec = {
+        cook: ((uiMap.playbooks || {}).cooking) ? 'cooking' : null,
+        fish: fishAction ? 'fishing' : null,
+      };
+    }
+  }
   const info = {
-    current, have: current ? (bank[current] || 0) : 0,
-    need, raw, raw_have: 0, raw_min: rawMin,
+    current,
+    slot_food: slotFood,
+    auto_selected: autoSelected,
+    have: current ? (bank[current] || 0) : 0,
+    need,
+    raw,
+    raw_have: raw ? (bank[raw] || 0) : 0,
+    raw_min: rawMin,
     cook_playbook: (rec || {}).cook ?? null,
     fish_playbook: (rec || {}).fish ?? null,
+    cook_action_match: choice && choice.best ? choice.best.cookMatch.slice()
+      : actionMatchFor(uiMap, 'cooking', current),
+    fish_action_match: choice && choice.best
+      ? (choice.best.fishMatch || []).slice()
+      : actionMatchFor(uiMap, 'fishing', raw),
+    computed_action_match: [],
     food_error: null,
   };
-  if (raw) info.raw_have = bank[raw] || 0;
+  info.computed_action_match = [...new Set([
+    ...info.cook_action_match, ...info.fish_action_match,
+  ])];
+  if (autoSelected) {
+    info.food_healing = choice.best.healing;
+    info.food_bonuses = choice.best.bonuses;
+    info.search_text = choice.best.searchText;
+    info.selection_reason = choice.reason;
+    info.food_candidates = choice.candidates.slice(0, 6).map(c => ({
+      id: c.id, healing: c.healing, stock: c.stock, raw_have: c.rawHave,
+      replenishable: c.replenishable,
+    }));
+  }
   if (!current) {
     info.food_error = '存档里读不到战斗食物槽（Food），无法自动判断食物';
     info.ok = false;
@@ -497,14 +562,12 @@ function evalFoodRule(state, r, cookingRecipes = null, skill = null) {
   }
   const deficit = info.have < need;
   const rawLow = Boolean(info.fish_playbook) && info.raw_have < rawMin;
-  // A food without a configured replenish route is still usable while both
-  // stocks are above their thresholds. Only block when replenishment is needed.
   if (!deficit && !rawLow) {
     info.ok = true;
     return info;
   }
   if (!truthy(rec)) {
-    info.food_error = `当前战斗食物是 ${current}，但 plans 的 recipes 没配置它（可配 cook/fish）`;
+    info.food_error = `当前战斗食物是 ${current}，但没有可用的已校准烹饪/钓鱼路线`;
     info.ok = false;
     return info;
   }
@@ -635,7 +698,10 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
-      Object.assign(rule, evalFoodRule(state, r, cookingRecipes, target));
+      Object.assign(rule, evalFoodRule(state, r, cookingRecipes, target, uiMap, recipes));
+      if (rule.computed_action_match && rule.computed_action_match.length) {
+        rule.action_match = [...rule.computed_action_match];
+      }
       rule.cook_stop = r.cook_stop || 'cooking';
       rule.fish_stop = r.fish_stop || 'fishing';
     } else {
@@ -667,7 +733,12 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       Object.assign(item, {
         food: r.current ?? null, raw: r.raw ?? null,
         raw_have: r.raw_have ?? 0, raw_min: r.raw_min ?? 0,
+        slot_food: r.slot_food ?? null, auto_selected: Boolean(r.auto_selected),
+        healing: r.food_healing ?? null,
       });
+      if (r.selection_reason) item.selection_reason = r.selection_reason;
+      if (r.search_text) item.search_text = r.search_text;
+      if (r.food_candidates) item.food_candidates = r.food_candidates;
     }
     if (r.auto || r.missing_producer) {
       item.auto = Boolean(r.auto);
@@ -989,6 +1060,21 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       const [k, p] = ensure(pendingRule);
       if (k) return [k, p];
     }
+    const foodRule = activeRules.find(r => r.kind === 'food' && r.auto_selected);
+    if (foodRule && foodRule.ok && foodRule.current && foodRule.current !== foodRule.slot_food) {
+      const selector = (trainInfo && (trainInfo.actions || []).includes('Combat'))
+        ? 'combat' : target;
+      const tpl = uiMap && uiMap.food_select && uiMap.food_select[selector];
+      if (tpl) {
+        return ['supply', {
+          type: 'playbook', playbook: 'food_select', rule: 'food',
+          item: foodRule.current, target, skill: target, selector,
+          search_text: foodRule.search_text,
+          why: `当前食物槽 ${foodRule.slot_food || '空'} 不是当前等级可稳定补给的最高疗效食物 ` +
+            `${foodRule.current}（+${foodRule.food_healing} 生命值）→ 切换食物槽`,
+        }];
+      }
+    }
     if (trainReady) {
       const tier = trainInfo.tier;
       return ['train', {
@@ -1106,6 +1192,24 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const r = ruleHit;
     let done;
     if (r.kind === 'food') {
+      const expected = entity === 'Fishing' ? r.fish_action_match
+        : (entity === 'Cooking' ? r.cook_action_match : null);
+      if (expected && expected.length && !matchesAction(action, expected)) {
+        const stopName = entity === 'Fishing' ? r.fish_stop : r.cook_stop;
+        if (stopName && hasPb(stopName)) {
+          const [kind, payload] = pendingStep();
+          const why = `当前 ${entity}/${action} 不是为 ${r.current} 补料所需的动作` +
+            `（期望 ${expected.join('/')}）→ 先停止错误补料，改做正确补料`;
+          res.mode = 'idle_action';
+          res.action = {
+            type: 'playbook', playbook: stopName, intent: 'stop', why,
+            ...(kind === 'supply' || kind === 'train' ? { then: payload } : {}),
+          };
+          res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+          res.message = why;
+          return res;
+        }
+      }
       // stop as soon as THIS activity has done its job (cooking fills cooked
       // floor; fishing fills raw floor) - the other half is the next step.
       if (entity === 'Fishing') done = (r.raw_have || 0) >= (r.raw_min || 0);
@@ -1212,6 +1316,31 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
         res.mode = 'idle_action';
         res.action = actionObj;
         res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+        res.message = why;
+        return res;
+      }
+    }
+  }
+
+  // ---------------- busy: target training should use the best-calibrated food slot
+  if (trainReady && trainInfo) {
+    const foodRule = activeRules.find(r => r.kind === 'food' && r.auto_selected);
+    if (foodRule && foodRule.ok && foodRule.current && foodRule.current !== foodRule.slot_food) {
+      const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
+      const isTargetActivity = names.has(entity) || names.has(action) ||
+        matchesAction(action, trainInfo.actions || []);
+      const selector = (trainInfo.actions || []).includes('Combat') ? 'combat' : target;
+      const tpl = uiMap && uiMap.food_select && uiMap.food_select[selector];
+      if (isTargetActivity && tpl) {
+        const why = `当前食物槽 ${foodRule.slot_food || '空'} 不是当前等级可稳定补给的最高疗效食物 ` +
+          `${foodRule.current}（+${foodRule.food_healing} 生命值）→ 切换食物槽`;
+        res.mode = 'idle_action';
+        res.action = {
+          type: 'playbook', playbook: 'food_select', rule: 'food',
+          item: foodRule.current, target, skill: target, selector,
+          search_text: foodRule.search_text, why,
+        };
+        res.pending = res.action;
         res.message = why;
         return res;
       }

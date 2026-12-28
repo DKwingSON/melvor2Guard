@@ -297,6 +297,36 @@ function resolveLoadout(uiMap, name) {
   };
 }
 
+function resolveFoodSelect(uiMap, request) {
+  const selector = request.selector || (request.skill && request.skill === 'Agility' ? 'Agility' :
+    request.skill === 'Thieving' ? 'Thieving' : 'combat');
+  const tpl = (((uiMap || {}).food_select) || {})[selector];
+  if (!tpl) throw new Error(`ui_map.food_select 缺少 ${selector} 模板`);
+  const item = request.item;
+  const search = request.search_text || item;
+  if (!item) throw new Error('food_select 缺少目标食物');
+  const steps = [
+    { op: 'click', xy: copyXy(tpl.page_xy), wait: 0.8 },
+    { op: 'click', xy: copyXy(tpl.slot_xy), wait: 0.8 },
+    { op: 'click', xy: copyXy(tpl.search_xy), wait: 0.3 },
+    { op: 'type', text: String(search), gap: 0.08, wait: 0.7 },
+    { op: 'click', xy: copyXy(tpl.result_xy), wait: 0.8 },
+    { op: 'click', xy: copyXy(tpl.close_xy), wait: 0.5 },
+  ];
+  return {
+    label: `切换食物槽（${request.skill || selector}）→ ${item}`,
+    steps,
+    expect_food: item,
+    expect_food_skill: request.skill || null,
+    source: { skill: 'Food', action: item, selector },
+  };
+}
+
+function copyXy(xy) {
+  if (!Array.isArray(xy) || xy.length !== 2) throw new Error('food_select 模板坐标无效');
+  return [Number(xy[0]), Number(xy[1])];
+}
+
 function resolveSkilling(uiMap, name, meta, request, st) {
   const intent = request.intent || 'run';
   if (intent === 'stop') return stopPlaybook(meta, name, st);
@@ -322,6 +352,7 @@ function resolve(uiMap, name, request, state) {
   if (typeof name === 'string' && name.startsWith('loadout:')) {
     return resolveLoadout(uiMap, name);
   }
+  if (name === 'food_select') return resolveFoodSelect(uiMap, request || {});
   const meta = ((uiMap || {}).playbooks || {})[name];
   if (!meta) throw new Error(`ui_map 缺少 playbook: ${name}`);
   const req = request && typeof request === 'object' ? request : {};

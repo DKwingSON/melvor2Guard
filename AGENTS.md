@@ -21,6 +21,8 @@
 - **数据驱动与自动依赖**：不写死怪物表/等级阈值/训练 NPC；Ranged 训练必须用 `ranged`。Thieving 的目标参数来自官网 `scripts/game_data/thieving.json`，按当前等级、工具带/观测隐匿等状态计算期望 XP/h，只在实际已校准的 UI 动作中选优；`plans.json` 禁止写 `train_exclude`，也不要为动态训练固定 `train.action_id`。`plans.json` 禁止手写 `needs` 或食物 `raw`；依赖由 `recipe_data.expandSupplyRules()` 从官网 `scripts/game_data/recipes.json` 递归展开，缺失中间节点自动生成并从 `ui_map` 已校准动作绑定 producer playbook，再由 `deriveSupplyNeeds()` 连边。`plans.json` 只声明直接消耗种子和可选阈值覆盖，**不要逐项枚举中间产物**；找不到已校准生产动作的自动节点会明确标记 `missing_producer`，只有该节点真的缺货时才阻塞并报出缺料。商店商品表不是配方，不能用来推导依赖。
 - **消耗品贪心、整套配装切换**：消耗品（当前已校准 Ranged 的弹药槽）由官网模拟器在“当前已拥有且等级达标”的候选中按目标技能 XP/h 贪心选择；库存为 0 或等级不够的候选被排除，平局取更低消耗。银行有更优候选时，即使箭袋高于 `ammo.min` 也先执行 `ranged` 的 stop 动作再切换；箭袋低于 `ammo.min` 且当前候选无法续装时选下一个可装候选。装弹必须通过官方图标模板匹配选中精确物品格，并由存档校验 `Equipment.Ammo == expect_item`、数量增加、其他装备槽不变。武器、工具、护甲等非消耗装备不逐个切换；战斗训练需要时只允许按 `data/ui_map.json → loadouts` 的 UI 模板整套切换「射手/战士/法师」配装（用 OCR 动态识别目标配装名，不写死下拉行号，切换后用存档武器类型校验结果），模板缺失或校验失败时阻塞，不能盲点其他装备。`equip_item`/`equip_playbook` 只是无动态推荐时的安全回退；不能把不同箭种混入同一个补给统计里冒充目标物品。
 - **战斗与掉血技能必须有食物安全逻辑**：Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer 全部战斗技能，以及会掉血的 Thieving、Agility，其 `data/plans.json → skills.<Skill>.supplies` 必须配置 `kind:"food"` 规则，含 `min`、`raw_min` 与 `combat_min`。训练中熟食低于 `combat_min` 时必须先停止当前目标，沿官网配方烹饪/钓鱼补足后再恢复训练；空闲检测到“你阵亡了”弹窗必须自动点击“重生”，不能因弹窗或失败一直卡在空闲。新增会掉血的技能时同时补食物规则和回归断言。
+- **食物动态选食**：食物规则只声明 `selection:"auto"` 与阈值，禁止写死 `recipes`、`action_match` 或 `raw`。`scripts/food_policy.js` 从官网 `food.healing`/`bonuses`、当前 Cooking/Fishing 等级、已校准的烹饪/钓鱼动作和银行库存计算可稳定补给的候选，按疗效降序选优；只有没有可持续候选时才使用库存只够消耗的食物。规划结果区分 `food`（计算出的目标）与 `slot_food`（存档实际槽），并带 `healing`、`selection_reason`、`food_candidates`。钓鱼动作必须显式选择地点卡、子钓点再开始，不能依赖上次子钓点。
+- **自动切换食物槽**：空闲或正在训练目标时，若 `slot_food !== food`，planner 输出 `food_select`（模板在 `ui_map.food_select`，按 combat/Agility/Thieving 页面分别校准），搜索官方中文食物名、选择后等待存档校验 `core.selectedFood()`。战斗与 Agility 槽位的人工切换已验证并落盘，Thieving 模板已定位面板但尚待人工切换复验；新增掉血技能时必须同时提供对应模板和回归。运行期间若正在烹饪/钓鱼的动作不符合当前动态目标，先停止错误补料再按 `cook_action_match`/`fish_action_match` 重做。
 - **战斗消耗品同样要有安全守卫**：Ranged 走 `ammo` 守卫；Magic 必须守当前法术的符文消耗（当前水系法术为 `WaterRune`，`min:500`、`combat_min:100`）。`RuneEssence` 由官网 WaterRune 配方自动展开，不需要手写中间规则，但必须保留已校准的 `runecrafting:WaterRune` 与 `mining:RuneEssence` 生产动作。普通 supply 规则同样支持 `combat_min`：低于安全线先停止当前训练，再走递归补料链，不能空耗消耗品。新增会消耗库存的战斗技能时必须补同类规则与测试。
 - **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
@@ -67,6 +69,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/hourly_report.js` | 定时汇报上下文（`context`）与汇报保存（`save`），只读/只追加 `.runtime/hourly_reports.jsonl` |
 | `scripts/self_repair.js` | 按需 tick 的日志预检、官方图标装弹方案恢复（禁止固定首格盲选和旧蓝格启发式） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
+| `scripts/food_policy.js` | 动态选食：官网食物疗效 + 当前等级 + 已校准烹饪/钓鱼动作 + 库存，计算目标食物与候选 |
 | `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网数据 + 存档等级/工具带解析为具体动作、停止或装弹模板；不固定训练 NPC |
 | `scripts/thieving_policy.js` | 盗窃策略层：官网目标/装备数据 + 当前存档工具带/隐匿计算期望 XP/h，动态选优（无固定 NPC） |
 | `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标 |

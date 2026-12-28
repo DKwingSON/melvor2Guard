@@ -582,6 +582,95 @@ function test_all_hp_consuming_skills_have_food_safety() {
   assert.ok(d.action.why.includes('安全线 20'), d.action.why);
 }
 
+function test_food_policy_selects_best_and_switches_slot() {
+  const foodPolicy = require(path.join(ROOT, 'scripts', 'food_policy'));
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const recipes = recipeData.loadRecipes();
+  const makeState = (cooking, fishing) => {
+    const st = baseState({
+      bank: {
+        MoonlightMinnow: 557, RawMoonlightMinnow: 3449,
+        Perch: 160, RawPerch: 1295, Mackerel: 150, RawMackerel: 100,
+        Beef: 101, RawBeef: 830,
+      },
+    });
+    st.skills.Cooking = { level: cooking, xp: 0 };
+    st.skills.Fishing = { level: fishing, xp: 0 };
+    st.skills.Agility = { level: 41, xp: 0 };
+    st.food = { default: 'Mackerel', loadouts: {}, skills: {} };
+    return st;
+  };
+  const goals = {
+    target: 'Agility', target_level: 50, start_level: 41, start_xp: 0,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz' },
+  };
+
+  let st = makeState(43, 62);
+  let pick = foodPolicy.bestFood(st, UI, recipes);
+  assert.equal(pick.best.id, 'MoonlightMinnow');
+  assert.equal(pick.best.healing, 107);
+  assert.deepEqual(pick.candidates.map(c => c.healing),
+    [99, 82, 21, 107], 'candidates must come from official food/healing data');
+
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'food_select');
+  assert.equal(d.action.item, 'MoonlightMinnow');
+  assert.equal(d.action.selector, 'Agility');
+  assert.equal(d.action.search_text, '月光鲦鱼');
+  const food = d.supplies.find(s => s.id === 'food');
+  assert.equal(food.food, 'MoonlightMinnow');
+  assert.equal(food.slot_food, 'Mackerel');
+  assert.equal(food.auto_selected, true);
+  assert.equal(food.healing, 107);
+
+  const pb = skillPlaybooks.resolve(UI, 'food_select', d.action, st);
+  assert.equal(pb.expect_food, 'MoonlightMinnow');
+  assert.ok(pb.steps.some(s => s.op === 'type' && s.text === '月光鲦鱼'));
+  const before = { food: { default: 'Mackerel', skills: { Agility: 'Perch' } } };
+  const after = { food: { default: 'Mackerel', skills: { Agility: 'MoonlightMinnow' } } };
+  assert.equal(runner.verify(pb, before, after)[0], true);
+  assert.equal(runner.verify(pb, before, before)[0], false);
+
+  st = makeState(43, 30);
+  pick = foodPolicy.bestFood(st, UI, recipes);
+  assert.equal(pick.best.id, 'Perch', 'Fishing Lv30 cannot fish MoonlitStream Lv35');
+  st = makeState(34, 62);
+  pick = foodPolicy.bestFood(st, UI, recipes);
+  assert.equal(pick.best.id, 'Perch', 'Cooking Lv34 cannot cook MoonlightMinnow Lv35');
+
+  st = makeState(43, 62);
+  st.food.skills.Agility = 'MoonlightMinnow';
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'agility', 'matching best food slot allows training');
+
+  st.food.skills.Agility = 'Perch';
+  st.active = { entity: 'Agility', action: 'Jump 1' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'food_select',
+    'training with a worse food slot must switch to the computed best food');
+  for (const skill of ['Ranged', 'Magic', 'Thieving', 'Agility']) {
+    const rule = (PLANS.skills[skill].supplies || []).find(r => r.kind === 'food');
+    assert.equal(rule.selection, 'auto');
+    assert.equal(rule.recipes, undefined, `${skill} food must not be a fixed recipe list`);
+  }
+}
+
+function test_fishing_actions_explicitly_select_subspots() {
+  for (const action of ['DockWaters', 'WindsweptShores', 'MoonlitStream']) {
+    const steps = PBS.fishing.actions[action].steps;
+    const clicks = steps.filter(s => s.op === 'click').map(s => s.xy.join(','));
+    assert.ok(clicks.includes('1090,105'),
+      `${action} must close the location selector before choosing a subspot`);
+    assert.ok(clicks.includes('1510,357'),
+      `${action} must open the subspot dropdown`);
+    assert.equal(clicks.filter(x => x === '1513,728').length, 1,
+      `${action} must start fishing after selecting the subspot`);
+  }
+}
+
 function test_goal_chain_specs_and_progress() {
   const st = baseState();
   let [fb, err] = planner.buildFallback(['playbook:cutting:NormalLog'], st, PLANS, UI);
@@ -2173,6 +2262,8 @@ const TESTS = {
   test_magic_food_supply_and_combat_safety,
   test_magic_rune_supply_chain_and_safety,
   test_all_hp_consuming_skills_have_food_safety,
+  test_food_policy_selects_best_and_switches_slot,
+  test_fishing_actions_explicitly_select_subspots,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,
   test_legacy_goal_still_trains_without_level,

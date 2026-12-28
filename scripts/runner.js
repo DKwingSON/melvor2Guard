@@ -139,6 +139,13 @@ function verify(pb, before, after) {
     return [false, `${sk} XP 未增加（${Number.isFinite(beforeXp) ? beforeXp : '?'} → ` +
       `${Number.isFinite(afterXp) ? afterXp : '?'}）`];
   }
+  if (pb.expect_food) {
+    const got = core.selectedFood(after, pb.expect_food_skill || null);
+    if (got === pb.expect_food) {
+      return [true, `已切换食物槽：${got}`];
+    }
+    return [false, `食物槽未切换：期望 ${pb.expect_food}，实际 ${got || '空'}`];
+  }
   if (pb.expect_weapon_kind) {
     const weapon = String(((((after || {}).equipment || {}).Equipment || {}).Weapon) || '');
     const kind = String(pb.expect_weapon_kind);
@@ -494,7 +501,10 @@ function buildSummary(st, goals, dec, actions, blocked, lastResult) {
     lines.push('## 补给水位');
     for (const s of dec.supplies) {
       let extra = '';
-      if (s.kind === 'food') extra = `（生料 ${s.raw} ${s.raw_have}/${s.raw_min}）`;
+      if (s.kind === 'food') {
+        extra = `（生料 ${s.raw} ${s.raw_have}/${s.raw_min}` +
+          `${s.auto_selected ? `，自动选食 ${s.food} +${s.healing}HP` : ''}）`;
+      }
       lines.push(`- ${s.ok ? '✔' : '✘'} ${s.label}：${s.have}/${s.need}${extra}`);
     }
   }
@@ -805,7 +815,8 @@ function _tick(dry = false, quiet = false) {
     if (fs.existsSync(R.FAIL)) fs.unlinkSync(R.FAIL);
     const same = isDeepStrictEqual(st2.active, st.active);
     st = st2;
-    if (same && name !== 'ranged' && name !== 'equip_ammo' && !String(name).startsWith('loadout:')) {
+    if (same && name !== 'ranged' && name !== 'equip_ammo' && name !== 'food_select' &&
+        !String(name).startsWith('loadout:')) {
       break; // action already matched (idempotent ensure), no point looping
     }
   }
@@ -953,6 +964,13 @@ function printStatus(data = null) {
       ? '  各配装指定：' + Object.entries(lo).map(([k, v]) => `${k}→${v}`).join('，')
       : '';
     console.log(`战斗食物   : ${currentFood}（银行 ${bank[currentFood] ?? 0}）${loText}`);
+  }
+  const foodSupply = (dec.supplies || []).find(s => s.kind === 'food');
+  if (foodSupply && foodSupply.auto_selected) {
+    const mismatch = foodSupply.slot_food && foodSupply.slot_food !== foodSupply.food
+      ? `；当前槽 ${foodSupply.slot_food}，待切换` : '';
+    console.log(`选食策略   : ${foodSupply.food}（+${foodSupply.healing} 生命值；` +
+      `${foodSupply.selection_reason}${mismatch}）`);
   }
   let ammoLine = `弹药       : ${ammoBrief(st)}` +
     `${dec.ammo ? `  阈值 ${dec.ammo.min}` : ''}`;

@@ -42,9 +42,10 @@
 
 ## 食物选择（存档 `Food` 块）
 
-- 存档里有多个 `\x04Food` 开头的块：全局块 `Food <...> MelvorBase:<默认食物>` 后跟配装→食物映射（当前存档：默认 `Perch`；`Loadout1→Mackerel`、`Loadout2→MoonlightMinnow`）；各技能状态（Agility、Thieving）里还有各自的 `Food` 块，紧跟同技能的 `Toolbelt`（当前存档：`Agility→Perch`，`Thieving→MoonlightMinnow`）。实际技能/战斗进食使用对应技能的食物块，不能只看全局默认。
-- `core.readFood(d)` 现在返回 `{'default': 'Perch', 'loadouts': {...}, 'skills': {'Agility': 'Perch', 'Thieving': 'MoonlightMinnow'}}`；`core.selectedFood(state, skill)` 按技能取食物，缺少专属块时回退 `default`。`planner` 的 food 规则和 `runner.js status` 都按目标/当前技能取食物。
-- 切换方式：在游戏对应技能/战斗页点食物槽打开"选择食物"弹窗并选择；该页面的技能专属 `Food` 块或全局 `food.default` 会随之变化。`recipes` 未配置补料路线的成品在水位充足时仍可正常训练，只有需要补货（低于 `min` 或生料低于 `raw_min`）时才报 `blocked/food_config` / `blocked/no_food_route`。
+- 存档里有多个 `\x04Food` 开头的块：全局块 `Food <...> MelvorBase:<默认食物>` 后跟配装→食物映射；各技能状态（Agility、Thieving）里还有各自的 `Food` 块，紧跟同技能的 `Toolbelt`。实际技能/战斗进食使用对应技能槽位，不能只看全局默认。2026-12-29 实测切换到 MoonlightMinnow 后，全局 `food.default`、`food.skills.Agility` 为 `MoonlightMinnow`，`food.loadouts` 仍保留各配装自己的映射。
+- `core.readFood(d)` 返回 `{'default': ..., 'loadouts': {...}, 'skills': {...}}`；`core.selectedFood(state, skill)` 按技能取实际槽位，缺少专属块时回退 `default`。动态选食后，`planner` 的 `slot_food` 和 `runner.js status` 的「战斗食物」显示实际槽位；`food` 是 `scripts/food_policy.js` 按官网疗效、等级、已校准动作和库存算出的目标。
+- 目标食物当前由官方 `food.healing` 排序，候选只来自已校准且当前等级达标的烹饪/鱼料动作；`plans.json` 中食物规则写 `selection:"auto"`，不写固定 `recipes`。当前 Cooking 43 / Fishing 62 算出 `MoonlightMinnow(107) > Perch(99) > Mackerel(82) > Beef(21)`；Beef 没有已校准鱼料生产者，只在没有可持续候选时使用。烹饪/钓鱼降到相应等级以下会重新排序。
+- 切换方式：在对应技能/战斗页点食物槽打开「选择食物」弹窗并搜索选择；该页面的技能专属 `Food` 块或全局 `food.default` 随之变化，等下一次自动存档校验。自动切换由 planner 的 `food_select` 执行，模板在 `ui_map.food_select`；战斗和 Agility 已人工验证，Thieving 模板已定位但尚待切换复验。仅修改存档槽位不会改变动态目标；只有自动候选为空时 planner 才回退到当前槽位的官网配方判定。
 - 进食实测：战斗页 `进食` 按钮 (795,988)，每点一次吃 1 个食物槽成品（97/340 时连点 3 次回满 340/340，Perch 1009→1006，单次约 +99 HP；满血时点击不消耗）。长时间战斗会自动消耗食物（之前 Beef 从 ~150 吃到 0、HP 掉到 6/340），低血量阈值估算约 20%，所以 tick 的开战 playbook 会先连点 6 次 `进食` 补满。
 
 ## 装备 / Loadout
@@ -56,7 +57,7 @@
 - 烹饪（Cooking）：`RawPerch→Perch`、`RawMackerel→Mackerel`、`RawBeef→Beef`，各约 3.00s/个；三道配方都在"基础食物 → 蛋白质"列表里（左列 虾/牛肉/鸡肉/鳟鱼/狗鱼、右列 沙丁鱼/鲱鱼/鲈鱼/鲭鱼/月光鲦鱼）。点卡片 → 底部绿色 `制作` (约 1315,983)；制作中右侧红色 `停止` 中心约 (1672,881)。存档头 `Cooking / <成品英文名>`（如 `Cooking / Perch`）。
 - 钓鱼（Fishing）：各钓点 100% 产出不同生鱼——`浅滩` 生沙丁鱼+生龙虾；`溪流` 生鳟鱼+生鲑鱼；`莱姆沃尔码头` 生鲈鱼 RawPerch 100%（5–14s/条）；`风啸海岸` 生鲭鱼 RawMackerel 100%（2–7s/条，消耗荧光鳟鱼饵 GlowfinBait）；`微光深海` 需钓鱼等级 73 锁定。存档头 `Fishing / <钓点英文名>`（`Dock Waters`、`Windswept Shores`）。
 - 钓鱼所得直接进银行（连续钓 76 条 RawMackerel 由 0→76 已验证）；钓点面板的"你拥有"= 该生鱼银行数量。
-- 自动补食物闭环：熟食不够 → 烹饪生料（`cook_*`）；没生料或生料低于下限 → 去对应钓点钓鱼（`fish_*`）；达标后 `cooking --stop` / `fishing --stop` 停止。
+- 自动补食物闭环：动态目标熟食不够 → 按官网配方烹饪（`cooking:<动态食物>`）；没生料或生料低于下限 → 按候选绑定的鱼料生产者去对应钓点（当前 MoonlightMinnow→月光溪流 `MoonlitStream`）；达标后 `cooking --stop` / `fishing --stop` 停止。钓鱼动作必须显式选地点卡、子钓点再开始，不能依赖上次子钓点。
 
 ## 远程训练要点（存档数据 + 机制）
 
@@ -65,7 +66,7 @@
 - **飞羽来源（原以为只能手动）**：腐化农田→巨型鸡 lv7（50 血）：50% 掉 40–70 羽毛（另掉生鸡肉等）。用远程打实测 20 秒 +113 羽毛 / 消耗 4 箭（≈ 5.6 羽毛/箭，净赚巨大）；`ranged:Feathers` playbook 自动来回。其他来源：狩猎野鸡（需陷阱）、牧场养鸡（4 羽毛/小时/只）。
 - **原木/铜矿来源**：普通树 Normal Tree → NormalLog（1 原木→21 箭杆；2 原木+1 弓弦→普通弓）；铜矿石 → CopperOre（→铜锭→铜制箭头）。银行现有库存足够起步（NormalLog 1196、CopperOre 9126、CopperBar 4449、Bowstring 132）。
 - 生产链（由官网配方自动展开，`plans.json` 只留 `arrows`/`bow` 种子）：CopperArrows ← CopperArrowtips×4 + HeadlessArrows×4；CopperArrowtips ← CopperBar ← CopperOre(采矿)；HeadlessArrows ← ArrowShaft + Feathers（ArrowShaft ← NormalLog 伐木；Feathers 打巨型鸡）；NormalBow ← NormalLog×2 + Bowstring ← Flax。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
-- 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
+- 战斗食物已按动态策略切到 **MoonlightMinnow**（+107 HP/个，2026-12-29 实测）；食物规则按动态目标自动补货（熟食<150 烹饪，生料<40 钓鱼，战斗安全线 20），并在存档槽位不是目标时自动发出 `food_select`。
 - **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `ranged`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
 - **训练中的打断规则**：正常训练不打断；自动中断包括：(a) Ranged 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练，(c) supply 规则的 `combat_min` 安全线（食物默认 20、Magic 水符文 100）→ 先停止当前训练，再按依赖链补料后续练。全战斗技能（Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer）以及 Thieving/Agility 都有食物规则；Magic 另有 `WaterRune`/`RuneEssence` 补给链，Ranged 另有弹药守卫。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标。
 
@@ -79,7 +80,7 @@
 - 官方公式：`success = min(1, (100 + Stealth) / (100 + 感知))`；`期望尝试时长 = 基础间隔 + (1 - success) × 眩晕时长`，官方 `skill-rates` 模块的眩晕常量为 2000ms；`Stealth = floor((等级 + 固定隐匿) × (1 + 百分比隐匿/100))`。期望 XP/h = `success × 每次成功 XP × 3600000 / 期望尝试时长`。感知/动作间隔/阶段数/XP 来自官网赚钱排行页内嵌数据，装备加成来自官网盗窃指南的 tooltip，眩晕来自官方 `skill-rates`。目标最大单次伤害不在这些官方数据里，因此未伪造或估计。
 - 地点干扰（例如农贸集市的 `Peculiar Tool` 用 `Farmer's Scythe` 解锁，给 `-5% Thieving Interval`）尚未从存档自动解析；如果页面/观测提供了可靠值，可通过 `state.thieving.interval_percent`、`target_perception_percent`、`stealth` 等字段覆盖。不能用固定值假装当前状态。离线测试覆盖了：等级 42 + 当前工具带时 Herbalist 胜出、隐匿 150 时 Farmer 胜出、30 级时 Herbalist 未解锁所以 Farmer 胜出。
 - 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100、`combat_min: 20`；空闲且食物不足时按当前技能/默认食物槽自动烹饪/钓鱼补足。训练中熟食低于安全线会先停止当前目标补料，避免失败掉血耗尽食物。Agility 同样有食物规则（下限 400/100），战斗技能下限为 150/40，均带 `combat_min: 20`。
-- Thieving 当前技能食物槽为 `MoonlightMinnow`：对应熟食 `557`、生料 `3449`；`recipes.MoonlightMinnow={cook:"cooking",fish:"fishing"}`，已校准烹饪卡片 `(940,590)` 与月光溪流钓鱼动作 `MoonlitStream`（子钓点 `(1383,608)`）。
+- Thieving 与 Agility 也有独立食物槽，当前均为 `MoonlightMinnow`；已校准烹饪卡片 `(940,590)` 与月光溪流钓鱼动作 `MoonlitStream`（子钓点 `(1383,608)`），目标由动态选食计算，不再在 `recipes` 写死。Thieving 的食物选择面板坐标已定位，但首次自动切换仍需以存档校验结果为准。
 
 ## 进度口径
 
