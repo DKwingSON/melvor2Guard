@@ -616,7 +616,9 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
 
   // 1) supply rules, top-down
   const rules = [];
-  for (const r of (sk[target].supplies || [])) {
+  const expandedSupplies = recipeData.expandSupplyRules(
+    sk[target].supplies || [], recipes, uiMap);
+  for (const r of expandedSupplies) {
     const rule = {
       target, id: r.id, label: r.label ?? r.id,
       items: r.items ?? [], min: Math.trunc(Number(r.min || 0)),
@@ -626,6 +628,10 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       stop_playbook: r.stop_playbook || null,
       stop_when_met: 'stop_when_met' in r ? r.stop_when_met : true,
       combat_min: Math.trunc(Number(r.combat_min || 0)),
+      auto: Boolean(r.auto),
+      missing_producer: Boolean(r.missing_producer),
+      recipe_id: r.recipe_id || null,
+      recipe_skill: r.recipe_skill || null,
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
@@ -662,6 +668,10 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
         food: r.current ?? null, raw: r.raw ?? null,
         raw_have: r.raw_have ?? 0, raw_min: r.raw_min ?? 0,
       });
+    }
+    if (r.auto || r.missing_producer) {
+      item.auto = Boolean(r.auto);
+      if (r.missing_producer) item.missing_producer = true;
     }
     res.supplies.push(item);
   }
@@ -704,7 +714,9 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     });
   } else {
     activeRules = uniq;
-    pendingRule = uniq.find(r => !r.ok) || null;
+    // Auto-generated dependency nodes are demand-driven: only pull them in
+    // through ensure() when an explicit supply/seed is actually short.
+    pendingRule = uniq.find(r => !r.auto && !r.ok) || null;
   }
 
   // 2) training target (skill stages only; a supply fallback only maintains a rule)
@@ -790,7 +802,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     if (suppressed.size) {
       activeRules = activeRules.filter(r => !suppressed.has(r.id));
       if (pendingRule && suppressed.has(pendingRule.id)) {
-        pendingRule = activeRules.find(r => !r.ok) || null;
+        pendingRule = activeRules.find(r => !r.auto && !r.ok) || null;
       }
     }
   }

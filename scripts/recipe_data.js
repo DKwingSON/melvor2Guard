@@ -53,7 +53,16 @@ function deriveSupplyNeeds(rules, recipes) {
   for (const rule of rules || []) {
     const deps = [];
     if (rule.kind !== 'food') {
-      for (const item of ingredientsFor(rule.items, recipes)) {
+      let ing = [];
+      if (rule.recipe_id && rule.recipe_skill) {
+        const rec = (recipes || []).find(r =>
+          r.output && (rule.items || []).includes(r.output) &&
+          r.skill === rule.recipe_skill && r.id === rule.recipe_id);
+        ing = rec ? (rec.ingredients || []).filter(x => x.item).map(x => x.item) : [];
+      } else {
+        ing = ingredientsFor(rule.items, recipes);
+      }
+      for (const item of ing) {
         const dep = producer[item];
         if (dep && dep !== rule.id && !deps.includes(dep)) deps.push(dep);
       }
@@ -63,4 +72,137 @@ function deriveSupplyNeeds(rules, recipes) {
   return result;
 }
 
-module.exports = { RECIPES_PATH, loadRecipes, indexByOutput, ingredientsFor, deriveSupplyNeeds };
+function snakeId(item) {
+  return String(item)
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase();
+}
+
+function producerIndex(uiMap) {
+  const byItem = new Map();
+  for (const [playbook, meta] of Object.entries((uiMap || {}).playbooks || {})) {
+    if (!meta || meta.handler === 'combat') {
+      // Combat playbooks can still expose a concrete producer action (for
+      // example ranged:GiantChicken -> Feathers); include those below.
+    }
+    for (const entry of Object.values(meta && meta.actions || {})) {
+      if (!entry || !entry.item) continue;
+      const list = byItem.get(entry.item) || [];
+      list.push({ playbook, meta, entry });
+      byItem.set(entry.item, list);
+    }
+  }
+  return byItem;
+}
+
+function chooseRuleRecipe(item, recipes, producers) {
+  const candidates = (recipes || []).filter(r => r.output === item);
+  if (!candidates.length) return { recipe: null, producer: (producers.get(item) || [])[0] || null };
+  for (const recipe of candidates) {
+    const producer = (producers.get(item) || [])
+      .find(p => p.meta &&
+        String(p.meta.skill || '').toLowerCase() === String(recipe.skill || '').toLowerCase());
+    if (producer) return { recipe, producer };
+  }
+  return { recipe: candidates[0], producer: null };
+}
+
+/**
+ * Expand explicitly declared "consumed" supply rules into the complete
+ * dependency graph using the official recipe table. Missing intermediate
+ * items are synthesized automatically and bound to a calibrated producer
+ * action when one exists. Explicit rules always win, so tuned thresholds can
+ * be supplied without duplicating the graph logic.
+ *
+ * A synthesized rule without a calibrated producer stays in the graph with
+ * `missing_producer: true`; if its stock is enough it is harmless, and if it
+ * is short the planner reports exactly which item has no executable route.
+ */
+function expandSupplyRules(baseRules, recipes, uiMap) {
+  const producers = producerIndex(uiMap);
+  const byOutput = new Map();
+  for (const rec of recipes || []) {
+    const list = byOutput.get(rec.output) || [];
+    list.push(rec);
+    byOutput.set(rec.output, list);
+  }
+  const out = (baseRules || []).map(r => ({
+    ...r,
+    ...(Array.isArray(r.items) ? { items: [...r.items] } : {}),
+  }));
+  const byId = new Map(out.map(r => [r.id, r]));
+  const explicitIds = new Set(out.map(r => r.id));
+  const byItem = new Map();
+  for (const r of out) {
+    for (const item of r.items || []) if (!byItem.has(item)) byItem.set(item, r);
+  }
+  const queue = [...out];
+  const seen = new Set();
+  while (queue.length) {
+    const rule = queue.shift();
+    if (seen.has(rule.id) || rule.kind === 'food') continue;
+    seen.add(rule.id);
+    let chosen = { item: null, recipe: null, producer: null };
+    for (const item of rule.items || []) {
+      if (!(byOutput.get(item) || []).length) continue;
+      chosen = { item, ...chooseRuleRecipe(item, byOutput.get(item), producers) };
+      break;
+    }
+    if (!chosen.recipe) continue;
+    rule.recipe_skill = chosen.recipe.skill;
+    rule.recipe_id = chosen.recipe.id;
+    for (const ing of chosen.recipe.ingredients || []) {
+      if (!ing || !ing.item) continue;
+      const requiredMin = Math.max(1, Math.trunc(Number(rule.min) || 1),
+        Math.trunc(Number(ing.quantity) || 1));
+      if (byItem.has(ing.item)) {
+        const existing = byItem.get(ing.item);
+        if (!explicitIds.has(existing.id) && existing.auto) {
+          existing.min = Math.max(existing.min || 0, requiredMin);
+        }
+        continue;
+      }
+      const select = chooseRuleRecipe(ing.item, byOutput.get(ing.item) || [], producers);
+      const producer = select.producer;
+      let id = snakeId(ing.item);
+      if (!id) id = `auto_${out.length}`;
+      if (byId.has(id)) {
+        let n = 2;
+        while (byId.has(`${id}_${n}`)) n += 1;
+        id = `${id}_${n}`;
+      }
+      const dep = {
+        id,
+        label: `${ing.item}（自动依赖）`,
+        items: [ing.item],
+        min: requiredMin,
+        kind: 'item',
+        playbook: producer ? producer.playbook : null,
+        action_match: producer ? ((producer.entry.match || [ing.item]).slice()) : [],
+        // Match auto producers by their concrete action name only. Using the
+        // parent playbook's entity_match would make every Smithing/Fletching
+        // auto rule match every action in that skill.
+        entity_match: [],
+        stop_playbook: producer && producer.meta && producer.meta.stop ? producer.playbook : null,
+        stop_when_met: true,
+        auto: true,
+        ...(select.recipe ? { recipe_skill: select.recipe.skill, recipe_id: select.recipe.id } : {}),
+        ...(producer ? {} : { missing_producer: true }),
+        note: producer
+          ? `由官网配方自动推导：${ing.item} → ${producer.playbook}`
+          : `由官网配方自动推导：${ing.item} 尚无已校准生产动作`,
+      };
+      out.push(dep);
+      byId.set(dep.id, dep);
+      byItem.set(ing.item, dep);
+      queue.push(dep);
+    }
+  }
+  return out;
+}
+
+module.exports = {
+  RECIPES_PATH, loadRecipes, indexByOutput, ingredientsFor, deriveSupplyNeeds,
+  snakeId, expandSupplyRules,
+};

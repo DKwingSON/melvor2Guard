@@ -245,9 +245,10 @@ function test_idle_chain_never_blocked() {
     [{ quiver: 150, bank: { CopperArrows: 0, CopperArrowtips: 0 } }, 'craft_CopperArrowtips'],
     [{ quiver: 150, bank: { CopperArrows: 0, CopperArrowtips: 0, CopperBar: 0 } }, 'craft_CopperBar'],
     [{ quiver: 150, bank: { CopperArrows: 0, CopperArrowtips: 0, CopperBar: 0, CopperOre: 0 } }, 'mine_CopperOre'],
-    [{ quiver: 300, bank: { Feathers: 0 } }, 'hunt_Feathers'],
-    [{ quiver: 300, bank: { HeadlessArrows: 0, Feathers: 0 } }, 'hunt_Feathers'],
-    [{ quiver: 300, bank: { ArrowShaft: 0, NormalLog: 0 } }, 'cut_NormalLog'],
+    [{ quiver: 300, bank: { Feathers: 0 } }, 'train_Ranged_auto'],
+    [{ quiver: 300, bank: { HeadlessArrows: 0, Feathers: 0 } }, 'train_Ranged_auto'],
+    [{ quiver: 300, bank: { ArrowShaft: 0, NormalLog: 0 } }, 'train_Ranged_auto'],
+    [{ quiver: 150, bank: { CopperArrows: 0, HeadlessArrows: 0, Feathers: 0 } }, 'hunt_Feathers'],
     [{ quiver: 150, bank: { CopperArrows: 200 } }, 'equip_ammo'],
     [{ quiver: 300 }, 'train_Ranged_auto'],
   ];
@@ -275,15 +276,17 @@ function test_official_recipe_dependencies() {
   const needs = {};
   for (const s of d.supplies) needs[s.id] = s.needs;
   assert.deepEqual(needs.arrows, ['copper_arrowtips', 'headless_arrows']);
-  assert.deepEqual(needs.headless_arrows, ['arrow_shafts', 'feathers']);
-  assert.deepEqual(needs.arrow_shafts, ['normal_logs']);
+  assert.deepEqual(needs.headless_arrows, ['arrow_shaft', 'feathers']);
+  assert.deepEqual(needs.arrow_shaft, ['normal_log']);
   assert.deepEqual(needs.feathers, []);
-  assert.deepEqual(needs.normal_logs, []);
+  assert.deepEqual(needs.normal_log, []);
   assert.deepEqual(needs.copper_arrowtips, ['copper_bar']);
   assert.deepEqual(needs.copper_bar, ['copper_ore']);
   assert.deepEqual(needs.copper_ore, []);
-  // Bowstring has no supply rule in the plan; only covered ingredients link.
-  assert.deepEqual(needs.bow, ['normal_logs']);
+  // The recipe walk also discovers the next layer (Bowstring -> Flax) even
+  // though neither is handwritten in plans.json.
+  assert.deepEqual(needs.bow, ['normal_log', 'bowstring']);
+  assert.deepEqual(needs.bowstring, ['flax']);
   const food = d.supplies.find(s => s.id === 'food');
   assert.equal(food.raw, 'RawPerch'); // derived from official Cooking recipe
 
@@ -298,6 +301,30 @@ function test_official_recipe_dependencies() {
       }
     }
   }
+}
+
+function test_supply_graph_expands_without_handwritten_intermediates() {
+  const recipes = recipeData.loadRecipes();
+  const expanded = recipeData.expandSupplyRules([
+    { id: 'arrows', items: ['CopperArrows'], min: 300 },
+    { id: 'bow', items: ['NormalBow'], min: 1 },
+  ], recipes, UI);
+  const byId = Object.fromEntries(expanded.map(r => [r.id, r]));
+  const needs = recipeData.deriveSupplyNeeds(expanded, recipes);
+  assert.equal(byId.arrows.auto, undefined);
+  assert.deepEqual(needs.arrows, ['copper_arrowtips', 'headless_arrows']);
+  assert.deepEqual(needs.headless_arrows, ['arrow_shaft', 'feathers']);
+  assert.deepEqual(needs.arrow_shaft, ['normal_log']);
+  assert.equal(byId.copper_arrowtips.auto, true);
+  assert.equal(byId.copper_arrowtips.playbook, 'smithing');
+  assert.equal(byId.normal_log.auto, true);
+  assert.equal(byId.normal_log.playbook, 'cutting');
+  assert.equal(byId.feathers.auto, true);
+  assert.equal(byId.feathers.playbook, 'ranged');
+  assert.equal(byId.bowstring.auto, true);
+  assert.equal(byId.bowstring.missing_producer, true,
+    'missing calibrated producer must be explicit instead of silently omitted');
+  assert.deepEqual(needs.bowstring, ['flax']);
 }
 
 function test_busy_supply_actions() {
@@ -326,7 +353,7 @@ function test_busy_supply_actions() {
     if (expMode === 'busy_ok' && active.action === 'Giant Chicken' &&
         (bank.Feathers === undefined ? 240 : bank.Feathers) < 240) {
       const d = decide(st);
-      assert.ok(d.message.includes('正在补齐 羽毛'), d.message);
+      assert.ok(d.message.includes('正在补齐 Feathers'), d.message);
     }
   }
 }
@@ -2155,6 +2182,7 @@ const TESTS = {
   test_native_scheduler_uses_node_timers_and_persists_status,
   test_no_blocked_anywhere,
   test_official_recipe_dependencies,
+  test_supply_graph_expands_without_handwritten_intermediates,
   test_plan_integrity,
   test_preferred_monster_switch,
   test_combat_playbook_uses_calibrated_area_category_tab,

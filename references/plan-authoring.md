@@ -95,7 +95,7 @@
 }
 ```
 
-- **`needs` 由官网配方自动推导（`recipe_data.deriveSupplyNeeds` + `planner.ensure`）**：`plans.json` 中不再手写 `needs`。对每条 supply 规则，取 `items` 里第一个在 `scripts/game_data/recipes.json` 中有官网配方的产物，读取该配方的 `ingredients`，再把每个原料映射到同 `supplies` 中 `items` 包含该原料的规则 id。某规则 `ok=false` 时，先按派生出的依赖顺序递归检查每个输入规则；输入也缺就继续往上游走，直到找到第一个有可执行 playbook 的缺口并执行它；输入都齐了才执行本规则 playbook。因此**永不自锁、不需要把原料规则排在前面**（顺序只决定多个独立缺口同时存在时的优先级）。当前 Ranged 链：`arrows←copper_arrowtips←copper_bar←copper_ore` + `arrows←headless_arrows←(arrow_shafts←normal_logs, feathers)`、`bow←normal_logs`；`Bowstring` 没有对应 supply 规则，视为外部库存。官方配方里没有配方的产物（如打怪掉的 Feathers、采集的 NormalLog/CopperOre）是叶子节点。`tests/test_planner.js` 断言 plans 里不能出现手写 `needs`，且派生边必须指向同技能真实规则。
+- **依赖自动展开与连边**：`plans.json` 只声明直接消耗种子和可选阈值覆盖，**不手写 `needs`，也不逐项枚举中间产物**。`recipe_data.expandSupplyRules(rules, recipes, uiMap)` 递归遍历官网配方：缺失的原料自动生成节点；按 `item` 匹配 `ui_map` 中已校准动作自动绑定 `playbook`/`action_match`/`stop_playbook`（配方技能名与 playbook.skill 大小写无关）；自动节点阈值取 `max(父规则 min, 原料用量)`，已有手工覆盖规则优先；找不到生产动作的节点保留并标记 `missing_producer`。随后 `deriveSupplyNeeds()` 连边，`ensure()` 只从显式种子按需拉取依赖，自动节点不会独立占用训练。Ranged 现在只在 plans 里声明 `food/arrows/bow` 三项，系统自动得到 `arrows←copper_arrowtips←copper_bar←copper_ore`、`arrows←headless_arrows←(arrow_shaft←normal_log, feathers)`、`bow←normal_log+bowstring←flax`；Bowstring/Flax 当前因缺已校准动作而标记 `missing_producer`，库存足够时不阻塞。`tests/test_planner.js` 断言 plans 无手写 `needs`、自动展开从种子即可得到整条链且缺失生产动作显式标记。
 - `scripts/game_data/recipes.json` 由 `node scripts/sync_game_data.js` 从 melvor2.com 各技能计算器页的 `data-action-id` / `data-product` / `data-ingredients` 抓取（9 个有配方的技能页，1000+ 条）。注意：战斗模块里那块 500 条 `costItems`/`provides` 数据是**商店商品表**（带 `costCurrencies` / `buyLimit`，例如 CopperArrows 在那里只花 15 金币且没有物品输入），不是制作配方，不能用来推导补料依赖。
 - 动态贪心选择没有可立即装备的候选、且配置的回退目标（`ammo.equip_item`，当前 `CopperArrows`）不足时，planner 会直接 `ensure()` 含该物品的规则（即 `arrows`），沿派生的依赖链造箭，不再走 `ammo_no_route`。
 
@@ -128,13 +128,13 @@
 - 动作：熟食不足且有生料→`cook`；熟食不足且无生料→`fish`；熟食够但生料 < raw_min→`fish`。
 - 停止：正在 `Cooking` 且熟食≥min→`cook_stop`；正在 `Fishing` 且生料≥raw_min→`fish_stop`（各管各的一半，避免卡死）。
 - 训练中：命中目标训练（且当前不是补料动作）且 `combat_min > 0`、`have < combat_min` 时，先发出目标 `stop_playbook`，下一轮按正常 food 链烹饪/钓鱼补足，再回到训练。战斗技能与 Thieving/Agility 都必须配置 food 规则。
-- `combat_min` 是所有 supply 规则通用的安全线，不只适用于 food。例如 Magic 的 `water_rune` 规则：`items:["WaterRune"], min:500, combat_min:100, playbook:"runecrafting", action_match:["Water Rune"]`；原料 `rune_essence`：`items:["RuneEssence"], min:600, playbook:"mining"`。`deriveSupplyNeeds()` 会从官网 WaterRune 配方自动建立 `water_rune → rune_essence` 依赖。当前已接入 `WaterRune` 制作与 `RuneEssence` 采矿动作。
+- `combat_min` 是所有 supply 规则通用的安全线，不只适用于 food。例如 Magic 的 `water_rune` 种子规则：`items:["WaterRune"], min:500, combat_min:100, playbook:"runecrafting", action_match:["Water Rune"]`。`RuneEssence` 不需要手写：`expandSupplyRules()` 会从官网 WaterRune 配方自动生成 `rune_essence(auto)` 并从 `mining:RuneEssence` 自动绑定 producer 动作；当前已校准 `runecrafting:WaterRune` 与 `mining:RuneEssence`。
 - 新食物支持：确认官网 Cooking 配方里有该成品及原料 + 在 `recipes` 配好 cook/fish playbook；缺官网配方或没配 playbook 会 `blocked/food_config`。
 - `blocked/no_food_route`：没食物且没生料，同时缺 cook/fish playbook。
 
 **判定顺序**
 
-1. 把该目标技能的 `supplies` 按顺序展开去重，逐条算 `ok`；第一条不满足的即 `pending_rule`（独立缺口之间的优先级；输入关系由官网配方自动派生，不依赖顺序）。
+1. 把该目标技能的 `supplies` 按顺序展开去重、自动补齐依赖后逐条算 `ok`；第一条不满足的**显式种子**（非 `auto` 节点）即 `pending_rule`。自动节点只在父种子不满足时由 `ensure()` 按需递归拉取，不独立占用训练。
 2. 当前有动作在跑时（**先查补给规则，再查训练**——否则打鸡 `Combat/Giant Chicken` 会被 `train.actions` 里的 `Combat` 误判成“正在训练”）：
    - 命中某条 supply 的 `action_match`/`entity_match`：
      - 该条仍未达标 → `busy_ok`（正在补货）。`kind=food` 时按动作分半判：`Fishing` 看生料是否到 `raw_min`，`Cooking` 看熟食是否到 `min`。
@@ -198,7 +198,7 @@
 ## 给新技能加方案
 
 1. 在 `data/plans.json → skills` 加条目（名字用存档/英文技能名，中文只作别名）。
-2. 写 `supplies`：只写库存水位（`items`/`min`）和补料 playbook，**不要写 `needs`**——生产输入由官网配方自动推导。给要自动补的原料建规则并写 playbook，别让任何规则缺 playbook（否则用户最烦的 `blocked` 就出现了）；没有对应规则的原料视为外部库存。阈值按一轮消耗设（例如 240 箭头 / 300 箭矢 ≈ 几千次射击的原料，避免频繁切换）。
+2. 写 `supplies`：只写直接消耗种子（`items`/`min`、可选 `combat_min`）和特殊食物规则，**不要写 `needs`，也不要逐项枚举中间产物**——生产输入由 `expandSupplyRules()` 从官网配方自动递归展开并绑定已校准动作。需要优化阈值时再加同名手工规则覆盖即可。确需新增生产路线时只补 `ui_map` 对应技能 playbook 的 action/calibrated steps，系统会自动识别新 producer；缺动作时自动节点会带 `missing_producer` 并在真正缺货时明确报缺。
 3. 给规则引用技能级 playbook（如 `playbook:"cutting"`），并在该 playbook 的 `actions` 里加动作模板：用 `node scripts/winio.js shot` 截图量坐标 → 写进 `.runtime/ui_map.json` 或 `data/ui_map.json` → `node scripts/runner.js play cutting --item NormalLog [--dry-run]` 验证（其他样例：`mining --item CopperOre`、`ranged --item Feathers`、`fletching --item NormalBow`）。
 4. 采集类资源同样用技能 playbook 自动补（缺木头→cutting 的 NormalLog；缺矿→mining 的 CopperOre；缺羽毛→ranged 的 Feathers）；真正无 UI 自动化途径时才写 `playbook: null` 并告知用户（默认应补全链，正常不出现 blocked）。
 5. 若训练动作可以在游戏里通过界面启动并验证，就写 `train.playbook`（技能级 playbook 名）并把 `manual` 设为 false；optionally 用 `train.item` / `train.action_id` 指定训练动作（如 Fletching 的 `HeadlessArrows`、Smithing 的 `CopperBar`），否则由 driver 按已校准动作 + 官网数据自动选优。Ranged 的 `ranged` 是数据驱动样例（开战前连点 `进食` 补血，区域/怪物/坐标运行时计算）。

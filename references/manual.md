@@ -77,21 +77,18 @@
 
 > 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`food_config`/`no_food_route`（食物需要补货但未配置补料路线，属配置错误）。重复失败不再暂停自动操作，仍每轮重试并保留失败记录。
 
-补给规则按该目标 `supplies[]` 顺序求值；**依赖不在 `plans.json` 里手写**：planner 用 `recipe_data.deriveSupplyNeeds()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 从 melvor2.com 技能计算器页的 `data-ingredients` 抓取）推导每个产物的原料，再映射到同技能覆盖该原料的 supply 规则。`ensure()` 会先递归满足这些依赖再执行本规则，所以**原料规则可以不写在前面**。官方 Cooking 配方同时用于推导战斗食物的生料（`raw`）。Ranged 完整生产树（阈值与官网配方原料）：
+补给规则按该目标 `supplies[]` 求值；**依赖链不在 `plans.json` 里逐项手写**：`plans.json` 只声明直接消耗种子和可选阈值覆盖，planner 调用 `recipe_data.expandSupplyRules()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 抓取）递归生成缺失中间节点，并自动绑定 `ui_map` 中 `item` 匹配的已校准生产 playbook/action_match/stop_playbook；随后 `deriveSupplyNeeds()` 连边、`ensure()` 递归补料。自动节点带 `auto:true`，只在显式种子缺货时按需拉取，不独立常驻维护；找不到已校准生产动作的自动节点带 `missing_producer:true`，只有它真的缺货才报出阻塞原因。官方 Cooking 配方同时用于推导战斗食物的生料（`raw`）。当前 Ranged 在 `plans.json` 只保留 `food`、`arrows`、`bow` 三个种子，自动展开结果：
 
 ```
 food(Perch≥150 且 RawPerch≥40；生料由官网烹饪配方推导；缺→烹饪/钓鱼)
 arrows(CopperArrows≥300，含箭袋)            原料: 4 CopperArrowtips + 4 HeadlessArrows
-├─ copper_arrowtips(≥240)                   原料: copper_bar
-│  └─ copper_bar(≥60)                       原料: copper_ore
-│     └─ copper_ore(≥120)                   → mining:CopperOre（采矿）→ mining --stop
-└─ headless_arrows(≥240)                    原料: arrow_shafts + feathers
-   ├─ arrow_shafts(≥240)                    原料: normal_logs
-   │  └─ normal_logs(≥60)                   → cutting:NormalLog（伐木）→ cutting --stop
-   └─ feathers(≥240)                        → ranged:Feathers（打巨型鸡）→ ranged --stop
-bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstring 无 supply 规则，视为外部库存）→ 缺弓做普通弓 fletching:NormalBow
+├─ copper_arrowtips(auto)                   原料: copper_bar(auto) → copper_ore(auto) → mining:CopperOre
+└─ headless_arrows(auto)                    原料: arrow_shaft(auto) + feathers(auto)
+   ├─ arrow_shaft(auto)                     原料: normal_log(auto) → cutting:NormalLog
+   └─ feathers(auto)                        → ranged:Feathers（打巨型鸡）
+bow(NormalBow 等 ≥1，含装备)                 原料: normal_log(auto) + bowstring(auto) → flax(auto，缺生产动作)
 ```
-每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方派生的依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`fletching:CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
+自动节点阈值默认取 `max(父规则 min, 该原料单次用量)`，手工种子/覆盖规则优先。每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`fletching:CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
 
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
@@ -151,7 +148,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 ## 四、排障
 
-- **缺料自愈链（不再有 `blocked/no_supply_route` 策略）**：Ranged 所有耗材都配了自动路线；依赖由官网配方自动推导，若新加规则报 `no_supply_route`，按 `references/plan-authoring.md` 补 playbook（原料没有对应 supply 规则时会被视为外部库存），不要留空。
+- **缺料自愈链**：依赖由官网配方自动展开，自动节点会自动选已校准 producer playbook；只有自动节点缺货且找不到已校准生产动作时才报 `blocked/no_supply_route`，提示明确是哪一个原料/动作缺失，按 `references/plan-authoring.md` 补校准动作后自动生效。
 - **`blocked/no_food_route` / `blocked/food_config`**（配置错误兜底）：当前技能食物低于补货阈值，且缺生料/没有可用的烹饪或钓鱼 playbook，或该成品没写进 `recipes`、官网 Cooking 配方里找不到该成品/原料。按提示补 `recipes[<食物>] = {cook, fish}` 与对应 playbook（生料从官网配方自动推导）；或让用户在对应页面把食物槽换成已配置补料路线的成品。
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为官网数据动态选怪自动开战（不再是 manual）。
 - **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
@@ -174,7 +171,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 - 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
 - **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。重复失败只记录并继续重试。
 - 战斗与掉血技能进行中一般不打断（不点暂停）；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；任何 supply 规则（食物、水符文等）设置 `combat_min` 且库存低于安全线时先停止当前训练，再由递归补料链补齐；食物低于 `combat_min`（默认 20）会避免耗尽阵亡。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标，不会一直卡在失败重试。所有战斗技能（Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer）及会掉血的 Thieving/Agility 都必须配置 `kind=food` 规则。
-- Magic 还必须有符文链：当前水系法术守 `WaterRune`（500/安全线100），原料 `RuneEssence`（600）；水符文不足会先停战，再按递归依赖自动用符文精华制作水符文，精华不足会去符文精华矿脉采矿。Thieving 当前食物槽 `MoonlightMinnow` 已接入烹饪与月光溪流钓鱼；Ranged 走弹药贪心守卫。
+- Magic 还必须有符文链：当前水系法术守 `WaterRune`（500/安全线100），原料 `RuneEssence` 由 WaterRune 配方自动展开（默认 ≥500）；水符文不足会先停战，再按递归依赖自动用符文精华制作水符文，精华不足会去符文精华矿脉采矿。Thieving 当前食物槽 `MoonlightMinnow` 已接入烹饪与月光溪流钓鱼；Ranged 走弹药贪心守卫。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`cooking --stop` / `fishing --stop`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。
 - 规则/坐标/存档结构的细节在 `references/`：`ui-playbook.md`（坐标、锁屏技巧、校准流程）、`plan-authoring.md`（plans/ui_map/goals schema、配方表）、`melvor-notes.md`（存档格式、经验公式、远程练法要点）。

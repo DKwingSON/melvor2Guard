@@ -76,104 +76,6 @@
           "note": "只认 CopperArrows（含箭袋）；少于 300 时常驻自动：先补齐无头箭与铜制箭头再合成铜箭。"
         },
         {
-          "id": "headless_arrows",
-          "label": "无头箭",
-          "items": [
-            "HeadlessArrows"
-          ],
-          "min": 240,
-          "playbook": "fletching",
-          "action_match": [
-            "Headless Arrow"
-          ],
-          "stop_playbook": "fletching",
-          "note": "箭杆+羽毛→无头箭"
-        },
-        {
-          "id": "feathers",
-          "label": "羽毛",
-          "items": [
-            "Feathers"
-          ],
-          "min": 240,
-          "playbook": "ranged",
-          "action_match": [
-            "Chicken"
-          ],
-          "stop_playbook": "ranged",
-          "note": "自动打 腐化农田→巨型鸡 lv7（50% 掉 40–70 羽毛；实测 20s +113 羽毛 / 4 箭），达 240 后自动逃离战斗。"
-        },
-        {
-          "id": "arrow_shafts",
-          "label": "箭杆",
-          "items": [
-            "ArrowShaft"
-          ],
-          "min": 240,
-          "playbook": "fletching",
-          "action_match": [
-            "Arrow Shaft"
-          ],
-          "stop_playbook": "fletching",
-          "note": "1 普通原木→21 箭杆"
-        },
-        {
-          "id": "normal_logs",
-          "label": "普通原木（箭杆/普通弓原料）",
-          "items": [
-            "NormalLog"
-          ],
-          "min": 60,
-          "playbook": "cutting",
-          "action_match": [
-            "Normal Tree"
-          ],
-          "stop_playbook": "cutting",
-          "note": "伐木页→普通树 砍伐按钮；缺木头自动伐木"
-        },
-        {
-          "id": "copper_arrowtips",
-          "label": "铜制箭头",
-          "items": [
-            "CopperArrowtips"
-          ],
-          "min": 240,
-          "playbook": "smithing",
-          "action_match": [
-            "Copper Arrowtip"
-          ],
-          "stop_playbook": "smithing",
-          "note": "1 铜锭→10 铜制箭头，2.00s"
-        },
-        {
-          "id": "copper_bar",
-          "label": "铜锭（箭头原料）",
-          "items": [
-            "CopperBar"
-          ],
-          "min": 60,
-          "playbook": "smithing",
-          "action_match": [
-            "Copper Bar"
-          ],
-          "stop_playbook": "smithing",
-          "note": "铜矿石→铜锭，2.50s/块"
-        },
-        {
-          "id": "copper_ore",
-          "label": "铜矿石",
-          "items": [
-            "CopperOre"
-          ],
-          "min": 120,
-          "playbook": "mining",
-          "action_match": [
-            "Copper Ore"
-          ],
-          "stop_playbook": "mining",
-          "note": "采矿页→铜矿石 开始采矿；缺矿自动采矿"
-        },
-        {
           "id": "bow",
           "label": "远程武器（弓）",
           "items": [
@@ -689,23 +591,6 @@
           ],
           "stop_playbook": "runecrafting",
           "note": "当前水系法术每次施放消耗 WaterRune。少于500时用符文精华制作；战斗中低于100时先停战补符文，避免空蓝挨打。"
-        },
-        {
-          "id": "rune_essence",
-          "label": "符文精华（WaterRune原料）",
-          "items": [
-            "RuneEssence"
-          ],
-          "min": 600,
-          "playbook": "mining",
-          "entity_match": [
-            "Mining"
-          ],
-          "action_match": [
-            "Rune Essence"
-          ],
-          "stop_playbook": "mining",
-          "note": "水符文原料；少于600时去符文精华矿脉采矿。"
         }
       ]
     },

@@ -14,7 +14,7 @@ description: 编写、修改或校准 Melvor Idle 2 脚本值守的 playbook、�
 ## 修改位置
 
 - 决策改 `scripts/planner.js`，并同步在 `tests/test_planner.js` 添加断言。
-- 补给规则/阈值改 `data/plans.json`；禁止手写 `needs` 或食物 `raw`，依赖由 `recipe_data.deriveSupplyNeeds()` 从官网 `scripts/game_data/recipes.json` 自动推导；配套 playbook 必须在 `data/ui_map.json`。
+- 补给规则/阈值改 `data/plans.json`；禁止手写 `needs` 或食物 `raw`，只声明直接消耗种子和可选阈值覆盖。`recipe_data.expandSupplyRules()` 会从官网 `scripts/game_data/recipes.json` 自动递归补齐中间节点并从 `data/ui_map.json` 绑定已校准生产动作，`deriveSupplyNeeds()` 再连边；不要逐项手写中间产物。
 - UI/playbook 改 `data/ui_map.json`；本地校准可用 `.runtime/ui_map.json` 覆盖；坐标流程按 `references/ui-playbook.md`，校准截图不入库。
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。
 - 不写死怪物表/等级阈值；Ranged 训练必须用 `ranged`；`scripts/game_data/` 为官网同步产物，不手改。
