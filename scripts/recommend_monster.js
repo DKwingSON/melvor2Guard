@@ -64,7 +64,7 @@ function buildInput(target = 'Ranged', state = null, options = {}) {
     ammo_count: ((st.equipment_counts || {}).Equipment || {}).Ammo || 0,
     ammo_min: ammoMin,
     bank: st.bank || {},
-    food: (st.food || {}).default,
+    food: core.selectedFood(st, target),
     known_monsters: readKnownMonsters(d, monsterIds, areaIds),
     area_categories: (Array.isArray(options.area_categories) && options.area_categories.length)
       ? options.area_categories : null,

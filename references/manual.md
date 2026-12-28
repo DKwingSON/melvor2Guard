@@ -75,7 +75,7 @@
 | `kind=food` 没食物且没生料，或生料<raw_min | `idle_action` | 执行 `fish_*` 去钓鱼 |
 | 同一 playbook 在同一状态下连续失败 2 次 | `blocked → repeated_failure` | 停手排查，留 `.runtime/last_fail.png`（异常兜底，不是补给策略） |
 
-> 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`food_config`/`no_food_route`（食物槽成品未配置，属配置错误）。
+> 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`repeated_failure`（同状态连续失败 2 次，防乱点）、`food_config`/`no_food_route`（食物需要补货但未配置补料路线，属配置错误）。
 
 补给规则按该目标 `supplies[]` 顺序求值；**依赖不在 `plans.json` 里手写**：planner 用 `recipe_data.deriveSupplyNeeds()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 从 melvor2.com 技能计算器页的 `data-ingredients` 抓取）推导每个产物的原料，再映射到同技能覆盖该原料的 supply 规则。`ensure()` 会先递归满足这些依赖再执行本规则，所以**原料规则可以不写在前面**。官方 Cooking 配方同时用于推导战斗食物的生料（`raw`）。Ranged 完整生产树（阈值与官网配方原料）：
 
@@ -124,11 +124,11 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 ### 食物规则（`kind: "food"`）
 
-- **当前吃什么**：读存档 `Food` 块（`state['food']['default']`，现为 `Perch` 鲈鱼，即战斗页底部食物槽/进食显示的那种）；配装映射（`Loadout1→Mackerel` 等）另存仅展示。
-- **熟食水位** `min`（默认 150）：`bank[当前食物] >= min`。
+- **当前吃什么**：存档里有多个 `Food` 块。全局块给默认食物与配装映射（`state['food']['default']`、`loadouts`）；各技能状态里还有自己的 `Food` 块（`state['food']['skills'][技能]`，如 Thieving 当前是 `MoonlightMinnow`，Agility 是 `Perch`）。`planner` 按**目标技能**取对应食物，技能没有专属块时回退 `default`；`runner.js status` 也按目标/当前技能显示实际食物。配装映射仅展示，不是当前生效食物。
+- **熟食水位** `min`（默认 150）：`bank[当前技能食物] >= min`。
 - **生料水位** `raw_min`（默认 40）：生料由官网 Cooking 配方推导（如 Perch←RawPerch），`bank[生料] >= raw_min`（仅当该食物配了 `fish` playbook 时参与判定）。
 - **自动处理顺序**（空闲时）：熟食不够 → 有生料就 `cook`（`cooking:Perch`）；没生料 → `fish`（`fishing:RawPerch` 去莱姆沃尔码头钓生鲈鱼）；熟食够但生料低于 `raw_min` → 也去 `fish`。钓够/煮熟后下一次判定自动 `cooking --stop` / `fishing --stop` 回空闲。
-- 想换战斗食物：在游戏战斗页点食物槽/进食按钮旁的弹窗选另一种成品（如 鲭鱼 Mackerel、牛肉 Beef 或鲈鱼 Perch），只要官网 Cooking 配方里有该成品且 `recipes` 配好 cook/fish playbook 就会自动按新食物补（生料自动推导）；缺配方或没配会 `blocked/food_config`。食物槽不是由脚本改的（当前已由用户/校准手动切到 Perch）。
+- 想换食物：在游戏对应技能/战斗页的食物槽选另一种成品；若官网 Cooking 配方里有该成品且 `recipes` 配好 cook/fish playbook，就会自动按新食物补（生料自动推导）。未配补料路线时，只要熟食与生料水位达标就照常运行；只有真正低于阈值需要补货时才进入 `blocked/food_config` 或 `blocked/no_food_route`。食物槽不是由脚本改的。
 - 战斗开始前 `ranged` 会先点 6 次 `进食`（满血时点击不消耗食物，实测有效）；战斗进行中游戏自带的自动进食会在血量低时消耗食物槽成品。**战斗中 food 规则不达标只在 `message` 里带 ⚠ 警告，不打断**；战斗结束回到空闲后的第一个 tick 自动补。
 
 ## 三、命令速查
@@ -152,7 +152,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 ## 四、排障
 
 - **缺料自愈链（不再有 `blocked/no_supply_route` 策略）**：Ranged 所有耗材都配了自动路线；依赖由官网配方自动推导，若新加规则报 `no_supply_route`，按 `references/plan-authoring.md` 补 playbook（原料没有对应 supply 规则时会被视为外部库存），不要留空。
-- **`blocked/no_food_route` / `blocked/food_config`**（配置错误兜底）：没食物且缺生料/没有可用的烹饪或钓鱼 playbook，战斗食物槽里的成品没写进 `recipes`，或官网 Cooking 配方里找不到该成品/原料。按提示补 `recipes[<食物>] = {cook, fish}` 与对应 playbook（生料从官网配方自动推导）；或让用户在战斗页把食物槽换成已配置的成品（鲈鱼 Perch / 鲭鱼 Mackerel / 牛肉 Beef）。
+- **`blocked/no_food_route` / `blocked/food_config`**（配置错误兜底）：当前技能食物低于补货阈值，且缺生料/没有可用的烹饪或钓鱼 playbook，或该成品没写进 `recipes`、官网 Cooking 配方里找不到该成品/原料。按提示补 `recipes[<食物>] = {cook, fish}` 与对应 playbook（生料从官网配方自动推导）；或让用户在对应页面把食物槽换成已配置补料路线的成品。
 - **`blocked/train_manual`**：目标训练要手动开始（尚未校准 playbook）。让用户按 hint 开战后脚本会自动识别 `busy_ok`；或校准出训练 playbook 后去掉 `manual`。Ranged 已改为官网数据动态选怪自动开战（不再是 manual）。
 - **`blocked/fallback_config` / `blocked/fallback_playbook_missing`**：到了目标等级但保底任务缺失/无法解析/playbook 不存在。让用户重新确认保底任务并用 `set-goals <Skill> --to <level> --then ...` 覆盖；新目标由命令校验，正常不会出现。
 - **`maintenance_ok`**：不是错误。表示 `supply` 保底任务的目标规则已达标，当前待命；缺料时会自动沿补料链补齐。
@@ -172,7 +172,7 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_logs（Bowstr
 
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**最终装弹/动作校验基于存档**；截图用于按官方图标模板定位待点击物品格（`pick_icon`）、校准坐标与失败排查，不能作为“装错物品仍成功”的依据。
 - 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
-- **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物槽配置错 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。
+- **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、同状态连续失败 2 次 `repeated_failure`（防乱点）、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。
 - 战斗进行中一般不打断（不点暂停）：食物不足只在状态 message 里告警、战后自动补；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；羽毛规则达标后从打鸡 `ranged --stop` 回来继续箭矢链/训练。
 - 自动补食物会在熟食/生料达标后立即停止烹饪/钓鱼（`cooking --stop` / `fishing --stop`），不会无限消耗生料。
 - 一次性真实改动（如切配方消耗材料）由用户确认了完整目标（技能 + 目标等级 + 保底任务）后才授权；未获完整目标前不要 `set-goals`，也不要跑非 `--dry-run` 的 `tick`。修改正在运行的目标同样需要重新确认完整目标并覆盖 `set-goals`。

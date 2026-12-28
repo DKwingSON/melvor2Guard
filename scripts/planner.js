@@ -467,9 +467,9 @@ function stockOf(state, items, includeEquipment = false) {
  * Evaluate a kind=food rule against the current combat-food slot. The raw
  * ingredient is derived from the official cooking recipe, never stored in plans.
  */
-function evalFoodRule(state, r, cookingRecipes = null) {
+function evalFoodRule(state, r, cookingRecipes = null, skill = null) {
   const food = state.food || {};
-  const current = food.default || '';
+  const current = (skill && food.skills && food.skills[skill]) || food.default || '';
   const bank = state.bank || {};
   const recipes = r.recipes || {};
   const rec = current ? recipes[current] : null;
@@ -490,6 +490,14 @@ function evalFoodRule(state, r, cookingRecipes = null) {
     info.ok = false;
     return info;
   }
+  const deficit = info.have < need;
+  const rawLow = Boolean(info.fish_playbook) && info.raw_have < rawMin;
+  // A food without a configured replenish route is still usable while both
+  // stocks are above their thresholds. Only block when replenishment is needed.
+  if (!deficit && !rawLow) {
+    info.ok = true;
+    return info;
+  }
   if (!truthy(rec)) {
     info.food_error = `当前战斗食物是 ${current}，但 plans 的 recipes 没配置它（可配 cook/fish）`;
     info.ok = false;
@@ -500,8 +508,6 @@ function evalFoodRule(state, r, cookingRecipes = null) {
     info.ok = false;
     return info;
   }
-  const deficit = info.have < need;
-  const rawLow = Boolean(info.fish_playbook) && info.raw_have < rawMin;
   info.ok = (!deficit) && (!rawLow);
   return info;
 }
@@ -588,7 +594,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
-      Object.assign(rule, evalFoodRule(state, r, cookingRecipes));
+      Object.assign(rule, evalFoodRule(state, r, cookingRecipes, target));
       rule.cook_stop = r.cook_stop || 'cooking';
       rule.fish_stop = r.fish_stop || 'fishing';
     } else {

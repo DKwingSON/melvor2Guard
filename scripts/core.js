@@ -306,22 +306,39 @@ function readBank(d) {
 // ---------------------------------------------------------------- food selection
 
 function readFood(d) {
-  const out = { default: null, loadouts: {} };
+  const out = { default: null, loadouts: {}, skills: {} };
   const marker = Buffer.from('\x04Food', 'latin1');
   const itemRe = /MelvorBase:([A-Za-z0-9_]+)/;
   const loadoutRe = /MelvorBase:(Loadout\d)[\x00-\x40]MelvorBase:([A-Za-z0-9_]+)/g;
   let i = d.indexOf(marker);
   while (i >= 0) {
     const chunk = d.subarray(i, i + 220).toString('latin1');
+    const m = chunk.slice(0, 60).match(itemRe);
     if (chunk.includes('MelvorBase:Loadout')) {
-      const m = chunk.slice(0, 60).match(itemRe);
-      if (m) out.default = m[1];
+      if (m && !out.default) out.default = m[1];
       for (const mm of chunk.matchAll(loadoutRe)) out.loadouts[mm[1]] = mm[2];
-      break;
+    } else if (m) {
+      // Skilling states (e.g. Thieving, Agility) embed their own Food block
+      // with the food they currently eat. The nearest MelvorBase key before
+      // the block identifies the owning skill.
+      const before = d.subarray(Math.max(0, i - 600), i).toString('latin1');
+      const keys = [...before.matchAll(/MelvorBase:([A-Za-z0-9_]+)/g)];
+      const skill = keys.length ? keys[keys.length - 1][1] : null;
+      if (skill && Object.prototype.hasOwnProperty.call(SKILL_ZH, skill)) {
+        out.skills[skill] = m[1];
+      }
     }
     i = d.indexOf(marker, i + 1);
   }
   return out;
+}
+
+/** Current food for a skill, falling back to the global/default food slot. */
+function selectedFood(state, skill = null) {
+  const food = state && state.food ? state.food : (state || {});
+  const skills = food.skills || {};
+  if (skill && skills[skill]) return skills[skill];
+  return food.default || '';
 }
 
 // ---------------------------------------------------------------- toolbelt
@@ -464,7 +481,7 @@ function readState() {
     return {
       alive: false, error: 'save file not found',
       active: { entity: '', action: '' }, skills: {}, bank: {},
-      equipment: {}, food: { default: null, loadouts: {} }, header: {}, toolbelts: {},
+      equipment: {}, food: { default: null, loadouts: {}, skills: {} }, header: {}, toolbelts: {},
     };
   }
   const mtimeMs = fs.statSync(savePath).mtimeMs;
@@ -501,7 +518,7 @@ module.exports = {
   SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SLOTS, TOOLBELT_SLOTS,
   findSave, decompressBytes, decompress, parseHeader, resolveSkill,
   buildXpTable, levelFromXp, readSkills, readBank, readFood, readEquipment,
-  readToolbelt, readEquipmentCounts, equippedItems, readState,
+  selectedFood, readToolbelt, readEquipmentCounts, equippedItems, readState,
 };
 
 if (require.main === module) {

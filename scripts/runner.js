@@ -397,10 +397,10 @@ function saveProgressLine(dec, prefix = '- ') {
 
 // ------------------------------------------------------------------ summary files
 
-function foodBrief(st) {
-  const food = st.food || {};
-  if (!food.default) return '';
-  return `${food.default}（银行 ${(st.bank || {})[food.default] ?? 0}）`;
+function foodBrief(st, skill = null) {
+  const food = core.selectedFood(st, skill);
+  if (!food) return '';
+  return `${food}（银行 ${(st.bank || {})[food] ?? 0}）`;
 }
 
 function ammoBrief(st) {
@@ -420,7 +420,7 @@ function buildSummary(st, goals, dec, actions, blocked, lastResult) {
   if (spLine) lines.push(spLine);
   lines.push(`- 游戏       : ${st.alive ? '在跑' : '离线/暂停'}（存档 ${st.save_time}，${st.age_s}s 前）`);
   lines.push(`- 当前动作   : ${act.entity || '-'} / ${act.action || '空闲'}`);
-  const fb = foodBrief(st);
+  const fb = foodBrief(st, dec.target);
   if (fb) lines.push(`- 战斗食物   : ${fb}`);
   lines.push(`- 弹药       : ${ammoBrief(st)}`);
   lines.push(`- 判定       : [${dec.mode}] ${dec.message}`);
@@ -885,13 +885,14 @@ function printStatus(data = null) {
   if (spLine) console.log(spLine);
   console.log(`当前动作   : ${(st.active || {}).entity || '-'} / ${(st.active || {}).action || '空闲'}`);
   const food = st.food || {};
-  if (food.default) {
+  const currentFood = core.selectedFood(st, dec.target || (st.active || {}).entity);
+  if (currentFood) {
     const bank = st.bank || {};
     const lo = food.loadouts || {};
     const loText = Object.keys(lo).length
       ? '  各配装指定：' + Object.entries(lo).map(([k, v]) => `${k}→${v}`).join('，')
       : '';
-    console.log(`战斗食物   : ${food.default}（银行 ${bank[food.default] ?? 0}）${loText}`);
+    console.log(`战斗食物   : ${currentFood}（银行 ${bank[currentFood] ?? 0}）${loText}`);
   }
   let ammoLine = `弹药       : ${ammoBrief(st)}` +
     `${dec.ammo ? `  阈值 ${dec.ammo.min}` : ''}`;

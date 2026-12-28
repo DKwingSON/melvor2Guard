@@ -42,9 +42,9 @@
 
 ## 食物选择（存档 `Food` 块）
 
-- 在装备/战斗设置附近有一段 `\x04Food` 开头的块：`Food <...> MelvorBase:<当前战斗食物>`，随后是配装→食物映射（当前存档：默认 `Perch`；`Loadout1→Mackerel`、`Loadout2→Perch`）。
-- 战斗页底部条显示的是这个默认食物（如 Perch 1004）与"进食"按钮，实际自动进食/点击进食都吃它；配装映射只是各 loadout 预设。切换方式：点底部食物槽打开"选择食物"弹窗 → 点某行（鲈鱼约 (900,885)）→ 存档 `food.default` 立即变（实测 Perch）。
-- `core.readFood(d)` 返回 `{'default': 'Perch', 'loadouts': {...}}`，`state['food']` 即此结构。`recipes` 未配置的成品会让 food 规则报 `blocked/food_config`。
+- 存档里有多个 `\x04Food` 开头的块：全局块 `Food <...> MelvorBase:<默认食物>` 后跟配装→食物映射（当前存档：默认 `Perch`；`Loadout1→Mackerel`、`Loadout2→MoonlightMinnow`）；各技能状态（Agility、Thieving）里还有各自的 `Food` 块，紧跟同技能的 `Toolbelt`（当前存档：`Agility→Perch`，`Thieving→MoonlightMinnow`）。实际技能/战斗进食使用对应技能的食物块，不能只看全局默认。
+- `core.readFood(d)` 现在返回 `{'default': 'Perch', 'loadouts': {...}, 'skills': {'Agility': 'Perch', 'Thieving': 'MoonlightMinnow'}}`；`core.selectedFood(state, skill)` 按技能取食物，缺少专属块时回退 `default`。`planner` 的 food 规则和 `runner.js status` 都按目标/当前技能取食物。
+- 切换方式：在游戏对应技能/战斗页点食物槽打开"选择食物"弹窗并选择；该页面的技能专属 `Food` 块或全局 `food.default` 会随之变化。`recipes` 未配置补料路线的成品在水位充足时仍可正常训练，只有需要补货（低于 `min` 或生料低于 `raw_min`）时才报 `blocked/food_config` / `blocked/no_food_route`。
 - 进食实测：战斗页 `进食` 按钮 (795,988)，每点一次吃 1 个食物槽成品（97/340 时连点 3 次回满 340/340，Perch 1009→1006，单次约 +99 HP；满血时点击不消耗）。长时间战斗会自动消耗食物（之前 Beef 从 ~150 吃到 0、HP 掉到 6/340），低血量阈值估算约 20%，所以 tick 的开战 playbook 会先连点 6 次 `进食` 补满。
 
 ## 装备 / Loadout

@@ -496,6 +496,57 @@ function test_supply_fallback() {
   assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'stop_fletching', JSON.stringify(d));
 }
 
+function test_food_uses_skill_specific_slot() {
+  const core = require(path.join(ROOT, 'scripts', 'core'));
+  const buf = Buffer.from([
+    'General',
+    '\x04Food{\x00\x00\x00\x01\x10MelvorBase:Perch\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x13MelvorBase:Loadout1\x13MelvorBase:Mackerel\x13MelvorBase:Loadout2\x1aMelvorBase:MoonlightMinnow\x00\x00\x00',
+    'MelvorBase:Agility\x00\x00\x00\x00\x04Food\x10MelvorBase:Perch\x00\x00\x00',
+    'MelvorBase:Thieving\x00\x00\x00\x00\x04Food\x1aMelvorBase:MoonlightMinnow\x00\x00\x00',
+  ].join(''), 'latin1');
+  const parsed = core.readFood(buf);
+  assert.equal(parsed.default, 'Perch');
+  assert.deepEqual(parsed.loadouts, { Loadout1: 'Mackerel', Loadout2: 'MoonlightMinnow' });
+  assert.deepEqual(parsed.skills, { Agility: 'Perch', Thieving: 'MoonlightMinnow' });
+  assert.equal(core.selectedFood({ food: parsed }, 'Thieving'), 'MoonlightMinnow');
+  assert.equal(core.selectedFood({ food: parsed }, 'Ranged'), 'Perch');
+
+  const goals = {
+    target: 'Thieving', target_level: 60, start_level: 42, start_xp: 46352.81,
+    fallback: { type: 'playbook', playbook: 'cutting', item: 'MapleLog', label: '砍枫树' },
+    interrupt_unrelated: false,
+  };
+  const toolbelt = {
+    Thieving: { Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing' },
+  };
+  const st = baseState({
+    bank: { Perch: 0, RawPerch: 0, MoonlightMinnow: 599, RawMoonlightMinnow: 3449 },
+  });
+  st.skills.Thieving = { level: 42, xp: 46352.81 };
+  st.toolbelts = toolbelt;
+  st.food = {
+    default: 'Perch', loadouts: {},
+    skills: { Agility: 'Perch', Thieving: 'MoonlightMinnow' },
+  };
+  let d = planner.decide(st, goals, PLANS, UI);
+  let food = d.supplies.find(s => s.id === 'food');
+  assert.equal(food.food, 'MoonlightMinnow', 'Thieving must use its own food slot');
+  assert.equal(food.have, 599);
+  assert.equal(food.ok, true);
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'train_Thieving_auto',
+    JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
+
+  // No replenish route is configured for MoonlightMinnow yet: it is fine
+  // while stocks are healthy and only blocks once food actually runs low.
+  st.bank.MoonlightMinnow = 399;
+  d = planner.decide(st, goals, PLANS, UI);
+  food = d.supplies.find(s => s.id === 'food');
+  assert.equal(food.food, 'MoonlightMinnow');
+  assert.equal(food.ok, false);
+  assert.equal(d.mode, 'blocked');
+  assert.equal(d.blocked.kind, 'food_config');
+}
+
 function test_thieving_plan_trains_and_falls_back_to_maple() {
   assert.equal(PLANS.skills.Thieving.train.action_id, undefined,
     'training target must not be pinned in plans.json');
@@ -1716,6 +1767,7 @@ const TESTS = {
   test_consumable_greedy_uses_official_simulation,
   test_equip_ammo_uses_official_icon_selection,
   test_fallback_skill_chain,
+  test_food_uses_skill_specific_slot,
   test_goal_chain_specs_and_progress,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,
