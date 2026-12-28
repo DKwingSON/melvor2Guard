@@ -90,6 +90,8 @@ bow(NormalBow 等 ≥1，含装备)                 原料: normal_log(auto) + b
 ```
 自动节点阈值默认取 `max(父规则 min, 该原料单次用量)`，手工种子/覆盖规则优先。每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`fletching:CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
 
+**训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。缺少已校准生产者会标记 `missing_producer` 并在真正缺货时明确报出。
+
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。

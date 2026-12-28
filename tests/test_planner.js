@@ -327,6 +327,80 @@ function test_supply_graph_expands_without_handwritten_intermediates() {
   assert.deepEqual(needs.bowstring, ['flax']);
 }
 
+function test_training_inputs_are_derived_from_selected_recipe() {
+  // No hand-written item list or fixed training product for these skills.
+  for (const skill of ['Fletching', 'Smithing', 'Cooking']) {
+    assert.deepEqual(PLANS.skills[skill].supplies, [],
+      `${skill} must derive training inputs from the selected official recipe`);
+  }
+  for (const skill of ['Fletching', 'Smithing', 'Runecrafting', 'Crafting']) {
+    assert.equal(PLANS.skills[skill].train.item, undefined,
+      `${skill} must select its training action from official level/XP data`);
+  }
+
+  // Fletching: the recipe changes with level, and so do the derived inputs.
+  let st = baseState({ bank: { ArrowShaft: 1000, Feathers: 1000 } });
+  st.skills.Fletching = { level: 1, xp: 0 };
+  let goals = levelGoals({ type: 'playbook', playbook: 'cutting', item: 'NormalLog' }, 'Fletching', 99);
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'fletching');
+  assert.equal(d.action.item, 'HeadlessArrows');
+  let arrowShaft = d.supplies.find(r => r.id === 'arrow_shaft');
+  let feathers = d.supplies.find(r => r.id === 'feathers');
+  assert.ok(arrowShaft && arrowShaft.derived, 'ArrowShaft must be derived from HeadlessArrows recipe');
+  assert.equal(arrowShaft.need, 600, '10 ArrowShaft per action x the generic 60-action buffer');
+  assert.ok(feathers && feathers.derived);
+  assert.equal(feathers.need, 60);
+  assert.ok(d.supplies.find(r => r.id === 'normal_log'),
+    'recursive official recipe expansion must derive NormalLog from ArrowShaft');
+
+  st = baseState({ bank: { CopperArrowtips: 1000, HeadlessArrows: 1000 } });
+  st.skills.Fletching = { level: 10, xp: 0 };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'fletching');
+  assert.equal(d.action.item, 'CopperArrows', 'official XP/h selection picks the unlocked best recipe');
+  let tips = d.supplies.find(r => r.id === 'copper_arrowtips');
+  let heads = d.supplies.find(r => r.id === 'headless_arrows');
+  assert.ok(tips && tips.derived && heads && heads.derived);
+  assert.equal(tips.need, 240, '4 CopperArrowtips per action x the generic buffer');
+  assert.equal(heads.need, 240);
+  assert.deepEqual(tips.needs, ['copper_bar']);
+  assert.deepEqual(heads.needs, ['arrow_shaft', 'feathers']);
+
+  // A derived seed is bound to the calibrated producer without restating it.
+  st = baseState({ bank: { CopperArrowtips: 0, HeadlessArrows: 1000 } });
+  st.skills.Fletching = { level: 10, xp: 0 };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'smithing');
+  assert.equal(d.action.item, 'CopperArrowtips');
+  assert.equal(d.mode, 'idle_action');
+
+  // Cooking: the old raw_perch seed is gone; the selected MoonlightMinnow
+  // recipe decides that RawMoonlightMinnow is the material to fish/cook with.
+  st = baseState({ bank: { MoonlightMinnow: 0, RawMoonlightMinnow: 0 } });
+  st.skills.Cooking = { level: 43, xp: 0 };
+  goals = levelGoals({ type: 'playbook', playbook: 'mining', item: 'Topaz' }, 'Cooking', 99);
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'fishing');
+  assert.equal(d.action.item, 'RawMoonlightMinnow');
+  const raw = d.supplies.find(r => r.id === 'raw_moonlight_minnow');
+  assert.ok(raw, 'Cooking must derive RawMoonlightMinnow from the official MoonlightMinnow recipe');
+
+  st.bank.RawMoonlightMinnow = 100;
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'cooking');
+  assert.equal(d.action.item, 'MoonlightMinnow');
+
+  // Smithing: CopperBar's official input (CopperOre) is derived and bound to
+  // the calibrated mining producer.
+  st = baseState({ bank: { CopperBar: 1000, CopperOre: 0 } });
+  st.skills.Smithing = { level: 30, xp: 0 };
+  goals = levelGoals({ type: 'playbook', playbook: 'mining', item: 'Topaz' }, 'Smithing', 99);
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.action.playbook, 'mining');
+  assert.equal(d.action.item, 'CopperOre');
+}
+
 function test_busy_supply_actions() {
   const cases = [
     [{ entity: 'Woodcutting', action: 'Normal Tree' }, { NormalLog: 10 }, 'busy_ok', null],
@@ -749,7 +823,7 @@ function test_fallback_skill_chain() {
   st.skills.Ranged = { level: 60, xp: 2.0 };
   st.skills.Fletching = { level: 10, xp: 0.0 };
   let d = planner.decide(st, goals, PLANS, UI);
-  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'craft_HeadlessArrows', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'craft_CopperArrows', JSON.stringify(d));
   assert.ok(d.target === 'Fletching' && d.goal.is_fallback, JSON.stringify(d.goal));
 
   st.skills.Fletching = { level: 30, xp: 0.0 };
@@ -2274,6 +2348,7 @@ const TESTS = {
   test_no_blocked_anywhere,
   test_official_recipe_dependencies,
   test_supply_graph_expands_without_handwritten_intermediates,
+  test_training_inputs_are_derived_from_selected_recipe,
   test_plan_integrity,
   test_preferred_monster_switch,
   test_combat_playbook_uses_calibrated_area_category_tab,

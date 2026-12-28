@@ -485,6 +485,59 @@ function actionMatchFor(uiMap, playbook, item) {
 }
 
 /**
+ * Resolve the concrete training action the playbook driver will execute.
+ * Keeping this in one place lets supply requirements follow the selected
+ * action instead of duplicating its recipe/inputs in plans.json.
+ */
+function selectedTrainingAction(state, train, uiMap) {
+  const meta = ((((uiMap || {}).playbooks || {})[train.playbook]) || null);
+  if (!meta || !meta.actions) return null;
+  let selected = null;
+  if (train.action_id && meta.actions[train.action_id]) {
+    selected = { key: train.action_id, entry: meta.actions[train.action_id] };
+  } else if (train.item) {
+    const found = skillPlaybooks.findEntryByItem(meta, train.item);
+    if (found) selected = { key: found[0], entry: found[1] };
+  } else {
+    selected = skillPlaybooks.selectTrainAction(meta, state);
+  }
+  return selected ? { meta, ...selected } : null;
+}
+
+/**
+ * Derive the direct consumables of the data-selected training recipe from the
+ * official recipe table. The returned rules are ordinary supply seeds; the
+ * recursive dependency expander then derives every intermediate material and
+ * binds the calibrated producer actions.
+ */
+function trainingInputRules(state, train, uiMap, recipes) {
+  if (!train || !train.playbook) return [];
+  const selection = selectedTrainingAction(state, train, uiMap);
+  if (!selection) return [];
+  const recipe = recipeData.recipeForAction(
+    recipes, selection.meta.skill, selection.key, selection.entry && selection.entry.item);
+  if (!recipe) return [];
+  const batches = Math.max(1, Math.trunc(Number(train.supply_batches) || 60));
+  const out = [];
+  const seen = new Set();
+  for (const ing of recipe.ingredients || []) {
+    if (!ing || !ing.item || seen.has(ing.item)) continue;
+    seen.add(ing.item);
+    const quantity = Math.max(1, Math.trunc(Number(ing.quantity) || 1));
+    out.push({
+      id: recipeData.snakeId(ing.item),
+      label: `${ing.item}（训练耗材自动推导）`,
+      items: [ing.item],
+      min: quantity * batches,
+      kind: 'item',
+      derived: true,
+      note: `由 ${selection.meta.skill} 当前训练动作 ${recipe.id} 的官网配方自动推导`,
+    });
+  }
+  return out;
+}
+
+/**
  * Evaluate a food rule. With selection:"auto", the target food is computed
  * from official healing values, current Cooking/Fishing levels, calibrated
  * cooking/fishing actions and available ingredients. Legacy fixed recipes are
@@ -679,8 +732,13 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
 
   // 1) supply rules, top-down
   const rules = [];
+  const declaredSupplies = sk[target].supplies || [];
+  const declaredItems = new Set(declaredSupplies.flatMap(r => r.items || []));
+  const derivedTrainingInputs = supplyOnly ? [] : trainingInputRules(
+    state, sk[target].train, uiMap, recipes).filter(r =>
+    !(r.items || []).some(item => declaredItems.has(item)));
   const expandedSupplies = recipeData.expandSupplyRules(
-    sk[target].supplies || [], recipes, uiMap);
+    [...declaredSupplies, ...derivedTrainingInputs], recipes, uiMap);
   for (const r of expandedSupplies) {
     const rule = {
       target, id: r.id, label: r.label ?? r.id,
@@ -692,6 +750,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       stop_when_met: 'stop_when_met' in r ? r.stop_when_met : true,
       combat_min: Math.trunc(Number(r.combat_min || 0)),
       auto: Boolean(r.auto),
+      derived: Boolean(r.derived),
       missing_producer: Boolean(r.missing_producer),
       recipe_id: r.recipe_id || null,
       recipe_skill: r.recipe_skill || null,
@@ -744,6 +803,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       item.auto = Boolean(r.auto);
       if (r.missing_producer) item.missing_producer = true;
     }
+    if (r.derived) item.derived = true;
     res.supplies.push(item);
   }
 
@@ -802,6 +862,15 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     if (trainInfo === null && trains.length) trainInfo = { ...trains[0] };
     trainReady = Boolean(trainInfo && trainInfo.playbook && hasPb(trainInfo.playbook));
     trainManual = Boolean(trainInfo && trainInfo.manual && !trainReady);
+    // Pin the data-selected skilling action for this tick so the training
+    // request and the derived input requirements describe the same recipe.
+    if (trainReady && trainInfo && !trainInfo.item && !trainInfo.action_id) {
+      const meta = pbs[trainInfo.playbook];
+      if (meta && meta.handler === 'skilling') {
+        const selection = selectedTrainingAction(state, trainInfo, uiMap);
+        if (selection) trainInfo.item = selection.entry.item || selection.key;
+      }
+    }
   }
 
   // ammo guard (e.g. Ranged quiver): combat training stage only

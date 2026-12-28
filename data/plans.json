@@ -81,89 +81,30 @@
     "Fletching": {
       "label": "弓匠",
       "train": {
-        "label": "制作无头箭（练弓匠）",
+        "label": "弓匠（按官网数据选已校准最优配方）",
         "playbook": "fletching",
         "stop_playbook": "fletching",
         "manual": false,
         "actions": [
-          "Fletching",
-          "Headless Arrow"
+          "Fletching"
         ],
-        "item": "HeadlessArrows"
+        "hint": "fletching 从已校准配方中按官网 skill_actions.json 的等级门槛与 XP/h 动态选优；当前训练配方的耗材由官网 ingredients 自动推导，再由配方依赖图递归补给，不在 plans 写材料清单。"
       },
-      "supplies": [
-        {
-          "id": "arrow_shafts",
-          "label": "箭杆",
-          "items": [
-            "ArrowShaft"
-          ],
-          "min": 240,
-          "playbook": "fletching",
-          "action_match": [
-            "Arrow Shaft"
-          ],
-          "stop_playbook": "fletching",
-          "note": "1 普通原木→21 箭杆"
-        },
-        {
-          "id": "normal_logs",
-          "label": "普通原木",
-          "items": [
-            "NormalLog"
-          ],
-          "min": 60,
-          "playbook": "cutting",
-          "action_match": [
-            "Normal Tree"
-          ],
-          "stop_playbook": "cutting",
-          "note": "缺木头自动伐木"
-        },
-        {
-          "id": "feathers",
-          "label": "羽毛",
-          "items": [
-            "Feathers"
-          ],
-          "min": 240,
-          "playbook": "ranged",
-          "action_match": [
-            "Chicken"
-          ],
-          "stop_playbook": "ranged",
-          "note": "自动打巨型鸡补羽毛"
-        }
-      ]
+      "supplies": []
     },
     "Smithing": {
       "label": "锻造",
       "train": {
-        "label": "熔炼铜锭（练锻造）",
+        "label": "锻造（按官网数据选已校准最优配方）",
         "playbook": "smithing",
         "stop_playbook": "smithing",
         "manual": false,
         "actions": [
           "Smithing"
         ],
-        "item": "CopperBar"
+        "hint": "smithing 从已校准配方中按官网 skill_actions.json 的等级门槛与 XP/h 动态选优；当前训练配方的耗材由官网 ingredients 自动推导并递归补给，不再固定产物或原料。"
       },
-      "supplies": [
-        {
-          "id": "copper_ore",
-          "label": "铜矿石",
-          "items": [
-            "CopperOre"
-          ],
-          "min": 120,
-          "playbook": "mining",
-          "action_match": [
-            "Copper Ore"
-          ],
-          "stop_playbook": "mining",
-          "note": "缺矿自动采矿"
-        }
-      ]
+      "supplies": []
     },
     "Thieving": {
       "label": "扒窃",
@@ -250,24 +191,9 @@
         "actions": [
           "Cooking"
         ],
-        "hint": "cooking 从已校准配方（Perch/Mackerel/Beef）中按官网数据自动选 XP 最高者可训练；原料低于水位时由 raw_perch 规则走 fishing 补给（DockWaters → RawPerch）。"
+        "hint": "cooking 从已校准配方中按官网数据自动选优；训练耗材由当前配方的官网 ingredients 自动推导，生料不足时递归补给，不再固定 raw_perch。"
       },
-      "supplies": [
-        {
-          "id": "raw_perch",
-          "label": "生鲈鱼（烹饪原料）",
-          "items": [
-            "RawPerch"
-          ],
-          "min": 50,
-          "playbook": "fishing",
-          "action_match": [
-            "Dock Waters"
-          ],
-          "stop_playbook": "fishing",
-          "note": "烹饪训练自动选择已校准最高 XP 的 Perch 配方；生鲈鱼不足时由 fishing 的 DockWaters 动作补齐。"
-        }
-      ]
+      "supplies": []
     },
     "Attack": {
       "label": "攻击",
@@ -552,30 +478,28 @@
     "Crafting": {
       "label": "制造",
       "train": {
-        "label": "制造（技能级 playbook：当前训练硬质皮革长裤）",
+        "label": "制造（按官网数据选已校准最优配方）",
         "playbook": "crafting",
         "stop_playbook": "crafting",
         "manual": false,
-        "item": "HardLeatherChaps",
         "actions": [
           "Crafting"
         ],
-        "hint": "crafting 已校准皮革盔甲类别下的 HardLeatherChaps（硬质皮革长裤，皮革×6）与停止；其他配方类别/卡片需补 actions 模板；训练消耗皮革，缺料补给链尚未接入。"
+        "hint": "crafting 从已校准配方中按官网 skill_actions.json 的等级门槛与 XP/h 动态选优；当前已校准 HardLeatherChaps，训练耗材由官网 ingredients 自动推导，缺料时递归寻找已校准生产者。"
       },
       "supplies": []
     },
     "Runecrafting": {
       "label": "符文锻造",
       "train": {
-        "label": "符文锻造（技能级 playbook：当前训练混沌符文）",
+        "label": "符文锻造（按官网数据选已校准最优配方）",
         "playbook": "runecrafting",
         "stop_playbook": "runecrafting",
         "manual": false,
-        "item": "ChaosRune",
         "actions": [
           "Runecrafting"
         ],
-        "hint": "runecrafting 已校准标准符文类别下的 ChaosRune（混沌符文，符文精华×1，要求35级）与停止；其他配方需补 actions，符文精华补给链尚未接入。"
+        "hint": "runecrafting 从已校准配方中按官网 skill_actions.json 的等级门槛与 XP/h 动态选优（当前已校准 ChaosRune 与 WaterRune）；训练耗材由当前配方的官网 ingredients 自动推导，例如符文精华会绑定已校准采矿动作。"
       },
       "supplies": []
     },

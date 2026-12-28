@@ -39,6 +39,26 @@ function ingredientsFor(items, recipes, skill = null) {
 }
 
 /**
+ * Official recipe for a concrete training action. Recipe ids are the action
+ * ids on the skill calculators; output matching is a fallback for tables that
+ * use a different id shape. This is how a training stage knows which inputs
+ * it consumes without a hand-written supply list.
+ */
+function recipeForAction(recipes, skill, actionId, item = null) {
+  const wanted = String(skill || '').toLowerCase();
+  const rows = (recipes || []).filter(r => String(r.skill || '').toLowerCase() === wanted);
+  if (actionId) {
+    const byId = rows.find(r => r.id === actionId);
+    if (byId) return byId;
+  }
+  if (item) {
+    const byOutput = rows.find(r => r.output === item);
+    if (byOutput) return byOutput;
+  }
+  return null;
+}
+
+/**
  * Return {ruleId: [producer ruleIds]} derived from official recipes.
  * Food rules have no items recipe lookup and always get no edges.
  */
@@ -145,9 +165,26 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
     seen.add(rule.id);
     let chosen = { item: null, recipe: null, producer: null };
     for (const item of rule.items || []) {
-      if (!(byOutput.get(item) || []).length) continue;
-      chosen = { item, ...chooseRuleRecipe(item, byOutput.get(item), producers) };
-      break;
+      const select = chooseRuleRecipe(item, byOutput.get(item) || [], producers);
+      if (select.recipe || select.producer) {
+        chosen = { item, ...select };
+        break;
+      }
+    }
+    // A rule can be a direct consumable with no recipe in the calculator
+    // tables (for example a raw fish). Its calibrated producer is still bound
+    // here so calling code never needs to restate playbook/action matches.
+    if (chosen.producer && !rule.playbook) {
+      rule.playbook = chosen.producer.playbook;
+      rule.action_match = (chosen.producer.entry.match || [chosen.item]).slice();
+      if (!rule.entity_match) rule.entity_match = [];
+      if (!rule.stop_playbook && chosen.producer.meta && chosen.producer.meta.stop) {
+        rule.stop_playbook = chosen.producer.playbook;
+      }
+      rule.stop_when_met = 'stop_when_met' in rule ? rule.stop_when_met : true;
+    }
+    if (!chosen.producer && !rule.playbook && rule.kind !== 'food' && !rule.auto) {
+      rule.missing_producer = true;
     }
     if (!chosen.recipe) continue;
     rule.recipe_skill = chosen.recipe.skill;
@@ -204,5 +241,5 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
 
 module.exports = {
   RECIPES_PATH, loadRecipes, indexByOutput, ingredientsFor, deriveSupplyNeeds,
-  snakeId, expandSupplyRules,
+  snakeId, recipeForAction, expandSupplyRules,
 };
