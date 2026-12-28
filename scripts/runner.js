@@ -14,6 +14,7 @@
  *   status [--json]                                 human/agent readable current situation
  *   clear-goals                                     stop acting (tick exits when no target)
  *   play <playbook> [--dry-run]                     execute one UI playbook directly
+ *   loadout <name> [--dry-run]                      switch a full loadout (OCR-matched name)
  *   shot [out.png]                                  save a window screenshot (lock-screen safe)
  */
 const fs = require('node:fs');
@@ -25,6 +26,8 @@ const planner = require('./planner');
 const winio = require('./winio');
 const gameDataDriver = require('./game_data_driver');
 const skillPlaybooks = require('./skill_playbook_driver');
+const weaponTypes = require('./weapon_types');
+const uiOcr = require('./ui_ocr');
 const selfRepair = require('./self_repair');
 const uiTemplates = require('./ui_templates');
 
@@ -136,6 +139,19 @@ function verify(pb, before, after) {
     return [false, `${sk} XP 未增加（${Number.isFinite(beforeXp) ? beforeXp : '?'} → ` +
       `${Number.isFinite(afterXp) ? afterXp : '?'}）`];
   }
+  if (pb.expect_weapon_kind) {
+    const weapon = String(((((after || {}).equipment || {}).Equipment || {}).Weapon) || '');
+    const kind = String(pb.expect_weapon_kind);
+    const type = weaponTypes.weaponTypeOf(weapon);
+    const ok = kind === 'magic' ? weaponTypes.isMagicWeapon(weapon)
+      : kind === 'melee' ? weaponTypes.isMeleeWeapon(weapon)
+        : kind === 'ranged' ? weaponTypes.isRangedWeapon(weapon)
+          : false;
+    if (!ok) {
+      return [false, `配装切换未生效：期望 ${kind} 武器，当前 ${weapon || '空'}（类型 ${type || '未知'}）`];
+    }
+    return [true, `已切换到 ${pb.expect_loadout || kind} 配装（武器 ${weapon}，类型 ${type}）`];
+  }
   const b = (before || {}).active || {};
   const a = (after || {}).active || {};
   const bEnt = b.entity ?? '';
@@ -202,6 +218,27 @@ function lastClickIndex(steps) {
   return -1;
 }
 
+function runStepsDynamic(steps, log = null) {
+  for (const step of steps) {
+    if (step && step.op === 'ocr_click') {
+      let hit = uiOcr.findText(step.text, step.region, { scale: step.scale || 3 });
+      if ((!hit || !hit.ok) && Array.isArray(step.open_xy)) {
+        winio.runSteps([{
+          op: 'click', xy: step.open_xy, wait: step.open_wait ?? 0.8,
+        }], log);
+        hit = uiOcr.findText(step.text, step.region, { scale: step.scale || 3 });
+      }
+      if (!hit || !hit.ok) {
+        throw new Error(`OCR 动态定位失败（${step.text}）：${hit ? hit.error : '未知错误'}`);
+      }
+      if (log) console.log(`  OCR 定位「${step.text}」@ [${hit.x}, ${hit.y}]`);
+      winio.runSteps([{ op: 'click', xy: [hit.x, hit.y], wait: step.wait }], log);
+    } else {
+      winio.runSteps([step], log);
+    }
+  }
+}
+
 /**
  * Execute steps up to the action click, try the runtime template cache on the
  * pre-click frame, then click either the matched anchor or the reviewed
@@ -213,7 +250,7 @@ function executeWithTemplate(pb, quiet = false) {
   const steps = pb.steps;
   const ui = pb.ui_template;
   if (!ui || !ui.observe || !Array.isArray(ui.observe.region)) {
-    winio.runSteps(steps, log);
+    runStepsDynamic(steps, log);
     return { image: null, region: null, anchor: null };
   }
   const clickIndex = lastClickIndex(steps);
@@ -776,7 +813,7 @@ function _tick(dry = false, quiet = false) {
     if (fs.existsSync(R.FAIL)) fs.unlinkSync(R.FAIL);
     const same = isDeepStrictEqual(st2.active, st.active);
     st = st2;
-    if (same && name !== 'ranged' && name !== 'equip_ammo') {
+    if (same && name !== 'ranged' && name !== 'equip_ammo' && !String(name).startsWith('loadout:')) {
       break; // action already matched (idempotent ensure), no point looping
     }
   }
@@ -1089,7 +1126,7 @@ function parseIntStrict(v) {
 
 function printHelp() {
   console.log('usage: node scripts/runner.js <command> [options]');
-  console.log('commands: set-goals | tick | repair | status | clear-goals | play | shot');
+  console.log('commands: set-goals | tick | repair | status | clear-goals | play | loadout | shot');
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -1206,6 +1243,28 @@ function main(argv = process.argv.slice(2)) {
         return 2;
       }
       return cmdPlay({ playbook, dry_run: dryRun, item, stop, equip });
+    }
+    if (cmd === 'loadout') {
+      let name = null;
+      let dryRun = false;
+      for (const a of rest) {
+        if (a === '--dry-run') dryRun = true;
+        else if (a.startsWith('-')) {
+          console.log(`未知参数：${a}`);
+          return 2;
+        } else if (name === null) name = a;
+        else {
+          console.log(`未知参数：${a}`);
+          return 2;
+        }
+      }
+      if (!name) {
+        console.log('用法：node scripts/runner.js loadout <射手|战士|法师> [--dry-run]');
+        return 2;
+      }
+      return cmdPlay({
+        playbook: `loadout:${name}`, dry_run: dryRun, item: null, stop: false, equip: false,
+      });
     }
     if (cmd === 'shot') {
       return cmdShot({ out: rest[0] || null });

@@ -49,7 +49,7 @@
 
 ## 装备 / Loadout
 
-`readEquipment` 解析 `Equipment`、`Loadout1`、`Loadout2` 等分组（槽位 Helmet/Cape/Amulet/Ammo/Weapon/Torso/Offhand/Legs/RingSlot1/Gloves/Boots）。当前生效的 `Equipment` 是远程套：OakBow + Ammo=CopperArrows（银行 1200+，箭袋显示 199→158 随战斗消耗）+ 皮甲套；`Loadout1` 是魔法套（WaterWand）、`Loadout2` 近战套（SteelSword）。"库存含装备" 即把各 Loadout 里的物品也算进 `stockOf`。
+`readEquipment` 解析 `Equipment`、`Loadout1`、`Loadout2` 等分组（槽位 Helmet/Cape/Amulet/Ammo/Weapon/Torso/Offhand/Legs/RingSlot1/Gloves/Boots）。`Equipment` 是当前生效的整套配装，其他 `LoadoutN` 是存档中的备选配装（注意部分 LoadoutN 后紧跟的二进制字节可能被旧正则误读成组名后缀；读组名时应按长度前缀取 token）。当前存档三套：法师（WaterWand/BasicWizardHat…）、战士（Steel2HSword/IronPlatebody…）、射手（WillowBow/HardLeatherBody…）；切换由 `data/ui_map.json → loadouts` 的 OCR 动态文本定位模板完成，不写死下拉行号。"库存含装备" 即把各 Loadout 里的物品也算进 `stockOf`。
 
 ## 烹饪与钓鱼（食物链实测）
 

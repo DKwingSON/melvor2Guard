@@ -409,7 +409,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "attack 按当前装备用官网 Attack 模拟动态选怪，并在开战后点「戳刺」姿态 (315,755)；实测戳刺只给 Attack/Hitpoints XP。需要当前 Weapon 为近战武器（运行时按官网武器类型校验，非近战会明确报错）；守卫不会自动切换非消耗装备，当前是弓时请先在游戏内手动切到近战 Loadout。"
+        "hint": "attack 按当前装备用官网 Attack 模拟动态选怪，并在开战后点「戳刺」姿态 (315,755)；实测戳刺只给 Attack/Hitpoints XP。需要当前 Weapon 为近战武器（运行时按官网武器类型校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
       },
       "supplies": []
     },
@@ -423,7 +423,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "strength 按当前装备用官网 Strength 模拟动态选怪，并在开战后点「劈砍」姿态 (448,755)；实测劈砍给 Strength（并附带部分 Attack）与 Hitpoints XP。需要当前 Weapon 为近战武器（运行时校验）；守卫不会自动切换非消耗装备，请先手动切到近战 Loadout。"
+        "hint": "strength 按当前装备用官网 Strength 模拟动态选怪，并在开战后点「劈砍」姿态 (448,755)；实测劈砍给 Strength（并附带部分 Attack）与 Hitpoints XP。需要当前 Weapon 为近战武器（运行时校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
       },
       "supplies": []
     },
@@ -437,7 +437,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "defence 复用 ranged 动态选怪与脱战流程，开战前点击角色面板「长距」姿态（447,756）；不切换装备，当前远程武器在长距姿态下同时给予 Defence 与 Ranged 经验。"
+        "hint": "defence 复用 ranged 动态选怪与脱战流程，开战前点击角色面板「长距」姿态（447,756）；训练前会自动切换到「射手」配装，当前远程武器在长距姿态下同时给予 Defence 与 Ranged 经验。"
       },
       "supplies": []
     },
@@ -451,7 +451,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "hitpoints 复用 ranged 的战斗流程（动态选安全怪、进食、脱战）；不切换武器/护甲，当前远程装备的伤害会同时给 Ranged 与 Hitpoints 经验。装备不适合战斗时需先人工调整。"
+        "hint": "hitpoints 复用 ranged 的战斗流程（动态选安全怪、进食、脱战）；训练前会自动切换到「射手」配装，当前远程装备的伤害会同时给 Ranged 与 Hitpoints 经验。"
       },
       "supplies": []
     },
@@ -465,7 +465,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。守卫不会自动切换非消耗装备，请先手动切到魔法 Loadout。"
+        "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。训练前会按 ui_map.loadouts 自动整套切换到「法师」配装。"
       },
       "supplies": []
     },
@@ -479,7 +479,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "prayer 复用 ranged 动态选怪与脱战流程；开战前打开祝祭槽 (346,850)，取消旧选择后点第一行「守卫」(480,536) 并关闭弹窗。守卫在战斗中自动生效，Prayer XP 随战斗增长并消耗祝祭点；不切换装备。"
+        "hint": "prayer 复用 ranged 动态选怪与脱战流程；开战前打开祝祭槽 (346,850)，取消旧选择后点第一行「守卫」(480,536) 并关闭弹窗。守卫在战斗中自动生效，Prayer XP 随战斗增长并消耗祝祭点；训练前会自动切换到「射手」配装。"
       },
       "supplies": []
     },
@@ -493,7 +493,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "slayer 打开战斗页后点击任务卡上的「跳转至敌人」(751,893)，游戏会自动与当前屠杀者任务怪开战；任务计数达到后会自动接取新任务并继续打新任务怪。不切换装备。"
+        "hint": "slayer 打开战斗页后点击任务卡上的「跳转至敌人」(751,893)，游戏会自动与当前屠杀者任务怪开战；任务计数达到后会自动接取新任务并继续打新任务怪；训练前会自动切换到「射手」配装。"
       },
       "supplies": []
     },

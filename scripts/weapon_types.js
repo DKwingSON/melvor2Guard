@@ -7,10 +7,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RANGED_OR_MAGIC = new Set([
-  'Bow', 'Staff', 'Wand', 'ThrowHammer', 'Boomerang', 'Crossbow', 'Crossbow2H', 'Javelin',
-]);
 const MAGIC = new Set(['Staff', 'Wand']);
+const RANGED = new Set([
+  'Bow', 'ThrowHammer', 'Boomerang', 'Crossbow', 'Crossbow2H', 'Javelin',
+]);
+const RANGED_OR_MAGIC = new Set([...RANGED, ...MAGIC]);
 
 let cache = null;
 
@@ -53,4 +54,8 @@ function isMagicWeapon(itemId) {
   return MAGIC.has(weaponTypeOf(itemId));
 }
 
-module.exports = { weaponTypeOf, isMeleeWeapon, isMagicWeapon };
+function isRangedWeapon(itemId) {
+  return RANGED.has(weaponTypeOf(itemId));
+}
+
+module.exports = { weaponTypeOf, isMeleeWeapon, isMagicWeapon, isRangedWeapon };

@@ -191,7 +191,7 @@ function resolveCombat(uiMap, name, meta, request, st) {
     if (!ok) {
       const need = meta.require_weapon_kind === 'magic' ? '法杖或魔杖（Staff/Wand）' : '近战武器';
       throw new Error(`${name} 需要 ${need}；当前武器 ${weapon || '空'}（类型 ${type || '未知'}）。` +
-        '守卫不会自动切换非消耗装备，请先在游戏内手动切换到对应 Loadout。');
+        '请先切换配装（node scripts/runner.js loadout <配装名>）；自动训练任务会按 UI 模板先切换。');
     }
   }
   if (intent === 'equip') {
@@ -277,6 +277,26 @@ function resolveCombat(uiMap, name, meta, request, st) {
   return pb;
 }
 
+function resolveLoadout(uiMap, name) {
+  const key = name.slice('loadout:'.length);
+  const meta = ((uiMap || {}).loadouts || {})[key];
+  if (!meta) throw new Error(`ui_map 缺少 loadout 模板: ${key}`);
+  if (!Array.isArray(meta.steps) || !meta.steps.length) {
+    throw new Error(`loadout ${key} 缺少切换步骤`);
+  }
+  const steps = meta.steps.map(step => ({
+    ...step,
+    ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
+  }));
+  return {
+    label: meta.label || `切换配装（${key}）`,
+    steps,
+    expect_loadout: key,
+    expect_weapon_kind: meta.weapon_kind || null,
+    source: { skill: 'Loadout', action: key },
+  };
+}
+
 function resolveSkilling(uiMap, name, meta, request, st) {
   const intent = request.intent || 'run';
   if (intent === 'stop') return stopPlaybook(meta, name, st);
@@ -299,6 +319,9 @@ function resolveSkilling(uiMap, name, meta, request, st) {
  * returned as-is so tests/old local overrides keep working.
  */
 function resolve(uiMap, name, request, state) {
+  if (typeof name === 'string' && name.startsWith('loadout:')) {
+    return resolveLoadout(uiMap, name);
+  }
   const meta = ((uiMap || {}).playbooks || {})[name];
   if (!meta) throw new Error(`ui_map 缺少 playbook: ${name}`);
   const req = request && typeof request === 'object' ? request : {};

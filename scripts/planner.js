@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const recipeData = require('./recipe_data');
 const skillPlaybooks = require('./skill_playbook_driver');
+const weaponTypes = require('./weapon_types');
 
 const HERE = __dirname;
 const SKILL_DIR = path.dirname(HERE);
@@ -34,8 +35,12 @@ function loadUiMap() {
   let base = loadFile(path.join(DATA_DIR, 'ui_map.json'), { playbooks: {} });
   const over = loadFile(path.join(STATE_DIR, 'ui_map.json'), null);
   if (over) {
-    const pb = { ...(base.playbooks || {}), ...(over.playbooks || {}) };
-    base = { playbooks: pb };
+    const merged = { ...base, ...over };
+    merged.playbooks = { ...(base.playbooks || {}), ...(over.playbooks || {}) };
+    if (base.loadouts || over.loadouts) {
+      merged.loadouts = { ...(base.loadouts || {}), ...(over.loadouts || {}) };
+    }
+    base = merged;
   }
   return base;
 }
@@ -519,6 +524,35 @@ function ruleMatches(rule, entity, action) {
   return false;
 }
 
+function weaponMatchesLoadoutKind(weapon, kind) {
+  if (kind === 'magic') return weaponTypes.isMagicWeapon(weapon);
+  if (kind === 'melee') return weaponTypes.isMeleeWeapon(weapon);
+  if (kind === 'ranged') return weaponTypes.isRangedWeapon(weapon);
+  return false;
+}
+
+function loadoutRequirement(uiMap, playbookMeta, state) {
+  const name = playbookMeta && playbookMeta.loadout;
+  if (!name) return null;
+  const template = uiMap && uiMap.loadouts ? uiMap.loadouts[name] : null;
+  const kind = template && template.weapon_kind ? String(template.weapon_kind) : '';
+  if (!template || !Array.isArray(template.steps) || !template.steps.length || !kind) {
+    return {
+      name,
+      error: `训练 ${playbookMeta.label || playbookMeta.skill || name} 需要配装 ${name}，` +
+        '但 ui_map.loadouts 缺少完整的切换模板或 weapon_kind',
+    };
+  }
+  const weapon = String(((((state || {}).equipment || {}).Equipment || {}).Weapon) || '');
+  return {
+    name,
+    template,
+    kind,
+    weapon,
+    ok: weaponMatchesLoadoutKind(weapon, kind),
+  };
+}
+
 function decide(state, goals, plans, uiMap = null, preferredMonster = null, recipes = null) {
   uiMap = uiMap || loadUiMap();
   const pbs = uiMap.playbooks || {};
@@ -840,6 +874,22 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       }
       return ['maintenance_ok', null];
     }
+    if (trainReady && trainInfo) {
+      const req = loadoutRequirement(uiMap, pbs[trainInfo.playbook], state);
+      if (req) {
+        if (req.error) {
+          return ['blocked', { kind: 'loadout_config', rule: 'loadout', message: req.error }];
+        }
+        if (!req.ok) {
+          return ['supply', {
+            type: 'playbook', playbook: `loadout:${req.name}`, rule: 'loadout',
+            target: trainInfo.target,
+            why: `当前武器 ${req.weapon || '空'} 不是 ${trainInfo.label || trainInfo.target} ` +
+              `所需的 ${req.name} 配装 → 先切换到 ${req.name}`,
+          }];
+        }
+      }
+    }
     if (ammoCfg && ammoGuard && ammoGuard.needsEquip) {
       const g = ammoGuard;
       const minAmmo = g.minAmmo;
@@ -1090,6 +1140,37 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     res.blocked = payload;
     res.message = payload.message;
     return res;
+  }
+
+  // ---------------- busy: target training needs a different Loadout
+  if (trainReady && trainInfo) {
+    const req = loadoutRequirement(uiMap, pbs[trainInfo.playbook], state);
+    if (req && req.error) {
+      res.mode = 'blocked';
+      res.blocked = { kind: 'loadout_config', rule: 'loadout', message: req.error };
+      res.message = req.error;
+      return res;
+    }
+    if (req && !req.ok) {
+      const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
+      const isTargetActivity = names.has(entity) || names.has(action) ||
+        matchesAction(action, trainInfo.actions || []);
+      if (isTargetActivity && trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
+        const [kind, payload] = pendingStep();
+        const why = `当前武器 ${req.weapon || '空'} 与目标 ${trainInfo.target} 所需 ` +
+          `${req.name} 配装不符 → 先停止当前动作并切换配装`;
+        const actionObj = {
+          type: 'playbook', playbook: trainInfo.stop_playbook,
+          intent: 'stop', why,
+        };
+        if (kind === 'supply' || kind === 'train') actionObj.then = payload;
+        res.mode = 'idle_action';
+        res.action = actionObj;
+        res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+        res.message = why;
+        return res;
+      }
+    }
   }
 
   // ---------------- busy: training, but not the data-recommended monster?

@@ -1,5 +1,100 @@
 {
   "_comment": "Skill-level playbooks only. One playbook per skill (cutting/mining/fishing/cooking/smithing/fletching/thieving/ranged); concrete UI action templates, stop steps and equip templates live inside each skill entry and are resolved at runtime by scripts/skill_playbook_driver.js from official skill_actions.json + save state. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7.",
+  "loadouts": {
+    "射手": {
+      "label": "射手配装",
+      "weapon_kind": "ranged",
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            244
+          ],
+          "wait": 1.8
+        },
+        {
+          "op": "ocr_click",
+          "text": "射手",
+          "open_xy": [
+            500,
+            225
+          ],
+          "open_wait": 0.8,
+          "region": [
+            200,
+            190,
+            420,
+            260
+          ],
+          "scale": 3,
+          "wait": 0.8
+        }
+      ]
+    },
+    "战士": {
+      "label": "战士配装",
+      "weapon_kind": "melee",
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            244
+          ],
+          "wait": 1.8
+        },
+        {
+          "op": "ocr_click",
+          "text": "战士",
+          "open_xy": [
+            500,
+            225
+          ],
+          "open_wait": 0.8,
+          "region": [
+            200,
+            190,
+            420,
+            260
+          ],
+          "scale": 3,
+          "wait": 0.8
+        }
+      ]
+    },
+    "法师": {
+      "label": "法师配装",
+      "weapon_kind": "magic",
+      "steps": [
+        {
+          "op": "click",
+          "xy": [
+            45,
+            244
+          ],
+          "wait": 1.8
+        },
+        {
+          "op": "ocr_click",
+          "text": "法师",
+          "open_xy": [
+            500,
+            225
+          ],
+          "open_wait": 0.8,
+          "region": [
+            200,
+            190,
+            420,
+            260
+          ],
+          "scale": 3,
+          "wait": 0.8
+        }
+      ]
+    }
+  },
   "playbooks": {
     "cutting": {
       "label": "伐木（技能级 playbook）",
@@ -1039,6 +1134,7 @@
       "expect_entity": "Combat",
       "handler": "combat",
       "_dynamic": true,
+      "loadout": "射手",
       "actions": {
         "GiantChicken": {
           "label": "腐化农田·巨型鸡（掉羽毛）",
@@ -2083,6 +2179,7 @@
       "expect_entity": "Combat",
       "handler": "combat",
       "_dynamic": true,
+      "loadout": "射手",
       "actions": {
         "GiantChicken": {
           "label": "腐化农田·巨型鸡（掉羽毛）",
@@ -2311,6 +2408,7 @@
       "expect_entity": "Combat",
       "handler": "combat",
       "_dynamic": true,
+      "loadout": "射手",
       "actions": {
         "GiantChicken": {
           "label": "腐化农田·巨型鸡（掉羽毛）",
@@ -2544,6 +2642,7 @@
       "expect_entity": "Combat",
       "handler": "combat",
       "_dynamic": true,
+      "loadout": "射手",
       "actions": {
         "GiantChicken": {
           "label": "腐化农田·巨型鸡（掉羽毛）",
@@ -2831,6 +2930,7 @@
       "expect_entity": "Combat",
       "handler": "combat",
       "train_fixed": "SlayerTask",
+      "loadout": "射手",
       "actions": {
         "SlayerTask": {
           "label": "当前屠杀者任务敌人",
@@ -2993,6 +3093,7 @@
       "_dynamic": true,
       "recommend_skill": "Attack",
       "require_weapon_kind": "melee",
+      "loadout": "战士",
       "train_stance_xy": [
         315,
         755
@@ -3028,6 +3129,7 @@
       "_dynamic": true,
       "recommend_skill": "Strength",
       "require_weapon_kind": "melee",
+      "loadout": "战士",
       "train_stance_xy": [
         448,
         755
@@ -3063,6 +3165,7 @@
       "_dynamic": true,
       "recommend_skill": "Magic",
       "require_weapon_kind": "magic",
+      "loadout": "法师",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [

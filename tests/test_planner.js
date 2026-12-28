@@ -342,12 +342,13 @@ function test_no_blocked_anywhere() {
       JSON.stringify({ k, mode: d.mode, message: d.message }));
   assert.ok(d.action && PBS[d.action.playbook], JSON.stringify({ k, action: d.action }));
   }
-  // bow missing and no logs: woodcutting first, never blocked
+  // No weapon at all: ensure the archer Loadout first (dynamic UI template).
   const st = baseState({ bank: { NormalBow: 0, OakBow: 0, NormalLog: 0 }, quiver: 300 });
   for (const g of Object.values(st.equipment)) delete g.Weapon;
   delete st.equipment_counts.Equipment.Weapon;
   let d = decide(st);
-  assert.ok(d.mode === 'idle_action' && legacyAction(d.action) === 'cut_NormalLog', JSON.stringify(d));
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'loadout:射手',
+    JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
   // food missing: cook if raw exists, fish otherwise
   let s2 = baseState({ bank: { Perch: 0, RawPerch: 50 }, quiver: 300 });
   assert.deepEqual(actionOf(s2), ['idle_action', 'cook_Perch']);
@@ -545,6 +546,74 @@ function test_food_uses_skill_specific_slot() {
   assert.equal(food.ok, false);
   assert.equal(d.mode, 'blocked');
   assert.equal(d.blocked.kind, 'food_config');
+}
+
+function test_loadout_dynamic_templates_and_auto_switch() {
+  const uiOcr = require(path.join(ROOT, 'scripts', 'ui_ocr'));
+  const weaponTypes = require(path.join(ROOT, 'scripts', 'weapon_types'));
+  assert.equal(weaponTypes.isRangedWeapon('WillowBow'), true);
+  assert.equal(weaponTypes.isRangedWeapon('WaterWand'), false);
+  assert.equal(weaponTypes.isMagicWeapon('WaterWand'), true);
+  assert.equal(weaponTypes.isMeleeWeapon('Steel2HSword'), true);
+  for (const [name, kind] of [['射手', 'ranged'], ['战士', 'melee'], ['法师', 'magic']]) {
+    const t = UI.loadouts && UI.loadouts[name];
+    assert.ok(t, `${name} loadout template missing`);
+    assert.equal(t.weapon_kind, kind);
+    const ocr = t.steps.find(s => s.op === 'ocr_click');
+    assert.ok(ocr, `${name} must find its dropdown row by text`);
+    assert.equal(ocr.text, name);
+    assert.ok(Array.isArray(ocr.region) && ocr.region.length === 4);
+    assert.ok(Array.isArray(ocr.open_xy), `${name} must handle a closed dropdown dynamically`);
+    assert.ok(!t.steps.some(s => s.op === 'click' && Array.isArray(s.xy) && s.xy[0] === 390),
+      `${name} must not hardcode a dropdown row coordinate`);
+  }
+  const hit = uiOcr.findTextInLines([
+    { text: '战 士', words: [{ x: 0, y: 0, w: 20, h: 10 }] },
+    { text: '战 士', words: [{ x: 0, y: 100, w: 20, h: 10 }] },
+  ], '战士');
+  assert.ok(hit && hit.cy === 105,
+    'OCR must match by name and choose the dropdown row below the header');
+
+  let pb = skillPlaybooks.resolve(UI, 'loadout:法师', {}, baseState());
+  assert.equal(pb.expect_weapon_kind, 'magic');
+  assert.equal(pb.expect_loadout, '法师');
+  assert.ok(pb.steps.some(s => s.op === 'ocr_click' && s.text === '法师'));
+  assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) && s.xy[0] === 390));
+
+  const goals = {
+    target: 'Magic', target_level: 30, start_level: 10, start_xp: 1321.2,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz', label: '矿' },
+    interrupt_unrelated: false,
+  };
+  const st = baseState();
+  st.skills.Magic = { level: 10, xp: 1321.2 };
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'loadout:法师',
+    JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
+  st.equipment.Equipment.Weapon = 'WaterWand';
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'magic',
+    JSON.stringify({ mode: d.mode, action: d.action, message: d.message }));
+}
+
+function test_verify_loadout_requires_weapon_kind() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const pb = { expect_weapon_kind: 'magic', expect_loadout: '法师' };
+  const before = {};
+  let [ok, detail] = runner.verify(pb, before, {
+    equipment: { Equipment: { Weapon: 'WaterWand' } },
+  });
+  assert.equal(ok, true);
+  assert.ok(detail.includes('WaterWand'));
+  [ok, detail] = runner.verify(pb, before, {
+    equipment: { Equipment: { Weapon: 'WillowBow' } },
+  });
+  assert.equal(ok, false);
+  assert.ok(detail.includes('配装切换未生效'));
+  [ok] = runner.verify({ expect_weapon_kind: 'ranged' }, before, {
+    equipment: { Equipment: { Weapon: 'WillowBow' } },
+  });
+  assert.equal(ok, true);
 }
 
 function test_thieving_plan_trains_and_falls_back_to_maple() {
@@ -1819,6 +1888,7 @@ const TESTS = {
   test_icon_templates_pick_only_the_identified_item,
   test_legacy_goal_still_trains_without_level,
   test_legacy_windows_scheduler_removed,
+  test_loadout_dynamic_templates_and_auto_switch,
   test_native_scheduler_keeps_timer_after_tick_failure,
   test_native_scheduler_uses_node_timers_and_persists_status,
   test_no_blocked_anywhere,
@@ -1839,6 +1909,7 @@ const TESTS = {
   test_tick_catches_action_exception_and_persists_error_state,
   test_tick_outer_exception_updates_status_and_releases_lock,
   test_ui_templates_only_cache_verified_controls,
+  test_verify_loadout_requires_weapon_kind,
 };
 
 if (require.main === module) {

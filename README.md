@@ -17,7 +17,8 @@ node tests/test_advisor.mjs           # 效率顾问回归
 
 ### Agent 接口（CLI）
 
-- Agent 操作统一通过仓库根目录的 CLI 脚本：`node scripts/runner.js status|tick|play|set-goals|clear-goals|repair|shot`、`node scripts/scheduler.js start|run|stop|status`、`node scripts/hourly_report.js context|save`、`node scripts/advisor.mjs <Skill>`、`node scripts/sync_game_data.js`。
+- Agent 操作统一通过仓库根目录的 CLI 脚本：`node scripts/runner.js status|tick|play|loadout|set-goals|clear-goals|repair|shot`、`node scripts/scheduler.js start|run|stop|status`、`node scripts/hourly_report.js context|save`、`node scripts/advisor.mjs <Skill>`、`node scripts/sync_game_data.js`。
+- 三套配装「射手/战士/法师」的切换模板在 `data/ui_map.json → loadouts`：战斗训练前按目标技能所需配装整套切换，用 Windows 自带中文 OCR 动态识别下拉菜单中的配装名与位置（不写死行号/坐标），切换后按存档武器类型校验。也可手动执行 `node scripts/runner.js loadout 法师`。
 - 仓库提供 9 个操作 skill（`.agents/skills/melvor-*`）：status 查询进度、report 定时汇报与本地修复、goals 目标管理、scheduler 值守进程、run 单次真实执行、troubleshoot 预演排障、playbook 方案/代码维护、game-data 官网数据同步、advisor 效率顾问。流程不确定时先按对应 skill 操作。
 - 只读命令（`status`、`tick --dry-run`、`play <name> --dry-run`、`scheduler.js status`、`advisor.mjs`、`hourly_report.js context`）可随时运行；真实执行（`tick`/`play` 不带 `--dry-run`、`scheduler.js start`/`stop`）、改目标、数据同步只在用户明确要求时执行。已获用户明确授权的定时汇报值守恢复是启停调度的例外，按 `melvor-report` 的条件执行。
 - 完整手册与排障见 [references/manual.md](references/manual.md)，定时汇报流程见 [references/hourly-report.md](references/hourly-report.md)。
