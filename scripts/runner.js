@@ -218,6 +218,34 @@ function lastClickIndex(steps) {
   return -1;
 }
 
+const DEATH_OCR_REGION = [650, 340, 650, 220];
+const REVIVE_BUTTON_XY = [1052, 682];
+
+/**
+ * The game's death overlay blocks every click while the save still looks
+ * idle/online. Detect its title via OCR and click Respawn so the scheduled
+ * guard can continue with its existing goal instead of retrying forever.
+ */
+function recoverDeathModal(dry = false, quiet = false) {
+  let hit = null;
+  try {
+    hit = uiOcr.findText('你阵亡了', DEATH_OCR_REGION, { scale: 3 });
+  } catch (e) {
+    return false;
+  }
+  if (!hit || !hit.ok) return false;
+  if (dry) {
+    say('[dry-run] 检测到阵亡弹窗，将点击重生', quiet);
+    return true;
+  }
+  winio.runSteps([{
+    op: 'click', xy: REVIVE_BUTTON_XY.slice(), wait: 1.2,
+  }], quiet ? null : console.log);
+  logEvent('revive', { reason: '检测到阵亡弹窗，点击重生', xy: REVIVE_BUTTON_XY });
+  say('[OK] revive -> 已点击重生，继续当前目标', quiet);
+  return true;
+}
+
 function runStepsDynamic(steps, log = null) {
   for (const step of steps) {
     if (step && step.op === 'ocr_click') {
@@ -708,6 +736,21 @@ function _tick(dry = false, quiet = false) {
   let lastResult = null;
   let lastError = null;
   let hadActionException = false;
+  if (!((st.active || {}).action)) {
+    try {
+      if (R.recoverDeathModal(dry, quiet)) {
+        lastResult = {
+          t: now(), playbook: 'revive', why: '检测到阵亡弹窗，恢复当前目标',
+          ok: !dry, detail: dry ? '[dry-run] 将点击重生' : '已点击重生，继续当前目标',
+        };
+        roundsLog.push(lastResult);
+      }
+    } catch (e) {
+      logEvent('revive_error', {
+        error_type: e.name || 'Error', error: String(e.message ?? e),
+      });
+    }
+  }
   for (let round = 0; round < 3; round++) { // at most 3 actions per tick, each verified via save refresh
     const eff = prepare(st);
     const dec = planner.decide(st, goals, plans, uiMap, R.preferredMonster(eff));
@@ -1220,6 +1263,7 @@ function main(argv = process.argv.slice(2)) {
 Object.assign(R, {
   now, logEvent, say, saveMtime, waitForNewSave, ammoOf, verify, runPlaybook,
   actionVerified, maybeRecordUiTemplate, executeWithTemplate,
+  recoverDeathModal, DEATH_OCR_REGION, REVIVE_BUTTON_XY, uiOcr,
   recordFail, hasGoal, goalSummaryLines, saveProgressLine, foodBrief, ammoBrief,
   buildSummary, appendHistory, preferredMonster, refreshDecisionView, acquireLock,
   recordUnexpectedTick, tick, _tick,

@@ -67,7 +67,7 @@
 - 生产链（由官网配方自动推导，`plans.json` 不再写 needs）：CopperArrows ← CopperArrowtips×4 + HeadlessArrows×4；CopperArrowtips ← CopperBar ← CopperOre(采矿)；HeadlessArrows ← ArrowShaft + Feathers（ArrowShaft ← NormalLog 伐木；Feathers 打巨型鸡）；NormalBow ← NormalLog×2 + Bowstring。消耗约 13–15 箭/分钟，一轮从 200 补到 300+ 只需 ~1–2 分钟制作。
 - 战斗食物槽现在是 **Perch**（3 击从 97/340 回满，+99 HP/个）；食物规则以食物槽实际成品为准自动补货（熟食<150 烹饪，生料<40 钓鱼）。
 - **自动开战已数据驱动**：不再手写怪物分档表。`scripts/sync_game_data.js` 同步 `https://melvor2.com/zh/` 的游戏数据/战斗公式（build 27559172，192 怪 / 78 区域 / 741 装备 / 9 姿态）；`recommend_monster.js` + `choose_monster.mjs` 用存档角色属性调用官网模拟器，按目标技能 XP/h 与官方 `canIdle` 选最优怪并给出食物/弹药消耗；`game_data_driver.js` 动态生成 `ranged`。2026-12-27 21:19 存档 Ranged lv29 + WillowBow + CopperArrows + Perch 的最优安全怪为 `JackOLantern`（腐化农田 lv21，8338 XP/h，19.5s/击，敌人 DPS 4.84，食物 153/h、箭 1040/h；对比 Hobgolbin 6720 XP/h），已实测自动开战并校验 `Combat / Jack O Lantern`。
-- **战斗中的打断规则**：正常训练不打断；仅两种自动 `ranged --stop`：(a) 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练。食物不足只在 message ⚠ 告警、战后补。
+- **战斗中的打断规则**：正常训练不打断；自动脱战包括：(a) Ranged 箭袋弹药 <200（空弹保护），(b) 打巨型鸡补羽毛已达 240 → 脱战继续造箭/训练，(c) `kind=food` 规则设置了 `combat_min` 且熟食低于安全线（Ranged/Magic 为 20）→ 先脱战烹饪/钓鱼补足再续练。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标。
 
 ## 扒窃要点（2026-12-28 实测）
 
@@ -78,7 +78,7 @@
 - 存档里可解析每个技能的 `Toolbelt` 字典（`scripts/core.js → readToolbelt`）。当前 Thieving 工具带为 `Helmet=Balaclava`、`Tool=Lockpick`、`Utility1=ThugChiefRing`，对应隐匿 `+15 +25`；加 Thieving 等级 42 得 82（界面当时显示 81 是 Lv41）。`ThugChiefRing` 还带 `+3% Thieving XP`、`-5% Thieving Stun interval`。官方装备 tooltip 加成同步在 `scripts/game_data/thieving.json`，带目标限定的加成（如各种钥匙的 `for Locked ... Chest only`）不会当作通用加成。
 - 官方公式：`success = min(1, (100 + Stealth) / (100 + 感知))`；`期望尝试时长 = 基础间隔 + (1 - success) × 眩晕时长`，官方 `skill-rates` 模块的眩晕常量为 2000ms；`Stealth = floor((等级 + 固定隐匿) × (1 + 百分比隐匿/100))`。期望 XP/h = `success × 每次成功 XP × 3600000 / 期望尝试时长`。感知/动作间隔/阶段数/XP 来自官网赚钱排行页内嵌数据，装备加成来自官网盗窃指南的 tooltip，眩晕来自官方 `skill-rates`。目标最大单次伤害不在这些官方数据里，因此未伪造或估计。
 - 地点干扰（例如农贸集市的 `Peculiar Tool` 用 `Farmer's Scythe` 解锁，给 `-5% Thieving Interval`）尚未从存档自动解析；如果页面/观测提供了可靠值，可通过 `state.thieving.interval_percent`、`target_perception_percent`、`stealth` 等字段覆盖。不能用固定值假装当前状态。离线测试覆盖了：等级 42 + 当前工具带时 Herbalist 胜出、隐匿 150 时 Farmer 胜出、30 级时 Herbalist 未解锁所以 Farmer 胜出。
-- 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100，当前食物槽 Perch；空闲且食物不足时自动烹饪/钓鱼补足。训练进行中不打断，所以食物可能在失败掉血时继续消耗到低位，待空闲再补。
+- 方案 `plans.json → skills.Thieving` 带 `kind:"food"` 规则：熟食下限 400、生料下限 100；空闲且食物不足时按当前技能/默认食物槽自动烹饪/钓鱼补足。训练进行中不打断，所以食物可能在失败掉血时继续消耗到低位，待空闲再补；Ranged/Magic 则有 `combat_min: 20` 安全线，低于安全线会先脱战补料。
 
 ## 进度口径
 

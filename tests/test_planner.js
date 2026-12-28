@@ -409,6 +409,48 @@ function test_combat_playbook_uses_calibrated_area_category_tab() {
     'x=915 lies in the gap between the first and second category tabs');
 }
 
+function test_magic_food_supply_and_combat_safety() {
+  const goals = {
+    target: 'Magic', target_level: 40, start_level: 12, start_xp: 1600.64,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz' },
+  };
+  const st = baseState({
+    bank: {
+      Mackerel: 0, RawMackerel: 77, Perch: 0, RawPerch: 0, Beef: 0, RawBeef: 0,
+    },
+  });
+  st.skills.Magic = { level: 12, xp: 1601 };
+  st.equipment.Equipment.Weapon = 'WaterWand';
+  st.food = { default: 'Mackerel', loadouts: {}, skills: {} };
+
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'cooking', 'Magic must cook its selected food when raw stock exists');
+  assert.equal(d.action.item, 'Mackerel');
+  assert.equal(d.supplies[0].kind, 'food');
+  assert.equal(d.supplies[0].need, 150);
+
+  st.bank.RawMackerel = 0;
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'fishing', 'Magic must fish for its selected food when out of raw stock');
+  assert.equal(d.action.item, 'RawMackerel');
+
+  st.bank.RawMackerel = 77;
+  st.bank.Mackerel = 10;
+  st.active = { entity: 'Combat', action: 'Giant Chicken' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action');
+  assert.equal(d.action.playbook, 'magic');
+  assert.equal(d.action.intent, 'stop', 'combat must leave before food is exhausted');
+  assert.ok(d.action.why.includes('安全线 20'), d.action.why);
+  assert.equal(d.action.then && d.action.then.playbook, 'cooking');
+
+  st.bank.Mackerel = 30;
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'busy_ok', 'above the safety floor Magic keeps training');
+}
+
 function test_goal_chain_specs_and_progress() {
   const st = baseState();
   let [fb, err] = planner.buildFallback(['playbook:cutting:NormalLog'], st, PLANS, UI);
@@ -1576,6 +1618,7 @@ function test_tick_catches_action_exception_and_persists_error_state() {
   const oldInject = runner.gameDataDriver.injectDynamicTrain;
   const oldReadState = runner.core.readState;
   const oldPrintWindow = runner.winio.printWindow;
+  const oldRecover = runner.recoverDeathModal;
   try {
     for (const n of names) runner[n] = path.join(tmp, n.toLowerCase());
     fs.writeFileSync(runner.GOALS, JSON.stringify({ target: 'Ranged', interrupt_unrelated: true }));
@@ -1598,6 +1641,7 @@ function test_tick_catches_action_exception_and_persists_error_state() {
     runner.runPlaybook = boom;
     runner.refreshDecisionView = (state, goals) => [structuredClone(fakeDec), structuredClone(fakeStatus)];
     runner.winio.printWindow = () => null;
+    runner.recoverDeathModal = () => false;
     const oldErr = console.error;
     console.error = () => {};
     let rc;
@@ -1628,6 +1672,7 @@ function test_tick_catches_action_exception_and_persists_error_state() {
     runner.gameDataDriver.injectDynamicTrain = oldInject;
     runner.core.readState = oldReadState;
     runner.winio.printWindow = oldPrintWindow;
+    runner.recoverDeathModal = oldRecover;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
@@ -1645,6 +1690,7 @@ function test_tick_retries_after_repeated_failure() {
   const oldInject = runner.gameDataDriver.injectDynamicTrain;
   const oldReadState = runner.core.readState;
   const oldPrintWindow = runner.winio.printWindow;
+  const oldRecover = runner.recoverDeathModal;
   try {
     for (const n of names) runner[n] = path.join(tmp, n.toLowerCase());
     fs.writeFileSync(runner.GOALS, JSON.stringify({ target: 'Ranged', interrupt_unrelated: true }));
@@ -1677,6 +1723,7 @@ function test_tick_retries_after_repeated_failure() {
     runner.runPlaybook = fail;
     runner.refreshDecisionView = (state, goals) => [structuredClone(fakeDec), structuredClone(fakeStatus)];
     runner.winio.printWindow = () => null;
+    runner.recoverDeathModal = () => false;
     const oldErr = console.error;
     console.error = () => {};
     let rc;
@@ -1701,6 +1748,41 @@ function test_tick_retries_after_repeated_failure() {
     runner.gameDataDriver.injectDynamicTrain = oldInject;
     runner.core.readState = oldReadState;
     runner.winio.printWindow = oldPrintWindow;
+    runner.recoverDeathModal = oldRecover;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function test_death_modal_auto_revive() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const tmp = mkTmp('_revive_test_');
+  const oldFind = runner.uiOcr.findText;
+  const oldRunSteps = runner.winio.runSteps;
+  const oldLog = runner.LOG;
+  try {
+    runner.LOG = path.join(tmp, 'log.jsonl');
+    const clicks = [];
+    runner.winio.runSteps = (steps) => { clicks.push(...steps); };
+    runner.uiOcr.findText = () => ({ ok: true, text: '你阵亡了', x: 900, y: 450 });
+    assert.equal(runner.recoverDeathModal(false, true), true);
+    assert.equal(clicks.length, 1, 'detected death overlay must trigger a respawn click');
+    assert.deepEqual(clicks[0].xy, [1052, 682]);
+    const events = fs.readFileSync(runner.LOG, 'utf8').split('\n')
+      .filter(l => l.trim()).map(l => JSON.parse(l));
+    assert.ok(events.some(e => e.event === 'revive'));
+
+    clicks.length = 0;
+    assert.equal(runner.recoverDeathModal(true, true), true,
+      'dry-run still reports the detected death overlay');
+    assert.equal(clicks.length, 0, 'dry-run must never click the game');
+
+    runner.uiOcr.findText = () => ({ ok: false, error: 'OCR 未找到文字：你阵亡了' });
+    assert.equal(runner.recoverDeathModal(false, true), false);
+    assert.equal(clicks.length, 0, 'a normal screen must not be clicked');
+  } finally {
+    runner.uiOcr.findText = oldFind;
+    runner.winio.runSteps = oldRunSteps;
+    runner.LOG = oldLog;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
@@ -1953,6 +2035,7 @@ const TESTS = {
   test_fallback_skill_chain,
   test_food_uses_skill_specific_slot,
   test_goal_chain_specs_and_progress,
+  test_magic_food_supply_and_combat_safety,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,
   test_legacy_goal_still_trains_without_level,
@@ -1977,6 +2060,7 @@ const TESTS = {
   test_thieving_plan_trains_and_falls_back_to_maple,
   test_thieving_toolbelt_parse_and_dynamic_policy,
   test_tick_catches_action_exception_and_persists_error_state,
+  test_death_modal_auto_revive,
   test_tick_retries_after_repeated_failure,
   test_tick_outer_exception_updates_status_and_releases_lock,
   test_ui_templates_only_cache_verified_controls,

@@ -28,6 +28,7 @@
           "label": "战斗食物（食物槽指定）",
           "min": 150,
           "raw_min": 40,
+          "combat_min": 20,
           "recipes": {
             "Perch": {
               "cook": "cooking",
@@ -53,7 +54,7 @@
           "cook_stop": "cooking",
           "fish_stop": "fishing",
           "stop_when_met": true,
-          "note": "战斗食物取自存档 Food 槽（当前 Perch 鲈鱼）。熟食<150：有生料→烹饪，无生料→钓鱼；生料 RawPerch<40→去莱姆沃尔码头钓鱼；补齐后自动停止。"
+          "note": "战斗食物取自当前技能/默认 Food 槽。熟食<150：有生料→烹饪，无生料→钓鱼；生料低于40→按当前食物对应的钓鱼动作补生料；补齐后自动停止。战斗中熟食低于20会先脱战补料，避免耗尽阵亡。"
         },
         {
           "id": "arrows",
@@ -467,7 +468,42 @@
         ],
         "hint": "magic 按当前装备用官网 Magic 模拟动态选怪；需要当前 Weapon 为法杖或魔杖（Staff/Wand，运行时校验，非魔法武器会明确报错）。使用当前已选法术（实测默认水法术消耗 WaterRune 并给 Magic XP）。训练前会按 ui_map.loadouts 自动整套切换到「法师」配装。"
       },
-      "supplies": []
+      "supplies": [
+        {
+          "id": "food",
+          "kind": "food",
+          "label": "魔法战斗食物（食物槽指定）",
+          "min": 150,
+          "raw_min": 40,
+          "combat_min": 20,
+          "recipes": {
+            "Perch": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Mackerel": {
+              "cook": "cooking",
+              "fish": "fishing"
+            },
+            "Beef": {
+              "cook": "cooking"
+            }
+          },
+          "entity_match": [
+            "Cooking",
+            "Fishing"
+          ],
+          "action_match": [
+            "Perch",
+            "Dock Waters",
+            "Windswept Shores"
+          ],
+          "cook_stop": "cooking",
+          "fish_stop": "fishing",
+          "stop_when_met": true,
+          "note": "魔法战斗同样消耗食物。熟食<150时先沿官网配方烹饪/钓鱼补足；战斗中熟食低于20会先脱战补料，避免食物耗尽阵亡。"
+        }
+      ]
     },
     "Prayer": {
       "label": "祝祭",

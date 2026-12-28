@@ -625,6 +625,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       entity_match: r.entity_match ?? [],
       stop_playbook: r.stop_playbook || null,
       stop_when_met: 'stop_when_met' in r ? r.stop_when_met : true,
+      combat_min: Math.trunc(Number(r.combat_min || 0)),
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
@@ -1054,7 +1055,28 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   const fr = activeRules.find(r => r.kind === 'food' && !r.ok) || null;
   if (fr) {
     warn = `；⚠ 食物不足（${fr.current || '?'} ${fr.have}/${fr.need}，生料 ${fr.raw || '?'} ` +
-      `${fr.raw_have ?? 0}/${fr.raw_min ?? 0}），战斗中不打断，结束后会自动补`;
+      `${fr.raw_have ?? 0}/${fr.raw_min ?? 0}），` +
+      (fr.combat_min > 0 ? `低于安全线 ${fr.combat_min} 会先脱战补料` : '战斗中不打断，结束后会自动补');
+  }
+  // A combat target does not end on its own, so waiting for it to finish with
+  // no food can kill the character and block every subsequent action behind
+  // the death modal. Leave combat before the food reaches zero, then let the
+  // normal supply chain cook/fish and resume the same target.
+  if (fr && fr.combat_min > 0 && fr.have < fr.combat_min && trainReady && trainInfo &&
+      entity === 'Combat' && trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
+    const [kind, payload] = pendingStep();
+    const why = `战斗食物过低：${fr.current || '?'} ${fr.have}/${fr.need}（安全线 ${fr.combat_min}）` +
+      ` → 先脱离战斗补食物，避免阵亡`;
+    const actionObj = {
+      type: 'playbook', playbook: trainInfo.stop_playbook,
+      intent: 'stop', why, rule: fr.id, target: fr.target,
+    };
+    if (kind === 'supply' || kind === 'train') actionObj.then = payload;
+    res.mode = 'idle_action';
+    res.action = actionObj;
+    res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+    res.message = why;
+    return res;
   }
   const ruleHit = activeRules.find(r => ruleMatches(r, entity, action)) || null;
   if (ruleHit) {
