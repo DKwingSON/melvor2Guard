@@ -234,6 +234,60 @@ function test_auto_equipment_is_limited_to_whole_loadouts_and_ammo() {
   }
 }
 
+function test_skill_parser_ignores_duplicate_experience_blocks() {
+  const exp = Buffer.from('\nExperience\x08\x00\x00\x00', 'latin1');
+  const entry = (skill, xp) => {
+    const key = Buffer.from(`MelvorBase:${skill}`, 'latin1');
+    const value = Buffer.alloc(8);
+    value.writeDoubleLE(xp, 0);
+    return Buffer.concat([Buffer.from([key.length]), key, exp, value]);
+  };
+  const parts = [];
+  for (let i = 0; i < core.SKILL_ORDER.length; i++) {
+    const skill = core.SKILL_ORDER[i];
+    parts.push(entry(skill, skill === 'Magic' ? 9651.76 : skill === 'Beastcrafting' ? 2352.16 : (i + 1) * 1000));
+    // The real save has additional Experience-shaped blocks (combat/action
+    // structures) that must not overwrite the contiguous skill table.
+    if (skill === 'Beastcrafting') parts.push(entry('Beastcrafting', 316.2));
+    if (skill === 'Prayer') parts.push(entry('Magic', 50000));
+  }
+  const parsed = core.readSkills(Buffer.concat(parts));
+  assert.deepEqual(Object.keys(parsed), core.SKILL_ORDER);
+  assert.equal(parsed.Magic.level, 26);
+  assert.equal(parsed.Magic.xp, 9651.76);
+  assert.equal(parsed.Beastcrafting.level, 14);
+  assert.equal(parsed.Beastcrafting.xp, 2352.16);
+}
+
+function test_unfinished_target_recovers_from_stale_fallback() {
+  const st = baseState({
+    bank: {
+      WaterRune: 1000, RuneEssence: 10000,
+      MoonlightMinnow: 500, RawMoonlightMinnow: 1000,
+    },
+  });
+  st.active = { entity: 'Mining', action: 'Topaz Vein' };
+  st.skills.Magic = { level: 26, xp: 9651.76 };
+  const goals = {
+    target: 'Magic', target_level: 40, start_level: 12, start_xp: 1600.64,
+    interrupt_unrelated: false,
+    fallback: { type: 'playbook', playbook: 'mining', item: 'Topaz', label: 'Topaz' },
+  };
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'idle_action', JSON.stringify({ mode: d.mode, message: d.message }));
+  assert.equal(d.action.playbook, 'mining');
+  assert.equal(d.action.intent, 'stop');
+  assert.match(d.message, /尚未完成/);
+  assert.ok(d.action.then && d.action.then.type === 'playbook' &&
+    !String(d.action.then.playbook).startsWith('mining'),
+    JSON.stringify(d.action.then));
+
+  st.skills.Magic = { level: 40, xp: 41170 };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'busy_ok', JSON.stringify({ mode: d.mode, message: d.message }));
+  assert.match(d.message, /保底任务执行中/);
+}
+
 function test_runtime_files_use_gitignored_runtime_dir() {
   const { execFileSync } = require('node:child_process');
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
@@ -2456,6 +2510,8 @@ const TESTS = {
   test_plan_integrity,
   test_remaining_explicit_choices_are_allowlisted,
   test_auto_equipment_is_limited_to_whole_loadouts_and_ammo,
+  test_skill_parser_ignores_duplicate_experience_blocks,
+  test_unfinished_target_recovers_from_stale_fallback,
   test_preferred_monster_switch,
   test_combat_playbook_uses_calibrated_area_category_tab,
   test_runtime_files_use_gitignored_runtime_dir,

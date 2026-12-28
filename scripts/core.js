@@ -183,9 +183,22 @@ function levelFromXp(xp) {
   return XP_TABLE.length - 1;
 }
 
+// The save contains more than one `Experience` field per skill-like record
+// (for example combat structures also mention Magic/Defence experience). Only
+// the contiguous skill block, in the game's canonical skill order, is the
+// character's real skill table. Parsing by order prevents unrelated duplicate
+// keys later in the save from overwriting a valid skill value.
+const SKILL_ORDER = [
+  'Woodcutting', 'Mining', 'Fishing', 'Firemaking', 'Smithing', 'Cooking',
+  'Crafting', 'Runecrafting', 'Fletching', 'Farming', 'Ranching', 'Hunting',
+  'Beastcrafting', 'Attack', 'Strength', 'Defence', 'Ranged', 'Magic',
+  'Hitpoints', 'Prayer', 'Agility', 'Herblore', 'Thieving', 'Slayer',
+  'Astrology',
+];
+
 function readSkills(d) {
   const pat = Buffer.from('\nExperience\x08\x00\x00\x00', 'latin1');
-  const rows = {};
+  const candidates = [];
   let start = 0;
   for (;;) {
     const i = d.indexOf(pat, start);
@@ -199,7 +212,19 @@ function readSkills(d) {
     if (j < 1) continue;
     const n = d[j - 1];
     const key = d.subarray(j, j + n).toString('utf8').split(':').pop();
-    rows[key] = { xp: round(xp, 2), level: levelFromXp(xp) };
+    if (!Number.isFinite(xp) || xp < 0 || xp > 1e12) continue;
+    candidates.push({ key, xp });
+  }
+  const rows = {};
+  let next = 0;
+  for (const candidate of candidates) {
+    if (candidate.key !== SKILL_ORDER[next]) continue;
+    rows[candidate.key] = {
+      xp: round(candidate.xp, 2),
+      level: levelFromXp(candidate.xp),
+    };
+    next += 1;
+    if (next === SKILL_ORDER.length) break;
   }
   return rows;
 }
@@ -515,7 +540,7 @@ function readState() {
 }
 
 module.exports = {
-  SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SLOTS, TOOLBELT_SLOTS,
+  SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SKILL_ORDER, SLOTS, TOOLBELT_SLOTS,
   findSave, decompressBytes, decompress, parseHeader, resolveSkill,
   buildXpTable, levelFromXp, readSkills, readBank, readFood, readEquipment,
   selectedFood, readToolbelt, readEquipmentCounts, equippedItems, readState,

@@ -29,7 +29,7 @@
 
 ## 技能与经验曲线
 
-- 存档里每项技能是 `…\nExperience\x08\0\0\0<double>`，前面是 `MelvorBase:<SkillName>`。
+- 存档里每项技能是 `…\nExperience\x08\0\0\0<double>`，前面是 `MelvorBase:<SkillName>`。**注意存档里不只有一套 `Experience` 字样**：战斗/动作结构里也会再次出现 `MelvorBase:Magic.Experience`、`Beastcrafting` 等，值未必是技能 XP（实测会有极大非法 double 或另一段有限值）。`core.readSkills()` 只能按游戏固定的 25 项技能顺序解析连续技能块，并忽略之后不按下一技能顺序出现的重复命中；不能“扫描所有匹配、后写覆盖”。当前真实存档因此解析为 Magic Lv26（9,651.76 XP）、Beastcrafting Lv14（2,352.16 XP），等级和 914 与 `TotalLevel` 完全一致。
 - 等级公式（从 `StandardExperienceTable` IL 反汇编）：`xp(level) = floor(0.25 * Σ_{i=1..level} floor(i + 300 * (2^(1/7))^i))`。用它换算 25 项等级，和存档头 `TotalLevel` 一致（800）。
 - 25 项技能英文名与侧栏中文名见 `data/skills.json`。
 

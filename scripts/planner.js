@@ -441,6 +441,44 @@ function completedTrainHit(state, plans, completed, entity, action) {
   return [null, null];
 }
 
+/**
+ * A future goal stage should never run while the current skill stage is still
+ * unfinished. If a stale/incorrect completion caused the guard to enter such a
+ * fallback, identify it so the next tick can stop it and restore the target.
+ */
+function staleFallbackHit(resolved, pbs, entity, action) {
+  const active = resolved && resolved.active;
+  const chain = (resolved && resolved.chain) || [];
+  if (!active || active.kind !== 'skill') return null;
+  const idx = chain.indexOf(active);
+  if (idx < 0) return null;
+  const future = chain.slice(idx + 1);
+  // resolveGoal() stops walking once it reaches the current stage, so future
+  // stages for an unfinished skill still live in active.fallback. Collect both
+  // forms without treating the current skill itself as a fallback.
+  const stack = [...future];
+  if (active.fallback) stack.push(active.fallback);
+  while (stack.length) {
+    const raw = stack.pop();
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.type === 'skill' && raw.fallback) {
+      stack.push(raw.fallback);
+      continue;
+    }
+    if (raw.type === 'playbook' || raw.kind === 'playbook') {
+      const node = raw.kind === 'playbook' ? raw : { ...raw, kind: 'playbook' };
+      const pb = (pbs || {})[node.playbook];
+      if (!pb || !pb.stop) continue;
+      const [em, am] = skillPlaybooks.matchFor({ playbooks: pbs }, node.playbook, node);
+      const byAction = action && matchesAction(action, am);
+      const byEntity = !node.item && !node.action_id && entity &&
+        (em || []).includes(entity);
+      if (byAction || byEntity) return node;
+    }
+  }
+  return null;
+}
+
 function stockOf(state, items, includeEquipment = false) {
   let total = 0;
   const bank = state.bank || {};
@@ -1514,6 +1552,25 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       res.message = `正在训练目标技能 ${tr.target}：${entity} / ${action}${prog}${warn}`;
       return res;
     }
+  }
+
+  // ---------------- busy: a future fallback was started before the current target
+  const staleFallback = staleFallbackHit(resolved, pbs, entity, action);
+  if (staleFallback) {
+    const [kind, payload] = pendingStep();
+    const goal = res.goal || {};
+    const fallbackLabel = staleFallback.label || staleFallback.playbook;
+    const why = `目标 ${goal.target || resolved.active.target} 尚未完成` +
+      `（Lv${goal.level ?? '?'}/${goal.target_level ?? '?'}），` +
+      `当前却在执行后续保底任务 ${fallbackLabel} → 先停止保底并恢复目标`;
+    res.mode = 'idle_action';
+    res.action = {
+      type: 'playbook', playbook: staleFallback.playbook, intent: 'stop', why,
+    };
+    if (kind === 'supply' || kind === 'train') res.action.then = payload;
+    res.pending = (kind === 'supply' || kind === 'train') ? payload : null;
+    res.message = why;
+    return res;
   }
 
   // ---------------- busy with something unrelated
