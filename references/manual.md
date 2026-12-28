@@ -92,7 +92,7 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         首把已校准生产�
 
 `bow` 规则不再在 [data/plans.json](data/plans.json) 里列弓名：`items_from:"weapon:Bow"` 由 `weapon_types.idsOfType()` 从官网战斗物品数据解析全部 `weapon.type=Bow`（当前 20 种），`expandSupplyRules()` 再为首个存在已校准生产者的弓自动绑定 `fletching` 与动作关键词。新增官方弓会自动进入库存判定；若当前没有弓且第一把可造弓的配方链存在，自动沿该链补弓。
 
-**训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。缺少已校准生产者会标记 `missing_producer` 并在真正缺货时明确报出。
+**训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting、Herblore、Hunting、Beastcrafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。Herblore/Hunting 官方缺 `action_ms`，暂以每次动作 XP 排序；只有 Fishing（饵料约束）与 Agility（无官方动作表）保留固定训练动作。当前等级没有已校准动作时返回 `blocked/train_unavailable`，不会反复抛异常。缺少已校准生产者会标记 `missing_producer` 并在真正缺货时明确报出。
 
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 

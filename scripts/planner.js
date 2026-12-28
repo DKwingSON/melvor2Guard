@@ -868,7 +868,12 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       const meta = pbs[trainInfo.playbook];
       if (meta && meta.handler === 'skilling') {
         const selection = selectedTrainingAction(state, trainInfo, uiMap);
-        if (selection) trainInfo.item = selection.entry.item || selection.key;
+        if (selection) {
+          trainInfo.item = selection.entry.item || selection.key;
+        } else {
+          trainInfo.unavailable = true;
+          trainReady = false;
+        }
       }
     }
   }
@@ -1143,6 +1148,13 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
             `${foodRule.current}（+${foodRule.food_healing} 生命值）→ 切换食物槽`,
         }];
       }
+    }
+    if (trainInfo && trainInfo.unavailable) {
+      return ['blocked', {
+        kind: 'train_unavailable', target: trainInfo.target,
+        message: `${trainInfo.target} 当前没有已校准且满足官网等级门槛的训练动作` +
+          '（请提升等级、校准新动作，或检查 skill_actions.json 是否缺该技能动作）',
+      }];
     }
     if (trainReady) {
       const tier = trainInfo.tier;

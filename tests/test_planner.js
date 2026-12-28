@@ -356,7 +356,8 @@ function test_training_inputs_are_derived_from_selected_recipe() {
     assert.deepEqual(PLANS.skills[skill].supplies, [],
       `${skill} must derive training inputs from the selected official recipe`);
   }
-  for (const skill of ['Fletching', 'Smithing', 'Runecrafting', 'Crafting']) {
+  for (const skill of ['Fletching', 'Smithing', 'Runecrafting', 'Crafting',
+    'Herblore', 'Hunting', 'Beastcrafting']) {
     assert.equal(PLANS.skills[skill].train.item, undefined,
       `${skill} must select its training action from official level/XP data`);
   }
@@ -422,6 +423,29 @@ function test_training_inputs_are_derived_from_selected_recipe() {
   d = planner.decide(st, goals, PLANS, UI);
   assert.equal(d.action.playbook, 'mining');
   assert.equal(d.action.item, 'CopperOre');
+
+  // Herblore has no official action_ms, but its calibrated action is still
+  // selected from the official level table and the inputs come from its recipe.
+  st = baseState();
+  st.skills.Herblore = { level: 2, xp: 0 };
+  goals = levelGoals({ type: 'playbook', playbook: 'mining', item: 'Topaz' }, 'Herblore', 99);
+  d = planner.decide(st, goals, PLANS, UI);
+  const herbInputs = d.supplies.filter(r => r.derived).map(r => r.id);
+  assert.ok(herbInputs.includes('empty_vial') && herbInputs.includes('penril_herb') &&
+    herbInputs.includes('clay'), JSON.stringify(herbInputs));
+
+  // If a skilling plan has no calibrated action unlocked at the current level,
+  // block explicitly instead of letting the driver throw every tick.
+  st = baseState();
+  st.skills.Beastcrafting = { level: 1, xp: 0 };
+  goals = levelGoals({ type: 'playbook', playbook: 'mining', item: 'Topaz' }, 'Beastcrafting', 99);
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'blocked');
+  assert.equal(d.blocked.kind, 'train_unavailable');
+  st.skills.Beastcrafting = { level: 10, xp: 0 };
+  const beast = skillPlaybooks.selectTrainAction(UI.playbooks.beastcrafting, st);
+  assert.ok(beast && beast.key === 'RabbitFootNecklace',
+    'Beastcrafting must select its calibrated recipe from official timing/level data');
 }
 
 function test_busy_supply_actions() {

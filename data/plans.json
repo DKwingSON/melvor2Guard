@@ -492,30 +492,28 @@
     "Hunting": {
       "label": "狩猎",
       "train": {
-        "label": "狩猎（技能级 playbook：当前训练灌木地·野鸡）",
+        "label": "狩猎（按官网数据选已校准最优目标）",
         "playbook": "hunting",
         "stop_playbook": "hunting",
         "manual": false,
-        "item": "WildChicken",
         "actions": [
           "Hunting"
         ],
-        "hint": "hunting 已校准灌木地→野鸡（圈套陷阱/基础圈套陷阱，银行现有7个）与右侧红色停止狩猎；其他地点/动物需补 actions，陷阱补给链尚未接入。"
+        "hint": "hunting 从已校准目标中按官网 skill_actions.json 的等级门槛自动选优；官方该技能 action_ms 为空，当前以每次动作 XP 排序（当前已校准 WildChicken）。陷阱/诱饵等未进入配方的工具约束尚未建模，保留最小人工确认。"
       },
       "supplies": []
     },
     "Beastcrafting": {
       "label": "猎物加工",
       "train": {
-        "label": "猎物加工（技能级 playbook：当前训练兔脚项链）",
+        "label": "猎物加工（按官网数据选已校准最优配方）",
         "playbook": "beastcrafting",
         "stop_playbook": "beastcrafting",
         "manual": false,
-        "item": "RabbitFootNecklace",
         "actions": [
           "Beastcrafting"
         ],
-        "hint": "beastcrafting 已校准野兽配饰类别下的 RabbitFootNecklace（兔脚+银锭+细绳，要求10级）与停止；其他配方需补 actions，原料补给链尚未接入。骨制外壳需要骨头，库存为 0 时按钮禁用。"
+        "hint": "beastcrafting 从已校准配方中按官网 skill_actions.json 的等级门槛与 XP/h 自动选优；当前已校准 RabbitFootNecklace（需等级 10），不足时按官网 ingredients 自动推导原料并递归补给，不再固定 train.item。"
       },
       "supplies": []
     },
@@ -536,15 +534,14 @@
     "Herblore": {
       "label": "草药学",
       "train": {
-        "label": "草药学（技能级 playbook：当前训练采矿药水P1-A）",
+        "label": "草药学（按官网数据选已校准最优配方）",
         "playbook": "herblore",
         "stop_playbook": "herblore",
         "manual": false,
-        "item": "MiningPotionP1A",
         "actions": [
           "Herblore"
         ],
-        "hint": "herblore 已校准技能药水类别下的 MiningPotionP1A（药瓶包+潘利尔草+陶土）与右下停止按钮；其他配方需补 actions，原料补给链尚未接入。"
+        "hint": "herblore 从已校准配方中按官网 skill_actions.json 的等级门槛自动选优；官方该技能 action_ms 为空，当前以每次动作 XP 排序（当前已校准 MiningPotionP1A），训练耗材由官网 ingredients 自动推导并递归补给。待官网补齐时间字段后再按 XP/h 排序。"
       },
       "supplies": []
     },
