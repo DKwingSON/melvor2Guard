@@ -390,6 +390,25 @@ function test_preferred_monster_switch() {
   assert.equal(d.mode, 'busy_ok');
 }
 
+function test_combat_playbook_uses_calibrated_area_category_tab() {
+  const driver = require(path.join(ROOT, 'scripts', 'game_data_driver'));
+  const pb = driver.buildTrainPlaybook({
+    area_id: 'CorruptedFarmlands', area_name: 'Corrupted Farmlands',
+    monster_id: 'GiantChicken', monster_name: 'Giant Chicken',
+    combat_level: 7, xp_per_hour: 4068, area_index: 1,
+  }, UI.playbooks.magic);
+  const clicks = pb.steps.filter(s => s.op === 'click' && Array.isArray(s.xy));
+  const selector = clicks.findIndex(s => s.xy[0] === 1160 && s.xy[1] === 995);
+  assert.ok(selector >= 0, 'combat playbook must open the area selector');
+  const tab = clicks[selector + 1];
+  assert.ok(tab, 'combat playbook must click the Combat Areas category tab');
+  assert.ok(tab.xy[0] >= 800 && tab.xy[0] <= 900 && tab.xy[1] >= 130 && tab.xy[1] <= 165,
+    'category-tab click must stay inside the calibrated first tab, not the gap: ' +
+    JSON.stringify(tab.xy));
+  assert.notDeepEqual(tab.xy, [915, 148],
+    'x=915 lies in the gap between the first and second category tabs');
+}
+
 function test_goal_chain_specs_and_progress() {
   const st = baseState();
   let [fb, err] = planner.buildFallback(['playbook:cutting:NormalLog'], st, PLANS, UI);
@@ -1895,6 +1914,7 @@ const TESTS = {
   test_official_recipe_dependencies,
   test_plan_integrity,
   test_preferred_monster_switch,
+  test_combat_playbook_uses_calibrated_area_category_tab,
   test_runtime_files_use_gitignored_runtime_dir,
   test_runner_verify_requires_exact_ammo_and_preserves_other_equipment,
   test_self_repair_archives_one_time_legacy_equip_failure,

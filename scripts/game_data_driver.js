@@ -26,6 +26,9 @@ const LAYOUT = {
   area_first_y: 372, area_step: 43,
   monster_first_y: 328, monster_step: 208,
   wheel_notches: 6, wheel_shift: 374.0, fight_x: 1701,
+  // Center of the first category tab ("战斗区域") in the area selector.
+  // The gap to the next tab starts at x≈909, so the old x=915 missed it.
+  area_category_xy: [850, 148],
 };
 
 function officialTables() {
@@ -62,7 +65,7 @@ function buildTrainPlaybook(best, base = null) {
   steps.push(
     { op: 'click', xy: [795, 988], wait: 0.4 }, // eat to full HP
     { op: 'click', xy: [1160, 995], wait: 1.2 }, // "No Area Selected"
-    { op: 'click', xy: [915, 148], wait: 0.8 }, // Combat Areas tab
+    { op: 'click', xy: [...LAYOUT.area_category_xy], wait: 0.8 }, // Combat Areas tab
     { op: 'move', xy: [420, 600], wait: 0.1 },
     { op: 'wheel', xy: [420, 600], notches: 20, gap: 0.04, wait: 0.35 }, // area list to top
     { op: 'click', xy: [480, areaY], wait: 0.8 }, // target area
