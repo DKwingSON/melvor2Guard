@@ -1419,7 +1419,36 @@ function test_food_uses_skill_specific_slot() {
   assert.equal(d.mode, 'idle_action');
   assert.equal(d.action.playbook, 'cooking');
   assert.equal(d.action.item, 'MoonlightMinnow');
-  assert.equal(UI.playbooks.cooking.actions.MoonlightMinnow.steps[1].xy[1], 590);
+  const moonlightSteps = UI.playbooks.cooking.actions.MoonlightMinnow.steps;
+  assert.ok(moonlightSteps.some(s => s.op === 'click' &&
+    s.xy[0] === 940 && s.xy[1] === 590),
+    'MoonlightMinnow recipe card must remain calibrated');
+  assert.ok(moonlightSteps.some(s => s.op === 'click' &&
+    s.xy[0] === 269 && s.xy[1] === 194),
+    'must reset the cooking UI to the 基础食物 category instead of assuming the last category');
+}
+
+function test_cooking_actions_reset_category_and_scroll_before_recipe() {
+  const cooking = UI.playbooks.cooking;
+  const actions = Object.entries(cooking.actions);
+  assert.ok(actions.length >= 4, 'expected all calibrated cooking actions');
+  for (const [id, entry] of actions) {
+    const steps = entry.steps;
+    const category = steps.findIndex(s => s.op === 'click' &&
+      Array.isArray(s.xy) && s.xy[0] === 269 && s.xy[1] === 194);
+    assert.ok(category > 0,
+      `${id} must explicitly select the 基础食物 category after opening Cooking`);
+    const scroll = steps.findIndex((s, i) => i > category && s.op === 'wheel' &&
+      Array.isArray(s.xy) && s.xy[0] === 800 && s.xy[1] === 500 && s.notches === 20);
+    assert.ok(scroll > category,
+      `${id} must reset the recipe list to the top after switching category`);
+    const start = steps.findIndex((s, i) => i > scroll && s.op === 'click' &&
+      Array.isArray(s.xy) && s.xy[0] === 1315 && s.xy[1] === 983);
+    assert.equal(start, steps.length - 1,
+      `${id} must click the calibrated recipe card before the final 制作 click`);
+    assert.ok(steps.slice(scroll + 1, start).some(s => s.op === 'click' && Array.isArray(s.xy)),
+      `${id} must click its recipe after the category and scroll reset`);
+  }
 }
 
 function test_loadout_dynamic_templates_and_auto_switch() {
@@ -2986,6 +3015,7 @@ const TESTS = {
   test_magic_rune_supply_chain_and_safety,
   test_all_hp_consuming_skills_have_food_safety,
   test_food_policy_selects_best_and_switches_slot,
+  test_cooking_actions_reset_category_and_scroll_before_recipe,
   test_fishing_actions_explicitly_select_subspots,
   test_idle_chain_never_blocked,
   test_icon_templates_pick_only_the_identified_item,

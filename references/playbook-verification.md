@@ -41,3 +41,9 @@
 - **不再写死姿态 policy**：删除 `data/ui_map.json` 的 `train_stance_texts` / `train_stance_xy` / `train_stance_label` 等固定姿态配置，改为 `combat_stance` 仅保存 OCR 区域/缩放；`combat_ui_zh.json.stances` 只做姿态 ID 的中文界面标签映射。`choose_monster.mjs` 按目标技能、当前武器支持的姿态与官方数据计算 `out.stance` 并返回 `weapon_stances`；`skill_playbook_driver` 仅在武器有多个姿态时点击该标签，单姿态武器不点击，未知姿态或缺失映射直接报错。`defence` 的推荐/姿态技能改为 `Defence`，其当前弓自动得到 `LongRange/长距`（非固定坐标）。`WaterStaff` 单姿态 `赋能` 不点击；多姿态 `WaterWand` 的 `Magic` 由求解器选 `Offensive/赋能`（由单元测试锁定）。
 - **实机复核（09:14–09:15）**：为核对魔法姿态标签与当前法师配装的单姿态行为，暂停值守后停止 `Combat / Bee`，整套切到「法师」配装（WaterStaff/Staff）并停在魔法页，OCR 识别到「赋能」@ **[302,756]**（该坐标位于 `combat_stance` 区域 `[220,725,330,110]` 内）；随后整套切回「战士」配装（Steel2HSword/Sword2H）。执行 `node scripts/runner.js play strength`，输出明确显示 `动态姿态：打击（Crush）`，并打印 `OCR 定位「打击」@ [301,797]`；最终存档校验 `Combat / Bee`，截图确认绿色「打击」已选中。随后重启值守 PID 19888，09:15:07 心跳正常、无 fail 标记，Strength Lv26、进度 1.34%。复核期间为校准法师页面发生的 `weapon type Staff has no stance granting Strength XP` 是目标 Strength 搭配错误武器时的预期保护；实际开战在战士配装下成功，未留下错误计数。
 - **回归**：`node tests/test_planner.js` 59 项全部通过；覆盖动态姿态在 Sword/Sword2H/WaterWand/WaterStaff 间的差异、Ranged/Attack/Strength/Defence/Prayer/Magic 解析、缺映射/缺校准失败、单姿态跳过，以及配置中禁止恢复 `train_stance_*` 固定策略的断言。
+
+## 2026-12-29 烹饪补料类别/滚动修复
+
+- **现象**：食物降至 14/150 后值守脱战补料，但烹饪页停留在「中级食物」且选中「草莓蛋糕」。`cooking` 动作只点击旧配方坐标，无法切到「基础食物」的月光鲦鱼，10:36–11:01 反复报「动作名不符」或「动作仍为空」，并曾重启草莓蛋糕（cooking 失败 23 次）。
+- **修复**：四个已校准 `cooking` 动作都在打开烹饪页后显式点击「基础食物」类别 **(269,194)**，在配方列表 **(800,500)** 滚轮 `+20` 回顶，再点各自配方卡与「制作」。回归测试锁定每个动作的顺序与配方选择。
+- **实测**：修复后的下一次值守 tick（11:02:19）自动输出 `Cooking / Moonlight Minnow`，存档校验通过；食物 16/150、生料 3,444/40。值守恢复为烹饪补料并将在达到 150 后回到力量战斗。
