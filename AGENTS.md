@@ -8,7 +8,7 @@
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
-- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由 `node scripts/scheduler.js start` 启动的脚本值守进程提供，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，除按授权条件恢复被停止的值守（`node scripts/scheduler.js start`）外不执行真实游戏操作；异常时按 `melvor-troubleshoot` skill 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
+- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由 `node scripts/scheduler.js start` 启动的脚本值守进程提供，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，除在非用户主动停止且按授权条件恢复异常停止的值守（`node scripts/scheduler.js start`）外不执行真实游戏操作；用户明确要求停止值守或 `.runtime/scheduler.json` 的 `status` 为 `stopped` 时不得自动恢复；异常时按 `melvor-troubleshoot` skill 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
 
 ## 硬约束
 
