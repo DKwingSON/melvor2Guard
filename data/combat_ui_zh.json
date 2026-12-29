@@ -1,5 +1,5 @@
 {
-  "_comment": "Simplified Chinese UI labels for combat areas and monsters, used only for OCR target selection. Official monster/area evaluation stays in scripts/game_data. Every label was read from the installed Melvor Idle 2 v0.11.9-alpha.7 zh-CN translation catalog; regenerate if the game localization changes.",
+  "_comment": "Simplified Chinese UI labels for combat categories, areas, monsters and stances, used only for OCR target selection. Official evaluation and stance choice stay in scripts/game_data + choose_monster.mjs (the stances map is localization only, never a preference list). Every label was read from the installed Melvor Idle 2 v0.11.9-alpha.7 zh-CN translation catalog; regenerate if the game localization changes.",
   "game": "Melvor Idle 2 v0.11.9-alpha.7",
   "locale": "zh-CN",
   "categories": {
@@ -7,6 +7,17 @@
     "Slayer Zones": "屠杀区域",
     "Dark Areas": "黑暗区域",
     "Quests": "任务"
+  },
+  "stances": {
+    "Stab": "戳刺",
+    "Slash": "劈砍",
+    "Crush": "打击",
+    "Block": "格挡",
+    "Accurate": "精准",
+    "Powerful": "强力",
+    "LongRange": "长距",
+    "Offensive": "赋能",
+    "Defensive": "专注"
   },
   "areas": {
     "BlackstoneBasin": "黑石盆地",

@@ -694,7 +694,7 @@ function test_combat_playbook_uses_ocr_localized_area_and_monster() {
   assert.deepEqual(searches[1].texts, ['蜜蜂']);
 }
 
-function test_combat_ui_localization_covers_all_evaluated_cards() {
+async function test_combat_ui_localization_covers_all_evaluated_cards() {
   const manifest = JSON.parse(fs.readFileSync(
     path.join(ROOT, 'scripts', 'game_data', 'manifest.json'), 'utf8'));
   const src = fs.readFileSync(
@@ -705,7 +705,13 @@ function test_combat_ui_localization_covers_all_evaluated_cards() {
   const byId = new Map(monsters.map(m => [m.id, m]));
   const labels = JSON.parse(fs.readFileSync(
     path.join(ROOT, 'data', 'combat_ui_zh.json'), 'utf8'));
-  assert.ok(labels.categories && labels.areas && labels.monsters);
+  assert.ok(labels.categories && labels.areas && labels.monsters && labels.stances);
+  const mod = await import(pathToFileURL(
+    path.join(ROOT, 'scripts', 'game_data', manifest.combat_module)).href);
+  for (const stance of mod.a) {
+    assert.ok(labels.stances[stance.id],
+      `missing Chinese UI label for official stance ${stance.id}`);
+  }
   let checked = 0;
   for (const area of areas.filter(a => a.type === 'CombatArea' && (a.enemies || []).length)) {
     assert.ok(labels.categories[area.category],
@@ -734,11 +740,14 @@ function test_strength_recommendation_compares_all_areas() {
     xp_per_hour: 9885, kill_time_s: 65.47, enemy_dps: 6.86, food_per_hour: 220.68,
     ammo_per_hour: 0, can_idle: true, idle_verdict: 'safe',
   };
+  let stance = 'Crush';
+  let weaponStances = ['Slash', 'Block', 'Crush'];
   recommend.recommend = (target, state, verbose, options) => {
     seen.push({ target, options });
     return {
       source: 'https://melvor2.com/zh/', build: 'test-build', target,
-      stance: 'Crush', best, ranking: [best], unsafe: [], evaluated: 36,
+      stance, weapon_stances: weaponStances.slice(),
+      best, ranking: [best], unsafe: [], evaluated: 36,
     };
   };
   try {
@@ -753,8 +762,14 @@ function test_strength_recommendation_compares_all_areas() {
     assert.equal(pb.source.area_category, 'Combat Areas');
     assert.equal(pb.source.stance, 'Crush');
     assert.ok(pb.label.includes('Misty Thicket → Treant'), pb.label);
-    assert.ok(pb.steps.some(s => s.op === 'ocr_click_any' &&
-      s.texts[0] === '打击'), 'Strength must use the optimizer stance first');
+    let stanceStep = pb.steps.find(s => s.op === 'ocr_click');
+    assert.ok(stanceStep, 'a dynamic stance step must be generated');
+    assert.equal(stanceStep.text, '打击',
+      'the driver must click the stance the solver actually returned (Crush)');
+    assert.deepEqual(stanceStep.region, UI.combat_stance.region);
+    assert.equal(pb.steps.filter(s => s.op === 'ocr_click_any').length, 1,
+      'only the category tab may use a candidate list; the stance uses the solver-selected label');
+    assert.ok(pb.label.includes('动态姿态：打击（Crush）'), pb.label);
     const searches = pb.steps.filter(s => s.op === 'ocr_scroll_click');
     assert.deepEqual(searches[0].texts, ['迷雾丛林']);
     assert.deepEqual(searches[1].texts, ['树人']);
@@ -762,6 +777,18 @@ function test_strength_recommendation_compares_all_areas() {
     assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
       s.xy[0] === 480 && s.xy[1] === 501),
       'Misty Thicket must not be clicked at the old index-derived row');
+
+    // A short sword cannot use Crush. The same target must follow the newly
+    // computed Slash stance instead of a stored "Crush first" policy.
+    stance = 'Slash';
+    weaponStances = ['Stab', 'Slash', 'Block'];
+    st.equipment.Equipment.Weapon = 'SteelSword';
+    const shortSword = skillPlaybooks.resolve(ui, 'strength', { intent: 'train' }, st);
+    stanceStep = shortSword.steps.find(s => s.op === 'ocr_click');
+    assert.ok(stanceStep, 'short sword Strength training must also use a stance step');
+    assert.equal(stanceStep.text, '劈砍', 'Slash is the solver-selected stance for this weapon');
+    assert.equal(shortSword.source.stance, 'Slash');
+    assert.ok(shortSword.label.includes('动态姿态：劈砍（Slash）'), shortSword.label);
   } finally {
     recommend.recommend = oldRecommend;
   }
@@ -780,7 +807,7 @@ function test_strength_recommendation_is_written_for_preferred_monster_switch() 
     seen.push({ target, options });
     return {
       source: 'https://melvor2.com/zh/', build: 'test-build', target,
-      stance: 'Crush', evaluated: 36,
+      stance: 'Crush', weapon_stances: ['Slash', 'Block', 'Crush'], evaluated: 36,
       best: {
         monster_id: 'Bee', monster_name: 'Bee', area_id: 'StingingNest',
         area_name: 'Stinging Nest', area_category: 'Slayer Zones', xp_per_hour: 8737,
@@ -799,6 +826,7 @@ function test_strength_recommendation_is_written_for_preferred_monster_switch() 
     assert.equal(rec.target, 'Strength');
     assert.equal(rec.best.monster_id, 'Bee');
     assert.equal(rec.stance, 'Crush');
+    assert.deepEqual(rec.weapon_stances, ['Slash', 'Block', 'Crush']);
     assert.equal(result[1].target, 'Strength');
     runner.STATE = tmp;
     const preferred = runner.preferredMonster('Strength');
@@ -811,6 +839,79 @@ function test_strength_recommendation_is_written_for_preferred_monster_switch() 
     runner.STATE = oldState;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+function test_dynamic_stance_execution_uses_solver_result_and_localization() {
+  const ui = structuredClone(UI);
+  const best = {
+    area_id: 'StingingNest', area_name: 'Stinging Nest', area_category: 'Slayer Zones',
+    area_index: 0, monster_id: 'Bee', monster_name: 'Bee', combat_level: 23,
+    xp_per_hour: 8737, kill_time_s: 20, enemy_dps: 7.3, can_idle: true,
+    idle_verdict: 'safe',
+  };
+  const fakeOut = (target, stance, weaponStances) => ({
+    target, stance, weapon_stances: weaponStances,
+    best, ranking: [best], unsafe: [], evaluated: 1,
+  });
+  const st = baseState();
+  // Bow: two official stances; the solver has already chosen Accurate.
+  ui.combatRecommendations = {
+    Ranged: fakeOut('Ranged', 'Accurate', ['Accurate', 'LongRange']),
+  };
+  let pb = skillPlaybooks.resolve(ui, 'ranged', { intent: 'train' }, st);
+  let stanceStep = pb.steps.find(s => s.op === 'ocr_click');
+  assert.ok(stanceStep, 'Ranged must click the computed stance label');
+  assert.equal(stanceStep.text, '精准');
+  assert.ok(pb.label.includes('动态姿态：精准（Accurate）'), pb.label);
+  assert.equal(pb.steps.filter(s => s.op === 'ocr_click_any').length, 1,
+    'only the category tab may use a candidate list; no preferred stance labels remain');
+
+  // Wand: Offensive is the solver's best Magic stance, displayed as 赋能.
+  st.equipment.Equipment.Weapon = 'WaterWand';
+  ui.combatRecommendations = {
+    Magic: fakeOut('Magic', 'Offensive', ['Offensive', 'Defensive']),
+  };
+  pb = skillPlaybooks.resolve(ui, 'magic', { intent: 'train' }, st);
+  stanceStep = pb.steps.find(s => s.op === 'ocr_click');
+  assert.ok(stanceStep, 'a multi-stance wand must select its computed magic stance');
+  assert.equal(stanceStep.text, '赋能');
+  assert.deepEqual(stanceStep.region, UI.combat_stance.region);
+
+  // Staff: the weapon has only Offensive, so there is no choice to click.
+  st.equipment.Equipment.Weapon = 'WaterStaff';
+  ui.combatRecommendations = {
+    Magic: fakeOut('Magic', 'Offensive', ['Offensive']),
+  };
+  pb = skillPlaybooks.resolve(ui, 'magic', { intent: 'train' }, st);
+  assert.ok(!pb.steps.some(s => s.op === 'ocr_click'),
+    'a single-stance weapon must not attempt to click a non-existent choice');
+  assert.ok(!pb.label.includes('动态姿态'), pb.label);
+
+  // A solver result without a UI localization fails closed, never guesses.
+  const bad = structuredClone(ui);
+  bad.combatRecommendations = {
+    Magic: fakeOut('Magic', 'Imaginary', ['Offensive', 'Defensive']),
+  };
+  assert.throws(() => skillPlaybooks.resolve(bad, 'magic', { intent: 'train' }, st),
+    /无法把动态计算的姿态 Imaginary 映射为 UI 标签/);
+
+  const noCalibration = structuredClone(ui);
+  noCalibration.combatRecommendations = {
+    Magic: fakeOut('Magic', 'Offensive', ['Offensive', 'Defensive']),
+  };
+  delete noCalibration.combat_stance;
+  assert.throws(() => skillPlaybooks.resolve(noCalibration, 'magic', { intent: 'train' }, st),
+    /combat_stance 缺少校准区域/);
+
+  // Guard against reintroducing a stance policy into configuration.
+  for (const [name, meta] of Object.entries(UI.playbooks)) {
+    for (const key of Object.keys(meta)) {
+      assert.ok(!/^train_stance_(texts|xy|region|scale|label)$/.test(key),
+        `${name}.${key} must not store a fixed stance policy`);
+    }
+  }
+  assert.deepEqual(Object.keys(UI.combat_stance).sort(), ['_comment', 'region', 'scale'],
+    'combat_stance may contain UI calibration only, not preferred labels or coordinates');
 }
 
 async function test_recommendation_stance_respects_weapon_type() {
@@ -868,6 +969,26 @@ async function test_combat_simulator_applies_enemy_armour() {
   assert.equal(all.best.area_category, 'Slayer Zones',
     'Slayer Zones must participate instead of the old two-area whitelist');
   assert.ok(all.best.xp_per_hour > 8000, `unexpected Bee XP/h: ${all.best.xp_per_hour}`);
+  assert.deepEqual(all.weapon_stances, ['Slash', 'Block', 'Crush'],
+    'the solver must expose the current weapon\'s available stances');
+
+  // The stance part of the same solver is weapon-dependent, not a stored list.
+  const shortSword = cm.evaluateMonsters({
+    ...input,
+    equipment: { ...input.equipment, Weapon: 'SteelSword', Offhand: undefined },
+  });
+  assert.equal(shortSword.stance, 'Slash',
+    'when Crush is unavailable, Strength must fall back to the solver\'s next best supported stance');
+  assert.deepEqual(shortSword.weapon_stances, ['Stab', 'Slash', 'Block']);
+  const wand = cm.evaluateMonsters({
+    ...input,
+    target: 'Magic',
+    levels: { ...input.levels, Magic: 31 },
+    equipment: { Weapon: 'WaterWand' },
+  });
+  assert.equal(wand.stance, 'Offensive',
+    'WaterWand Magic should dynamically choose Offensive rather than a stored magic preference');
+  assert.deepEqual(wand.weapon_stances, ['Offensive', 'Defensive']);
 
   // Isolate the upstream Armour bug: unpatched, Treant would outrank Hobgolbin
   // by a wide margin; with the live-game subtraction it is much worse.
@@ -1650,12 +1771,16 @@ function test_skill_playbook_resolution_engine() {
   st.skills.Defence = { level: 35, xp: 0 };
   pb = skillPlaybooks.resolve(UI, 'defence', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
-  assert.ok(pb.label.includes('长距姿态'), pb.label);
-  const stanceIdx = pb.steps.findIndex(s => s.op === 'click' &&
-    Array.isArray(s.xy) && s.xy[0] === 447 && s.xy[1] === 756);
-  assert.ok(stanceIdx > 0, 'Defence training must click the Longrange stance');
-  assert.deepEqual(pb.steps[stanceIdx - 1].xy, [45, 244],
-    'stance click must follow opening the combat page');
+  assert.ok(pb.label.includes('动态姿态：长距（LongRange）'), pb.label);
+  const defenceStance = pb.steps.find(s => s.op === 'ocr_click');
+  assert.ok(defenceStance, 'Defence training must click the solver-selected stance');
+  assert.equal(defenceStance.text, '长距',
+    'the current bow supports LongRange, which is what the Defence solver selected');
+  assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 447 && s.xy[1] === 756),
+    'Defence must not use the old fixed LongRange coordinate');
+  assert.deepEqual(pb.steps[0].xy, [45, 244],
+    'the combat page must open before the stance OCR control');
   assert.equal(skillPlaybooks.resolve(UI, 'defence', { intent: 'stop' }, st).expect_idle, true);
 
   st.skills.Prayer = { level: 30, xp: 0 };
@@ -1666,7 +1791,12 @@ function test_skill_playbook_resolution_engine() {
   assert.deepEqual(pb.steps.slice(1, 5).map(s => s.xy),
     [[346, 850], [551, 846], [480, 536], [1100, 300]],
     'prayer setup must clear old selection, pick Guard, then close the dialog');
-  assert.deepEqual(pb.steps[5].xy, [795, 988], 'ranged combat steps must follow prayer setup');
+  assert.equal(pb.steps[5].op, 'ocr_click',
+    'the dynamically computed stance must follow the prayer setup');
+  assert.equal(pb.steps[5].text, '精准',
+    'Hitpoints/Prayer reuse the Ranged solver, whose current bow stance is Accurate');
+  assert.deepEqual(pb.steps[6].xy, [795, 988],
+    'ranged combat steps must follow prayer setup and stance selection');
   const prayerStop = skillPlaybooks.resolve(UI, 'prayer', { intent: 'stop' }, st);
   assert.equal(prayerStop.expect_idle, true);
   assert.deepEqual(prayerStop.steps.slice(2).map(s => s.xy),
@@ -1704,18 +1834,22 @@ function test_skill_playbook_resolution_engine() {
   pb = skillPlaybooks.resolve(UI, 'attack', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
   assert.ok(pb.label.includes('攻击姿态'), pb.label);
-  let stance = pb.steps.find(s => s.op === 'ocr_click_any');
+  let stance = pb.steps.find(s => s.op === 'ocr_click');
   assert.ok(stance, 'Attack must locate its stance by weapon-dependent label');
-  assert.deepEqual(stance.texts, ['戳刺', '劈砍']);
-  assert.deepEqual(stance.region, [220, 725, 330, 110]);
+  assert.equal(stance.text, '戳刺',
+    'Sword/Attack dynamically selects the official best attack stance, Stab');
+  assert.deepEqual(stance.region, UI.combat_stance.region);
+  assert.equal(pb.steps.filter(s => s.op === 'ocr_click_any').length, 1,
+    'Attack must not carry a hardcoded fallback stance list');
   pb = skillPlaybooks.resolve(UI, 'strength', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
   assert.ok(pb.label.includes('力量姿态'), pb.label);
-  assert.ok(pb.label.includes('优先打击'), pb.label);
-  stance = pb.steps.find(s => s.op === 'ocr_click_any');
+  assert.ok(pb.label.includes('动态姿态：劈砍（Slash）'), pb.label);
+  stance = pb.steps.find(s => s.op === 'ocr_click');
   assert.ok(stance, 'Strength must locate its stance by weapon-dependent label');
-  assert.deepEqual(stance.texts, ['打击', '劈砍'],
-    'Crush gives more official Strength XP per damage than Slash; Slash stays the fallback');
+  assert.equal(stance.text, '劈砍',
+    'this SteelSword cannot use Crush, so the solver dynamically selects Slash');
+  assert.equal(pb.source.stance, 'Slash');
   assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
     s.xy[0] === 448 && s.xy[1] === 755),
     'Strength must not click the old fixed coordinate that is Block on a 2H sword layout');
@@ -1728,6 +1862,11 @@ function test_skill_playbook_resolution_engine() {
   pb = skillPlaybooks.resolve(UI, 'magic', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
   assert.ok(pb.label.includes('魔法'), pb.label);
+  const magicStance = pb.steps.find(s => s.op === 'ocr_click');
+  assert.ok(magicStance, 'a multi-stance wand must use the solver-selected magic stance');
+  assert.equal(magicStance.text, '赋能',
+    'WaterWand supports Offensive and Defensive; the Magic solver chooses Offensive');
+  assert.ok(pb.label.includes('动态姿态：赋能（Offensive）'), pb.label);
   assert.equal(skillPlaybooks.resolve(UI, 'magic', { intent: 'stop' }, st).expect_idle, true);
   st.equipment.Equipment.Weapon = 'SteelSword';
   assert.throws(() => skillPlaybooks.resolve(UI, 'magic', { intent: 'train' }, st),
@@ -2848,6 +2987,7 @@ const TESTS = {
   test_combat_ui_localization_covers_all_evaluated_cards,
   test_strength_recommendation_compares_all_areas,
   test_strength_recommendation_is_written_for_preferred_monster_switch,
+  test_dynamic_stance_execution_uses_solver_result_and_localization,
   test_recommendation_stance_respects_weapon_type,
   test_combat_simulator_applies_enemy_armour,
   test_runtime_files_use_gitignored_runtime_dir,

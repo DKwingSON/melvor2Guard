@@ -110,6 +110,7 @@ export function evaluateMonsters(inp) {
   // (e.g. Stab on a 2H sword that only supports Slash/Block/Crush).
   const weaponTypeId = cleanEq.Weapon && items[cleanEq.Weapon]?.weapon?.type;
   const weaponType = weaponTypeId ? weaponTypes.find(w => w.id === weaponTypeId) : null;
+  const weaponStances = Array.isArray(weaponType?.stances) ? weaponType.stances.slice() : [];
   const bestStance = pickStance(target, stances, weaponType);
   const stance = inp.stance && stances.some(s => s.id === inp.stance) ? inp.stance : bestStance;
 
@@ -206,6 +207,7 @@ export function evaluateMonsters(inp) {
     build: manifest.build,
     target,
     stance,
+    weapon_stances: weaponStances,
     stance_reason: 'highest official per-damage XP ratio for ' + target,
     best,
     ranking: ranked.slice(0, 20),

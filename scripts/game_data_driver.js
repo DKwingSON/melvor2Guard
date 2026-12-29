@@ -275,7 +275,7 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE) {
       }
       const rec = {
         updated: nowStr(), source: out.source, build: out.build, target,
-        stance: out.stance, best,
+        stance: out.stance, weapon_stances: out.weapon_stances || [], best,
         ranking: out.ranking.slice(0, 10), evaluated: out.evaluated,
         consumable_choice: out.consumable_choice || null,
       };

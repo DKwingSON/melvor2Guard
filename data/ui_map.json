@@ -1,6 +1,11 @@
 {
   "_comment": "Skill-level playbooks only. One playbook per skill (cutting/mining/fishing/cooking/smithing/fletching/thieving/ranged); concrete UI action templates, stop steps and equip templates live inside each skill entry and are resolved at runtime by scripts/skill_playbook_driver.js from official skill_actions.json + save state. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7.",
-  "_stance_comment": "近战姿态按钮随武器类型重排，必须按 OCR 标签选择，不能写死坐标：Attack 依次尝试「戳刺」「劈砍」；Strength 依次尝试「打击」（Crush，Strength 每点伤害系数 0.4）再回退「劈砍」（Slash，0.28）。train_stance_texts / train_stance_region / train_stance_scale 是运行时定位来源；旧 [448,755] 在 Steel2HSword 布局下实际是「格挡」，禁止恢复。姿态按钮不进入 .runtime/ui_templates 像素缓存，详见 references/ui-playbook.md。",
+  "_stance_comment": "姿态不写死在配置里。choose_monster.mjs 按目标技能、当前武器类型支持的全部姿态和官方经验数据实时算出 out.stance；skill_playbook_driver 只把该官方姿态 ID 通过 data/combat_ui_zh.json.stances 映射成界面中文名并用 OCR 点击。combat_stance 只保存按钮区域的 UI 校准；旧 [448,755] 在 Steel2HSword 下实际是「格挡」，禁止恢复固定坐标；姿态按钮不进入 .runtime/ui_templates 像素缓存。",
+  "combat_stance": {
+    "_comment": "OCR region/scale for the computed stance label only; never store a preferred stance list or fixed click coordinate here.",
+    "region": [220, 725, 330, 110],
+    "scale": 3
+  },
   "combat_selector": {
     "_comment": "Data-driven area/monster selection for every CombatArea. Display names come from data/combat_ui_zh.json; the game sorts area cards by local UI and repeats them with variable-height locked cards, so click OCR labels instead of deriving row y from official array indexes. Category/area/monster cards are scrolled until their visible label is found; failure closes the modal and throws instead of clicking blind.",
     "category_region": [600, 90, 900, 100],
@@ -2643,11 +2648,12 @@
       }
     },
     "defence": {
-      "label": "防御（技能级 playbook：远程长距姿态，不切换装备）",
-      "skill": "Ranged",
+      "label": "防御（技能级 playbook：动态选怪与姿态，不切换装备）",
+      "skill": "Defence",
       "expect_entity": "Combat",
       "handler": "combat",
       "_dynamic": true,
+      "recommend_skill": "Defence",
       "loadout": "射手",
       "actions": {
         "GiantChicken": {
@@ -2869,12 +2875,7 @@
             "wait": 1
           }
         ]
-      },
-      "train_stance_xy": [
-        447,
-        756
-      ],
-      "train_stance_label": "长距姿态"
+      }
     },
     "prayer": {
       "label": "祝祭（技能级 playbook：战斗前自动选择守卫祝祭）",
@@ -3334,7 +3335,6 @@
       "recommend_skill": "Attack",
       "require_weapon_kind": "melee",
       "loadout": "战士",
-      "train_stance_label": "攻击姿态（优先戳刺，其次劈砍）",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [
@@ -3355,18 +3355,7 @@
             "wait": 0.6
           }
         ]
-      },
-      "train_stance_texts": [
-        "戳刺",
-        "劈砍"
-      ],
-      "train_stance_region": [
-        220,
-        725,
-        330,
-        110
-      ],
-      "train_stance_scale": 3
+      }
     },
     "strength": {
       "label": "力量（技能级 playbook：按武器选择力量姿态）",
@@ -3377,7 +3366,6 @@
       "recommend_skill": "Strength",
       "require_weapon_kind": "melee",
       "loadout": "战士",
-      "train_stance_label": "力量姿态（优先打击，其次劈砍）",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [
@@ -3398,18 +3386,7 @@
             "wait": 0.6
           }
         ]
-      },
-      "train_stance_texts": [
-        "打击",
-        "劈砍"
-      ],
-      "train_stance_region": [
-        220,
-        725,
-        330,
-        110
-      ],
-      "train_stance_scale": 3
+      }
     },
     "magic": {
       "label": "魔法（技能级 playbook：法师武器与当前法术）",

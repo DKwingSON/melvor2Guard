@@ -112,9 +112,9 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         首把已校准生产�
 
 `plans.json` 的 `skills.Ranged.train.playbook = "ranged"`，**没有 `tiers`、没有怪物名/等级阈值**。每轮按以下真实数据计算下一步该打什么：
 1. `node scripts/sync_game_data.js` 从 `https://melvor2.com/zh/` 同步官网基于游戏文件（build 27559172）编译的数据模块到 `scripts/game_data/`（含 192 怪物、78 区域、741 装备、57 食物、9 姿态及完整战斗公式），同时把 9 个技能计算器页的配方数据抓成 `scripts/game_data/recipes.json`（1000+ 条 `data-ingredients` 配方）。监测到上游构建号变化（或 `recipes.json` 缺失）时自动更新。
-2. `scripts/recommend_monster.js` 从本地 `.sav` 读角色等级、当前装备（含武器/箭袋）、战斗食物、银行库存与已击杀怪物证据，调用 `scripts/choose_monster.mjs`（同一 Node 运行时）执行官网模拟器 `Ue()` 逐一评估所有已解锁区域的怪物：按官方姿态经验系数选最优姿态（Ranged = Accurate），算目标技能 XP/小时、击杀时间、敌人 DPS、食物/小时、弹药/小时，并取官网 `canIdle === true` 的安全怪按 XP/h 排序。随后对每个已拥有且等级达标的同类型弹药重复官方评估，输出 `consumable_choice.candidates/preferred/selected`。结果写入 `.runtime/recommendation.json`。
-3. `scripts/game_data_driver.js` 按推荐怪的官方 `area_id`/`area_index` 与实测 UI 布局公式（区域列表 `y = 372 + 43*位置`；怪物列表滚到顶首行 `y=328`、行距 208、下滚 6 格位移 374、战斗按钮 `x=1701`）动态生成 `ranged` 步骤；同时为贪心选中的消耗品生成动态 `ranged --equip`（官方图标 `pick_icon`、预期物品 ID、精确校验），两者都不落盘覆盖 ui_map。
-4. 开战步骤：侧栏 远程 → 连点 6 次 `进食` 补满血 → 未选择区域 → 战斗区域页签 → 对应区域 → 滚轮归一化 → 点对应怪物绿色 `战斗`，以存档 `Combat / <官方怪名或 ID>` 校验成功。
+2. `scripts/recommend_monster.js` 从本地 `.sav` 读角色等级、当前装备（含武器/箭袋）、战斗食物、银行库存与已击杀怪物证据，调用 `scripts/choose_monster.mjs`（同一 Node 运行时）执行官网模拟器 `Ue()` 逐一评估所有已解锁区域的怪物：先从当前武器实际支持的姿态中按目标技能的官方经验数据算出 `out.stance`（同时返回 `weapon_stances`），再算目标技能 XP/小时、击杀时间、敌人 DPS、食物/小时、弹药/小时，并取官网 `canIdle === true` 的安全怪按 XP/h 排序。不在代码或配置里保存姿态优先级列表。随后对每个已拥有且等级达标的同类型弹药重复官方评估，输出 `consumable_choice.candidates/preferred/selected`。结果写入 `.runtime/recommendation.json`。
+3. `scripts/game_data_driver.js` + `scripts/skill_playbook_driver.js` 按推荐怪的官方 `area_category`/`area_id`/`monster_id` 与当前 UI 校准动态生成步骤：区域/怪物用 `ui_map.combat_selector` 和 `data/combat_ui_zh.json` 做分类页签、本地化名称的 OCR 滚动查找；若当前武器支持多个姿态，则把 `out.stance` 经 `data/combat_ui_zh.json.stances` 映射成界面标签，在 `ui_map.combat_stance` 区域做 OCR 点击；单姿态武器跳过。同时为贪心选中的消耗品生成动态 `ranged --equip`（官方图标 `pick_icon`、预期物品 ID、精确校验），两者都不落盘覆盖 ui_map。
+4. 开战步骤：侧栏远程/对应战斗页 → （需要时）动态姿态 OCR → 连点 6 次 `进食` 补满血 → 点击区域按钮 → 按类别页签 OCR → 滚到顶并向下查找区域中文名 → 查怪物中文名 → 点 `[1701, 标题y+10]` 的战斗按钮，以存档 `Combat / <官方怪名或 ID>` 校验成功。具体校准和失败关闭规则见 `references/ui-playbook.md`。
 5. 若当前战斗的怪不是官网数据算出的最优目标，`planner.decide(..., preferred_monster=...)` 会先 `ranged --stop` 脱战再按动态 playbook 切换；若发现更优可用弹药或箭袋低于 `ammo.min`，优先切弹药，再切推荐怪。目标技能正常训练时判 `busy_ok` 不重复点击。
 `ranged:Feathers` 同流程但去 腐化农田 (480,415) 点 `巨型鸡 lv7` 的 `战斗` (1702,536)，存档 `Combat / Giant Chicken`；它命中 `feathers` 规则的 `action_match: ["Chicken"]`，planner 先查 supply 规则再查训练，所以不会误判成“在训练 Ranged”；羽毛≥240 后 `stop_playbook: ranged --stop` 自动脱战，再接着造箭/训练。
 
@@ -174,7 +174,7 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         首把已校准生产�
 ## 五、边界
 
 - 绝不写 `.sav`、不改游戏文件、不注入 DLL/不修改内存；只解析存档 + 向游戏窗口 `PostMessage` 鼠标/滚轮消息（窗口消息，不是代码注入）。**最终装弹/动作校验基于存档**；截图用于按官方图标模板定位待点击物品格（`pick_icon`）、校准坐标与失败排查，不能作为“装错物品仍成功”的依据。
-- 选怪与姿态由官网游戏数据实时算出（Ranged 最优姿态 Accurate，从官方 `stances` 经验系数自动选出），无写死怪物表；其他技能（Attack/Strength/Magic 等）的训练动作仍是 manual，需先接入动态 train playbook。
+- 选怪与姿态由官网游戏数据实时算出，无写死怪物表或姿态优先级。`choose_monster.mjs` 按目标技能、当前武器实际支持的姿态与官方经验数据给出 `out.stance`；执行层只做本地化标签映射与 OCR 点击，多姿态才有选择，单姿态跳过。Attack/Strength/Defence/Ranged/Magic 等战斗技能均已接入动态 train playbook。
 - **缺料全自动、正常绝不 blocked**：所有补给规则都配了 playbook，生产依赖由官网配方自动派生（铜箭←铜箭头+无头箭；铜箭头←铜锭←铜矿；无头箭←箭杆+羽毛←打巨型鸡；箭杆←伐木；弓←原木+弓弦）。只有异常才退化为报警：游戏离线 `offline`、没写方案 `no_plan`、训练未校准 `train_manual`、食物需要补货但缺补料配置 `food_config`、官方图标未就绪 `icon_unavailable`/`consumable_ui_unavailable`、推荐与存档瞬时不一致 `consumable_choice_stale`。重复失败只记录并继续重试。
 - 战斗与掉血技能进行中一般不打断（不点暂停）；例外：Ranged 箭袋弹药低于 `ammo.min` 时先 `ranged --stop` 再补箭续练；任何 supply 规则（食物、水符文等）设置 `combat_min` 且库存低于安全线时先停止当前训练，再由递归补料链补齐；食物低于 `combat_min`（默认 20）会避免耗尽阵亡。空闲时若检测到“你阵亡了”弹窗，会自动点击“重生”并继续当前目标，不会一直卡在失败重试。所有战斗技能（Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer）及会掉血的 Thieving/Agility 都必须配置 `kind=food` 规则。
 - Magic 还必须有符文链：当前水系法术守 `WaterRune`（500/安全线100），原料 `RuneEssence` 由 WaterRune 配方自动展开（默认 ≥500）；水符文不足会先停战，再按递归依赖自动用符文精华制作水符文，精华不足会去符文精华矿脉采矿。Thieving 与 Agility 也使用同一动态选食策略并各自维护食物槽，当前算出 MoonlightMinnow（烹饪 + 月光溪流钓鱼）；Ranged 走弹药贪心守卫。

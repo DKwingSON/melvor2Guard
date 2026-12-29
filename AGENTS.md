@@ -27,7 +27,7 @@
 - **自动切换食物槽**：空闲或正在训练目标时，若 `slot_food !== food`，planner 输出 `food_select`（模板在 `ui_map.food_select`，按 combat/Agility/Thieving 页面分别校准），搜索官方中文食物名、选择后等待存档校验 `core.selectedFood()`。战斗与 Agility 槽位的人工切换已验证并落盘，Thieving 模板已定位面板但尚待人工切换复验；新增掉血技能时必须同时提供对应模板和回归。运行期间若正在烹饪/钓鱼的动作不符合当前动态目标，先停止错误补料再按 `cook_action_match`/`fish_action_match` 重做。
 - **战斗消耗品同样要有安全守卫**：Ranged 走 `ammo` 守卫；Magic 必须守当前法术的符文消耗（当前水系法术为 `WaterRune`，`min:500`、`combat_min:100`）。`RuneEssence` 由官网 WaterRune 配方自动展开，不需要手写中间规则，但必须保留已校准的 `runecrafting:WaterRune` 与 `mining:RuneEssence` 生产动作。普通 supply 规则同样支持 `combat_min`：低于安全线先停止当前训练，再走递归补料链，不能空耗消耗品。新增会消耗库存的战斗技能时必须补同类规则与测试。
 - **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
-- **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。**近战姿态按钮会随武器类型重排**：Attack/Strength 必须用 `ocr_click_any` 按可见标签选择（Attack 优先「戳刺」再「劈砍」；Strength 优先「打击（Crush）」再「劈砍（Slash）」——官方每点伤害 Strength 经验系数 0.4 > 0.28，且仅在当前武器支持时命中），不得写死坐标；旧 `[448,755]` 在 Steel2HSword 下实际是「格挡」，不能用于练力量。**开战区域/怪物也不按官方数组下标点坐标**：游戏 UI 的区域卡片顺序、锁定卡高度和滚动位置都会变化；必须用 `ui_map.combat_selector` 校准的页签/列表 OCR 区域、先多次滚到顶，再按 `data/combat_ui_zh.json` 的本地化标签滚动查找并用 `ocr_scroll_click` 进入，OCR 找不到时关闭弹窗并报错，不能盲点。OCR 行可能带前导图标/标点（如「，刺痛之巢」），`prefix` 匹配会先剥离前导装饰再锚定开头，避免「树人」误命中「橡树人」。
+- **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。**战斗姿态由官方数据动态计算，配置里不得写死候选顺序、优先级或固定坐标**：`choose_monster.mjs` 按目标技能、当前武器允许的姿态与官方数据选出 `out.stance` 并返回 `weapon_stances`；执行层只在 `ui_map.combat_stance` 校准区域按 `data/combat_ui_zh.json.stances` 把该姿态 ID 映射成界面标签做 `ocr_click`。武器只支持单一姿态时无需点击；多姿态但没有标签映射时直接失败。旧的 `train_stance_texts`/`train_stance_xy` 已删除；旧 `[448,755]` 在 Steel2HSword 下实际是「格挡」，不能恢复。**开战区域/怪物也不按官方数组下标点坐标**：游戏 UI 的区域卡片顺序、锁定卡高度和滚动位置都会变化；必须用 `ui_map.combat_selector` 校准的页签/列表 OCR 区域、先多次滚到顶，再按 `data/combat_ui_zh.json` 的本地化标签滚动查找并用 `ocr_scroll_click` 进入，OCR 找不到时关闭弹窗并报错，不能盲点。OCR 行可能带前导图标/标点（如「，刺痛之巢」），`prefix` 匹配会先剥离前导装饰再锚定开头，避免「树人」误命中「橡树人」。
 - **战斗模拟器护甲修正（不可删）**：当前同步的上游站点模块 build `27559172` 在伤害函数里把护甲减法条件写反（命中高于护甲时不减、低于护甲时才减），会让树人等高护甲怪的经验被高估数倍；`scripts/choose_monster.mjs` 在加载时仅在内存中把 `t>=i?t:t-i` / `o>=i?o:o-i` 改为 `t-i` / `o-i`，不改 `scripts/game_data/` 生成文件；若未来构建出现无法识别的同类 `>=i?` 表达式会直接报错，必须重新核对护甲模型后才能推荐。该修正同时影响 `recommend_monster`、`advisor` 和守卫的目标选择，不能为了“对齐上游”而移除。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
 - 改决策/规则/playbook/脚本后先跑 `node tests/test_planner.js`；校准截图不入库。
@@ -75,7 +75,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/food_policy.js` | 动态选食：官网食物疗效 + 当前等级 + 已校准烹饪/钓鱼动作 + 库存，计算目标食物与候选 |
 | `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网数据 + 存档等级/工具带解析为具体动作、停止或装弹模板；不固定训练 NPC |
 | `scripts/thieving_policy.js` | 盗窃策略层：官网目标/装备数据 + 当前存档工具带/隐匿计算期望 XP/h，动态选优（无固定 NPC） |
-| `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标，也不缓存随武器重排的战斗姿态按钮（姿态由 `ui_map` 的 `train_stance_texts` OCR 选择） |
+| `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标，也不缓存随武器重排的战斗姿态按钮（姿态由求解器动态给出的 `out.stance` 经本地化映射后 OCR 点击） |
 | `scripts/core.js`、`scripts/winio.js` | 只读存档解析（含技能工具带）；窗口截图、后台输入与图标选格 |
 | `scripts/item_icons.js` | 官方道具图标下载、构建号/有效期缓存、多尺度 RGBA 模板匹配 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | 官网数据评估怪物与消耗品候选；`choose_monster.mjs` 加载时内存修正上游护甲减伤公式；按 OCR 本地化标签动态生成开战/装弹 playbook |

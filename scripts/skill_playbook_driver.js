@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const weaponTypes = require('./weapon_types');
+const COMBAT_UI_ZH = require('../data/combat_ui_zh.json');
 
 const SKILL_ACTIONS = path.join(__dirname, 'game_data', 'skill_actions.json');
 let skillActionsCache = null;
@@ -248,41 +249,40 @@ function resolveCombat(uiMap, name, meta, request, st) {
     pb.label = pb.label.replace(/^远程/, meta.label || meta.skill);
     pb.source = { ...(pb.source || {}), skill: meta.skill };
   }
-  let insertAt = 0;
-  if (Array.isArray(meta.train_stance_texts) && meta.train_stance_texts.length) {
-    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
-      s.xy[0] === 45 && s.xy[1] === 244);
-    insertAt = side >= 0 ? side + 1 : 0;
-    pb.steps.splice(insertAt, 0, {
-      op: 'ocr_click_any',
-      texts: meta.train_stance_texts.slice(),
-      region: Array.isArray(meta.train_stance_region)
-        ? meta.train_stance_region.slice(0, 4) : [220, 725, 330, 110],
-      scale: meta.train_stance_scale || 3,
-      wait: 0.3,
-    });
-    insertAt += 1;
-    pb.label = `${pb.label} · ${meta.train_stance_label || '指定姿态'}`;
-  } else if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
-    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
-      s.xy[0] === 45 && s.xy[1] === 244);
-    insertAt = side >= 0 ? side + 1 : 0;
-    pb.steps.splice(insertAt, 0, {
-      op: 'click', xy: [...meta.train_stance_xy], wait: 0.3,
-    });
-    insertAt += 1;
-    pb.label = `${pb.label} · ${meta.train_stance_label || '指定姿态'}`;
-  }
+  const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 45 && s.xy[1] === 244);
+  let insertAt = side >= 0 ? side + 1 : 0;
   if (Array.isArray(meta.train_pre_steps) && meta.train_pre_steps.length) {
-    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
-      s.xy[0] === 45 && s.xy[1] === 244);
-    if (insertAt === 0) insertAt = side >= 0 ? side + 1 : 0;
     const pre = meta.train_pre_steps.map(step => ({
       ...step,
       ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
     }));
     pb.steps.splice(insertAt, 0, ...pre);
+    insertAt += pre.length;
     pb.label = `${pb.label} · ${meta.train_pre_steps_label || '开战前步骤'}`;
+  }
+  // There is no stance policy in ui_map or in this driver: choose_monster has
+  // already selected the best official stance for the target skill and the
+  // currently equipped weapon. Here we only map that official stance id to
+  // its localized UI label and click it when the weapon offers a real choice.
+  // Single-stance weapons need no click (and may not expose a selectable row).
+  const weaponStances = Array.isArray(out.weapon_stances) ? out.weapon_stances : [];
+  if (weaponStances.length > 1) {
+    const stanceId = out.stance;
+    const stanceLabel = stanceId && COMBAT_UI_ZH.stances && COMBAT_UI_ZH.stances[stanceId];
+    if (!stanceId || !stanceLabel) {
+      throw new Error(`无法把动态计算的姿态 ${stanceId || '?'} 映射为 UI 标签`);
+    }
+    const stanceUi = uiMap.combat_stance;
+    if (!stanceUi || !Array.isArray(stanceUi.region) || stanceUi.region.length !== 4) {
+      throw new Error('ui_map.combat_stance 缺少校准区域，无法执行动态姿态');
+    }
+    pb.steps.splice(insertAt, 0, {
+      op: 'ocr_click', text: stanceLabel, region: stanceUi.region.slice(0, 4),
+      scale: stanceUi.scale || 3, wait: 0.3,
+    });
+    pb.label = `${pb.label} · 动态姿态：${stanceLabel}（${stanceId}）`;
+    pb.source = { ...(pb.source || {}), stance: stanceId, stance_label: stanceLabel };
   }
   return pb;
 }

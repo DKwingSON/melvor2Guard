@@ -13,10 +13,12 @@
  * under .runtime/ui_templates/<skill>/<action>/ and are gitignored.
  *
  * Combat stance buttons are intentionally outside this pixel-template cache:
- * their positions change with the equipped weapon type. They are OCR controls
- * declared by data/ui_map.json playbooks.<attack|strength>.train_stance_texts
- * (Attack: 戳刺 -> 劈砍; Strength: 打击 -> 劈砍); never replace that lookup with
- * a cached/fixed stance coordinate. See references/ui-playbook.md.
+ * their positions change with the equipped weapon type. The stance itself is
+ * computed per target skill and weapon by choose_monster.mjs; the resolver
+ * maps that official stance id through data/combat_ui_zh.json.stances to its
+ * current UI label and OCR-clicks it inside data/ui_map.json -> combat_stance.
+ * Never replace that lookup with a cached/fixed stance coordinate or a
+ * preferred label list. See references/ui-playbook.md.
  */
 const fs = require('node:fs');
 const path = require('node:path');
