@@ -191,7 +191,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "attack 按当前装备用官网 Attack 模拟动态选怪，并在开战后点「戳刺」姿态 (315,755)；实测戳刺只给 Attack/Hitpoints XP。需要当前 Weapon 为近战武器（运行时按官网武器类型校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
+        "hint": "attack 按当前装备用官网 Attack 模拟动态选怪；开战前用 OCR 在姿态区按可用标签选「戳刺」，不可用时选「劈砍」（当前双手剑无戳刺时走劈砍），不再使用固定坐标；两者均提供 Attack 经验（劈砍附带 Strength）。需要当前 Weapon 为近战武器；训练前会按 ui_map.loadouts 自动整套切换到「战士」。"
       },
       "supplies": [
         {
@@ -223,7 +223,7 @@
         "actions": [
           "Combat"
         ],
-        "hint": "strength 按当前装备用官网 Strength 模拟动态选怪，并在开战后点「劈砍」姿态 (448,755)；实测劈砍给 Strength（并附带部分 Attack）与 Hitpoints XP。需要当前 Weapon 为近战武器（运行时校验）；训练前会按 ui_map.loadouts 自动整套切换到「战士」配装。"
+        "hint": "strength 按当前装备用官网 Strength 模拟动态选怪；开战前用 OCR 在姿态区选「劈砍」姿态，不可用时选「打击」（Crush，两者都提供 Strength 经验），不再使用固定坐标；当前双手剑的格挡/防姿态不会替代力量姿态。需要当前 Weapon 为近战武器；训练前会按 ui_map.loadouts 自动整套切换到「战士」。"
       },
       "supplies": [
         {

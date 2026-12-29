@@ -27,7 +27,7 @@
 - **自动切换食物槽**：空闲或正在训练目标时，若 `slot_food !== food`，planner 输出 `food_select`（模板在 `ui_map.food_select`，按 combat/Agility/Thieving 页面分别校准），搜索官方中文食物名、选择后等待存档校验 `core.selectedFood()`。战斗与 Agility 槽位的人工切换已验证并落盘，Thieving 模板已定位面板但尚待人工切换复验；新增掉血技能时必须同时提供对应模板和回归。运行期间若正在烹饪/钓鱼的动作不符合当前动态目标，先停止错误补料再按 `cook_action_match`/`fish_action_match` 重做。
 - **战斗消耗品同样要有安全守卫**：Ranged 走 `ammo` 守卫；Magic 必须守当前法术的符文消耗（当前水系法术为 `WaterRune`，`min:500`、`combat_min:100`）。`RuneEssence` 由官网 WaterRune 配方自动展开，不需要手写中间规则，但必须保留已校准的 `runecrafting:WaterRune` 与 `mining:RuneEssence` 生产动作。普通 supply 规则同样支持 `combat_min`：低于安全线先停止当前训练，再走递归补料链，不能空耗消耗品。新增会消耗库存的战斗技能时必须补同类规则与测试。
 - **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
-- **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。
+- **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。**近战姿态按钮会随武器类型重排**：Attack/Strength 必须用 `ocr_click_any` 按可见标签选择（Attack 优先「戳刺」再「劈砍」；Strength 优先「劈砍」再「打击」），不得写死坐标；旧 `[448,755]` 在 Steel2HSword 下实际是「格挡」，不能用于练力量。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
 - 改决策/规则/playbook/脚本后先跑 `node tests/test_planner.js`；校准截图不入库。
 

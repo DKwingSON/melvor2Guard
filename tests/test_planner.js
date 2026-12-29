@@ -1468,14 +1468,20 @@ function test_skill_playbook_resolution_engine() {
   st.equipment.Equipment.Weapon = 'SteelSword';
   pb = skillPlaybooks.resolve(UI, 'attack', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
-  assert.ok(pb.label.includes('戳刺姿态'), pb.label);
-  assert.ok(pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
-    s.xy[0] === 315 && s.xy[1] === 755), 'Attack must select the Stab stance');
+  assert.ok(pb.label.includes('攻击姿态'), pb.label);
+  let stance = pb.steps.find(s => s.op === 'ocr_click_any');
+  assert.ok(stance, 'Attack must locate its stance by weapon-dependent label');
+  assert.deepEqual(stance.texts, ['戳刺', '劈砍']);
+  assert.deepEqual(stance.region, [220, 725, 330, 110]);
   pb = skillPlaybooks.resolve(UI, 'strength', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
-  assert.ok(pb.label.includes('劈砍姿态'), pb.label);
-  assert.ok(pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
-    s.xy[0] === 448 && s.xy[1] === 755), 'Strength must select the Slash stance');
+  assert.ok(pb.label.includes('力量姿态'), pb.label);
+  stance = pb.steps.find(s => s.op === 'ocr_click_any');
+  assert.ok(stance, 'Strength must locate its stance by weapon-dependent label');
+  assert.deepEqual(stance.texts, ['劈砍', '打击']);
+  assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 448 && s.xy[1] === 755),
+    'Strength must not click the old fixed coordinate that is Block on a 2H sword layout');
   st.equipment.Equipment.Weapon = 'WillowBow';
   assert.throws(() => skillPlaybooks.resolve(UI, 'attack', { intent: 'train' }, st),
     /需要 近战武器/, 'a bow must not silently "train Attack" as Ranged');
@@ -2242,6 +2248,43 @@ function test_death_modal_auto_revive() {
   }
 }
 
+function test_melee_stance_ocr_uses_visible_label_not_fixed_coordinate() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const oldFind = runner.uiOcr.findText;
+  const oldRunSteps = runner.winio.runSteps;
+  const calls = [];
+  const clicks = [];
+  try {
+    runner.winio.runSteps = (steps) => { clicks.push(...steps); };
+    runner.uiOcr.findText = (text, region, opts) => {
+      calls.push({ text, region, scale: opts && opts.scale });
+      return text === '劈砍'
+        ? { ok: true, text, x: 301, y: 756 }
+        : { ok: false, error: `OCR 未找到文字：${text}` };
+    };
+    runner.runStepsDynamic([{
+      op: 'ocr_click_any', texts: ['戳刺', '劈砍', '打击'],
+      region: [220, 725, 330, 110], scale: 3, wait: 0.3,
+    }], null);
+    assert.deepEqual(calls.map(c => c.text), ['戳刺', '劈砍'],
+      '2H sword has no Stab; OCR must fall through to the visible Slash label');
+    assert.deepEqual(clicks, [{ op: 'click', xy: [301, 756], wait: 0.3 }]);
+    assert.ok(!clicks.some(c => c.xy && c.xy[0] === 448 && c.xy[1] === 755),
+      'the old fixed 448,755 coordinate is Block on the 2H sword layout');
+
+    clicks.length = 0;
+    runner.uiOcr.findText = () => ({ ok: false, error: 'missing' });
+    assert.throws(() => runner.runStepsDynamic([{
+      op: 'ocr_click_any', texts: ['劈砍', '打击'],
+      region: [220, 725, 330, 110], scale: 3, wait: 0.3,
+    }], null), /OCR 动态定位失败/);
+    assert.equal(clicks.length, 0, 'unrecognized stance labels must fail closed, not click blindly');
+  } finally {
+    runner.uiOcr.findText = oldFind;
+    runner.winio.runSteps = oldRunSteps;
+  }
+}
+
 function test_tick_outer_exception_updates_status_and_releases_lock() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const tmp = mkTmp('_tick_outer_test_');
@@ -2527,6 +2570,7 @@ const TESTS = {
   test_thieving_toolbelt_parse_and_dynamic_policy,
   test_tick_catches_action_exception_and_persists_error_state,
   test_death_modal_auto_revive,
+  test_melee_stance_ocr_uses_visible_label_not_fixed_coordinate,
   test_tick_retries_after_repeated_failure,
   test_tick_outer_exception_updates_status_and_releases_lock,
   test_ui_templates_only_cache_verified_controls,

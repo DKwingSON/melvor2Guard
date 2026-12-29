@@ -3306,7 +3306,7 @@
       }
     },
     "attack": {
-      "label": "攻击（技能级 playbook：戳刺姿态）",
+      "label": "攻击（技能级 playbook：按武器选择攻击姿态）",
       "skill": "Attack",
       "expect_entity": "Combat",
       "handler": "combat",
@@ -3314,11 +3314,7 @@
       "recommend_skill": "Attack",
       "require_weapon_kind": "melee",
       "loadout": "战士",
-      "train_stance_xy": [
-        315,
-        755
-      ],
-      "train_stance_label": "戳刺姿态",
+      "train_stance_label": "攻击姿态（优先戳刺，其次劈砍）",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [
@@ -3339,10 +3335,21 @@
             "wait": 0.6
           }
         ]
-      }
+      },
+      "train_stance_texts": [
+        "戳刺",
+        "劈砍"
+      ],
+      "train_stance_region": [
+        220,
+        725,
+        330,
+        110
+      ],
+      "train_stance_scale": 3
     },
     "strength": {
-      "label": "力量（技能级 playbook：劈砍姿态）",
+      "label": "力量（技能级 playbook：按武器选择力量姿态）",
       "skill": "Strength",
       "expect_entity": "Combat",
       "handler": "combat",
@@ -3350,11 +3357,7 @@
       "recommend_skill": "Strength",
       "require_weapon_kind": "melee",
       "loadout": "战士",
-      "train_stance_xy": [
-        448,
-        755
-      ],
-      "train_stance_label": "劈砍姿态",
+      "train_stance_label": "力量姿态（优先劈砍，其次打击）",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [
@@ -3375,7 +3378,18 @@
             "wait": 0.6
           }
         ]
-      }
+      },
+      "train_stance_texts": [
+        "劈砍",
+        "打击"
+      ],
+      "train_stance_region": [
+        220,
+        725,
+        330,
+        110
+      ],
+      "train_stance_scale": 3
     },
     "magic": {
       "label": "魔法（技能级 playbook：法师武器与当前法术）",

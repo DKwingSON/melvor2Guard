@@ -253,7 +253,21 @@ function resolveCombat(uiMap, name, meta, request, st) {
     pb.source = { ...(pb.source || {}), skill: meta.skill };
   }
   let insertAt = 0;
-  if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
+  if (Array.isArray(meta.train_stance_texts) && meta.train_stance_texts.length) {
+    const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
+      s.xy[0] === 45 && s.xy[1] === 244);
+    insertAt = side >= 0 ? side + 1 : 0;
+    pb.steps.splice(insertAt, 0, {
+      op: 'ocr_click_any',
+      texts: meta.train_stance_texts.slice(),
+      region: Array.isArray(meta.train_stance_region)
+        ? meta.train_stance_region.slice(0, 4) : [220, 725, 330, 110],
+      scale: meta.train_stance_scale || 3,
+      wait: 0.3,
+    });
+    insertAt += 1;
+    pb.label = `${pb.label} · ${meta.train_stance_label || '指定姿态'}`;
+  } else if (Array.isArray(meta.train_stance_xy) && meta.train_stance_xy.length === 2) {
     const side = pb.steps.findIndex(s => s.op === 'click' && Array.isArray(s.xy) &&
       s.xy[0] === 45 && s.xy[1] === 244);
     insertAt = side >= 0 ? side + 1 : 0;

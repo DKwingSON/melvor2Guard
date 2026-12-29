@@ -255,7 +255,24 @@ function recoverDeathModal(dry = false, quiet = false) {
 
 function runStepsDynamic(steps, log = null) {
   for (const step of steps) {
-    if (step && step.op === 'ocr_click') {
+    if (step && step.op === 'ocr_click_any') {
+      const texts = Array.isArray(step.texts) ? step.texts : [];
+      let hit = null;
+      let matched = null;
+      for (const text of texts) {
+        const found = uiOcr.findText(text, step.region, { scale: step.scale || 3 });
+        if (found && found.ok) {
+          hit = found;
+          matched = text;
+          break;
+        }
+      }
+      if (!hit) {
+        throw new Error(`OCR 动态定位失败（任一可见：${texts.join(' / ')}）`);
+      }
+      if (log) console.log(`  OCR 定位「${matched}」@ [${hit.x}, ${hit.y}]`);
+      winio.runSteps([{ op: 'click', xy: [hit.x, hit.y], wait: step.wait }], log);
+    } else if (step && step.op === 'ocr_click') {
       let hit = uiOcr.findText(step.text, step.region, { scale: step.scale || 3 });
       if ((!hit || !hit.ok) && Array.isArray(step.open_xy)) {
         winio.runSteps([{
@@ -1281,6 +1298,7 @@ function main(argv = process.argv.slice(2)) {
 Object.assign(R, {
   now, logEvent, say, saveMtime, waitForNewSave, ammoOf, verify, runPlaybook,
   actionVerified, maybeRecordUiTemplate, executeWithTemplate,
+  runStepsDynamic,
   recoverDeathModal, DEATH_OCR_REGION, REVIVE_BUTTON_XY, uiOcr,
   recordFail, hasGoal, goalSummaryLines, saveProgressLine, foodBrief, ammoBrief,
   buildSummary, appendHistory, preferredMonster, refreshDecisionView, acquireLock,
