@@ -432,9 +432,31 @@ function test_supply_graph_expands_without_handwritten_intermediates() {
   assert.equal(byId.feathers.auto, true);
   assert.equal(byId.feathers.playbook, 'ranged');
   assert.equal(byId.bowstring.auto, true);
-  assert.equal(byId.bowstring.missing_producer, true,
-    'missing calibrated producer must be explicit instead of silently omitted');
+  assert.equal(byId.bowstring.ui_uncalibrated, true,
+    'missing UI calibration is an execution-layer flag, not a dependency omission');
   assert.deepEqual(needs.bowstring, ['flax']);
+
+  // Dependency structure comes from official recipes only. UI calibration is
+  // an execution overlay that can be backfilled later and must not change
+  // which nodes/recipes/edges exist.
+  const uncalibrated = recipeData.expandSupplyRules([
+    { id: 'arrows', items: ['CopperArrows'], min: 300 },
+    { id: 'bow', items: ['NormalBow'], min: 1 },
+  ], recipes, { playbooks: {} });
+  const structure = rows => rows.map(r => ({
+    id: r.id, items: r.items, min: r.min, auto: Boolean(r.auto),
+    recipe_skill: r.recipe_skill || null, recipe_id: r.recipe_id || null,
+  }));
+  assert.deepEqual(structure(uncalibrated), structure(expanded),
+    'UI calibration must not alter the official dependency graph');
+  assert.deepEqual(recipeData.deriveSupplyNeeds(uncalibrated, recipes),
+    recipeData.deriveSupplyNeeds(expanded, recipes));
+  assert.equal(uncalibrated.find(r => r.id === 'normal_log').ui_uncalibrated, true);
+  // Official direct recipe wins over by-product/pack recipes, independently of UI.
+  const vial = recipeData.expandSupplyRules(
+    [{ id: 'vial', items: ['EmptyVial'], min: 1 }], recipes, {})[0];
+  assert.equal(vial.recipe_skill, 'crafting');
+  assert.equal(vial.recipe_id, 'EmptyVial');
 }
 
 function test_ranged_bow_candidates_come_from_official_weapon_types() {

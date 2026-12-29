@@ -27,11 +27,45 @@ function indexByOutput(recipes, skill = null) {
   return out;
 }
 
+/**
+ * Pick the official recipe that defines an item's dependency structure.
+ * Only official recipe data is consulted: UI calibration must never change
+ * which recipe (or which ingredients) the graph uses. An explicit
+ * recipe_skill/recipe_id on the rule wins, then the direct recipe whose action
+ * id equals the output (avoids by-product entries such as pack/burn recipes),
+ * then the first official recipe for that output.
+ */
+function chooseRecipe(item, recipes, hint = null) {
+  const candidates = (recipes || []).filter(r => r.output === item);
+  if (!candidates.length) return null;
+  const h = hint || {};
+  if (h.recipe_id) {
+    const exact = candidates.find(r => r.id === h.recipe_id &&
+      (!h.recipe_skill || r.skill === h.recipe_skill));
+    if (exact) return exact;
+  }
+  if (h.recipe_skill) {
+    const bySkill = candidates.find(r => r.skill === h.recipe_skill);
+    if (bySkill) return bySkill;
+  }
+  return candidates.find(r => r.id === item) || candidates[0];
+}
+
+/** Official recipe for the first item in a rule that has one. */
+function recipeForRule(rule, recipes) {
+  for (const item of (rule && rule.items) || []) {
+    const rec = chooseRecipe(item, recipes, rule);
+    if (rec) return rec;
+  }
+  return null;
+}
+
 /** Ingredient item ids of the first item in `items` that has a recipe. */
 function ingredientsFor(items, recipes, skill = null) {
-  const idx = indexByOutput(recipes, skill);
   for (const item of items || []) {
-    const rec = idx[item];
+    const candidates = (recipes || []).filter(r => r.output === item &&
+      (!skill || r.skill === skill));
+    const rec = chooseRecipe(item, candidates);
     if (rec) {
       return (rec.ingredients || []).filter(ing => ing.item).map(ing => ing.item);
     }
@@ -88,15 +122,8 @@ function deriveSupplyNeeds(rules, recipes) {
   for (const rule of rules || []) {
     const deps = [];
     if (rule.kind !== 'food') {
-      let ing = [];
-      if (rule.recipe_id && rule.recipe_skill) {
-        const rec = (recipes || []).find(r =>
-          r.output && (rule.items || []).includes(r.output) &&
-          r.skill === rule.recipe_skill && r.id === rule.recipe_id);
-        ing = rec ? (rec.ingredients || []).filter(x => x.item).map(x => x.item) : [];
-      } else {
-        ing = ingredientsFor(rule.items, recipes);
-      }
+      const rec = recipeForRule(rule, recipes);
+      const ing = rec ? (rec.ingredients || []).filter(x => x.item).map(x => x.item) : [];
       for (const item of ing) {
         const dep = producer[item];
         if (dep && dep !== rule.id && !deps.includes(dep)) deps.push(dep);
@@ -131,37 +158,19 @@ function producerIndex(uiMap) {
   return byItem;
 }
 
-function chooseRuleRecipe(item, recipes, producers) {
-  const candidates = (recipes || []).filter(r => r.output === item);
-  if (!candidates.length) return { recipe: null, producer: (producers.get(item) || [])[0] || null };
-  for (const recipe of candidates) {
-    const producer = (producers.get(item) || [])
-      .find(p => p.meta &&
-        String(p.meta.skill || '').toLowerCase() === String(recipe.skill || '').toLowerCase());
-    if (producer) return { recipe, producer };
-  }
-  return { recipe: candidates[0], producer: null };
-}
-
 /**
  * Expand explicitly declared "consumed" supply rules into the complete
- * dependency graph using the official recipe table. Missing intermediate
- * items are synthesized automatically and bound to a calibrated producer
- * action when one exists. Explicit rules always win, so tuned thresholds can
- * be supplied without duplicating the graph logic.
+ * dependency graph using ONLY the official recipe table. UI calibration /
+ * sampling is deliberately not an input: it is an execution-layer overlay
+ * that can be backfilled later and must never change nodes, recipe choice,
+ * thresholds or edges. Missing intermediate items are synthesized
+ * automatically. Explicit rules always win, so tuned thresholds can be
+ * supplied without duplicating the graph logic.
  *
- * A synthesized rule without a calibrated producer stays in the graph with
- * `missing_producer: true`; if its stock is enough it is harmless, and if it
- * is short the planner reports exactly which item has no executable route.
+ * A node without a calibrated producer stays in the graph unchanged; binding
+ * happens afterwards in bindSupplyProducers() and only records UI status.
  */
-function expandSupplyRules(baseRules, recipes, uiMap) {
-  const producers = producerIndex(uiMap);
-  const byOutput = new Map();
-  for (const rec of recipes || []) {
-    const list = byOutput.get(rec.output) || [];
-    list.push(rec);
-    byOutput.set(rec.output, list);
-  }
+function expandRecipeGraph(baseRules, recipes) {
   const out = (baseRules || []).map(r => ({
     ...r,
     items: resolveSupplyItems(r),
@@ -178,33 +187,11 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
     const rule = queue.shift();
     if (seen.has(rule.id) || rule.kind === 'food') continue;
     seen.add(rule.id);
-    let chosen = { item: null, recipe: null, producer: null };
-    for (const item of rule.items || []) {
-      const select = chooseRuleRecipe(item, byOutput.get(item) || [], producers);
-      if (select.recipe || select.producer) {
-        chosen = { item, ...select };
-        break;
-      }
-    }
-    // A rule can be a direct consumable with no recipe in the calculator
-    // tables (for example a raw fish). Its calibrated producer is still bound
-    // here so calling code never needs to restate playbook/action matches.
-    if (chosen.producer && !rule.playbook) {
-      rule.playbook = chosen.producer.playbook;
-      rule.action_match = (chosen.producer.entry.match || [chosen.item]).slice();
-      if (!rule.entity_match) rule.entity_match = [];
-      if (!rule.stop_playbook && chosen.producer.meta && chosen.producer.meta.stop) {
-        rule.stop_playbook = chosen.producer.playbook;
-      }
-      rule.stop_when_met = 'stop_when_met' in rule ? rule.stop_when_met : true;
-    }
-    if (!chosen.producer && !rule.playbook && rule.kind !== 'food' && !rule.auto) {
-      rule.missing_producer = true;
-    }
-    if (!chosen.recipe) continue;
-    rule.recipe_skill = chosen.recipe.skill;
-    rule.recipe_id = chosen.recipe.id;
-    for (const ing of chosen.recipe.ingredients || []) {
+    const chosenRecipe = recipeForRule(rule, recipes);
+    if (!chosenRecipe) continue;
+    rule.recipe_skill = chosenRecipe.skill;
+    rule.recipe_id = chosenRecipe.id;
+    for (const ing of chosenRecipe.ingredients || []) {
       if (!ing || !ing.item) continue;
       const requiredMin = Math.max(1, Math.trunc(Number(rule.min) || 1),
         Math.trunc(Number(ing.quantity) || 1));
@@ -215,8 +202,7 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
         }
         continue;
       }
-      const select = chooseRuleRecipe(ing.item, byOutput.get(ing.item) || [], producers);
-      const producer = select.producer;
+      const depRecipe = chooseRecipe(ing.item, recipes);
       let id = snakeId(ing.item);
       if (!id) id = `auto_${out.length}`;
       if (byId.has(id)) {
@@ -230,20 +216,12 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
         items: [ing.item],
         min: requiredMin,
         kind: 'item',
-        playbook: producer ? producer.playbook : null,
-        action_match: producer ? ((producer.entry.match || [ing.item]).slice()) : [],
-        // Match auto producers by their concrete action name only. Using the
-        // parent playbook's entity_match would make every Smithing/Fletching
-        // auto rule match every action in that skill.
         entity_match: [],
-        stop_playbook: producer && producer.meta && producer.meta.stop ? producer.playbook : null,
         stop_when_met: true,
         auto: true,
-        ...(select.recipe ? { recipe_skill: select.recipe.skill, recipe_id: select.recipe.id } : {}),
-        ...(producer ? {} : { missing_producer: true }),
-        note: producer
-          ? `由官网配方自动推导：${ing.item} → ${producer.playbook}`
-          : `由官网配方自动推导：${ing.item} 尚无已校准生产动作`,
+        ...(depRecipe ? { recipe_skill: depRecipe.skill, recipe_id: depRecipe.id } : {}),
+        note: `由官网配方自动推导：${ing.item}` +
+          (depRecipe ? ` ← ${depRecipe.skill}/${depRecipe.id}` : '（无官方配方，视为原料叶子）'),
       };
       out.push(dep);
       byId.set(dep.id, dep);
@@ -254,7 +232,62 @@ function expandSupplyRules(baseRules, recipes, uiMap) {
   return out;
 }
 
+/**
+ * Attach calibrated UI producers to an already-expanded graph. This is an
+ * execution overlay only: it may bind playbook/action_match/stop_playbook and
+ * mark `ui_uncalibrated` when no calibrated action exists yet. It never adds,
+ * removes, reorders or re-recipes dependency nodes/edges.
+ */
+function bindSupplyProducers(rules, recipes, uiMap) {
+  const producers = producerIndex(uiMap);
+  for (const rule of rules || []) {
+    if (!rule || rule.kind === 'food') continue;
+    delete rule.ui_uncalibrated;
+    delete rule.missing_producer;
+    if (rule.playbook) continue;
+    const recipe = rule.recipe_id && rule.recipe_skill
+      ? (recipes || []).find(r => r.id === rule.recipe_id && r.skill === rule.recipe_skill &&
+          (rule.items || []).includes(r.output))
+      : null;
+    let bound = null;
+    for (const item of rule.items || []) {
+      const candidates = producers.get(item) || [];
+      if (!candidates.length) continue;
+      // Match the calibrated action skill to the official recipe skill. A
+      // calibrated action that makes a different item/skill must not silently
+      // replace the official recipe chosen above.
+      const match = recipe
+        ? candidates.find(p => String((p.meta || {}).skill || '').toLowerCase() ===
+            String(recipe.skill || '').toLowerCase())
+        : candidates[0];
+      if (match) { bound = { item, ...match }; break; }
+    }
+    if (!bound) {
+      rule.ui_uncalibrated = true;
+      continue;
+    }
+    rule.playbook = bound.playbook;
+    rule.action_match = (bound.entry.match || [bound.item]).slice();
+    if (!rule.entity_match) rule.entity_match = [];
+    if (!rule.stop_playbook && bound.meta && bound.meta.stop) {
+      rule.stop_playbook = bound.playbook;
+    }
+    rule.stop_when_met = 'stop_when_met' in rule ? rule.stop_when_met : true;
+  }
+  return rules;
+}
+
+/**
+ * Compatibility entry point used by the planner: official-recipe structural
+ * expansion, followed by the optional UI producer overlay.
+ */
+function expandSupplyRules(baseRules, recipes, uiMap) {
+  const rules = expandRecipeGraph(baseRules, recipes);
+  return bindSupplyProducers(rules, recipes, uiMap);
+}
+
 module.exports = {
   RECIPES_PATH, loadRecipes, indexByOutput, ingredientsFor, deriveSupplyNeeds,
-  snakeId, recipeForAction, resolveSupplyItems, expandSupplyRules,
+  snakeId, recipeForAction, resolveSupplyItems, chooseRecipe, recipeForRule,
+  expandRecipeGraph, bindSupplyProducers, expandSupplyRules,
 };

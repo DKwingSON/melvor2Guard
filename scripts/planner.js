@@ -789,7 +789,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       combat_min: Math.trunc(Number(r.combat_min || 0)),
       auto: Boolean(r.auto),
       derived: Boolean(r.derived),
-      missing_producer: Boolean(r.missing_producer),
+      ui_uncalibrated: Boolean(r.ui_uncalibrated),
       recipe_id: r.recipe_id || null,
       recipe_skill: r.recipe_skill || null,
       note: r.note ?? '',
@@ -837,9 +837,9 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (r.search_text) item.search_text = r.search_text;
       if (r.food_candidates) item.food_candidates = r.food_candidates;
     }
-    if (r.auto || r.missing_producer) {
+    if (r.auto || r.ui_uncalibrated) {
       item.auto = Boolean(r.auto);
-      if (r.missing_producer) item.missing_producer = true;
+      if (r.ui_uncalibrated) item.ui_uncalibrated = true;
     }
     if (r.derived) item.derived = true;
     res.supplies.push(item);
@@ -1670,6 +1670,7 @@ module.exports = {
   fallbackNode, resolveGoal, supplyLabel, describeFallback, goalView,
   activeSkillTarget, activeInjectTarget, parseThenSpecs, buildFallback,
   matchesAction, completedTrainHit, stockOf, evalFoodRule, decide,
+  selectedTrainingAction, trainingInputRules,
   _skillOf: skillOf,
 };
 
