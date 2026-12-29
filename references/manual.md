@@ -11,7 +11,8 @@
 ### 查询进度
 
 - 用户问“现在在干嘛 / 进度多少 / 目标到哪了”时，先运行 `node scripts/runner.js status`（机器可读加 `--json`），用真实输出回答：当前动作（entity / action）、当前阶段（主练 / 保底 / 旧目标）、目标等级与 XP 进度、已完成阶段、技能总等级进度、判定与补给水位。不要靠猜，也不要只读可能过期的摘要。
-- `target_progress`（`goal.percent`）是当前练级节点从设置目标时的 XP 快照到目标等级所需 XP 的进度；`save_progress` 是技能总等级 / (技能数×99)，只对应官方六项完成度的 Skills 项，**不是**六项总完成度。用户要完整六项总完成度时，先说明当前未解析，不要编造。
+- `target_progress`（`goal.percent`）是当前练级节点从设置目标时的 XP 快照到目标等级所需 XP 的进度；`save_progress` 是技能总等级 / (技能数×99)，只对应官方六项完成度的 Skills 项，**不是**六项总完成度。
+- 用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时，运行 `node scripts/global_report.js render`（机器读取用 `context`），按 [report-template-global.md](report-template-global.md) 只输出全体 25 项技能等级与官方六项完成度。该模板是按需的独立汇报，**不写入** `.runtime/hourly_reports.jsonl`，也不用于每 30 分钟定时任务或普通“汇报当前状态”（后者仍用 `melvor-report` 的五字段模板）。六项完成度由存档 + `scripts/game_data/completion.json` 计算；可能无法解析的精通公会条件会在正文中注明。
 
 ### 查询某个训练目标“现在什么最有效率”
 
@@ -59,7 +60,7 @@
 - `playbook` 保底（如 `{"type":"playbook","playbook":"cutting","item":"NormalLog"}`）：空闲或接管时解析技能 playbook 的指定动作模板；存档动作命中该模板的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
 - `supply` 保底（如 `{"type":"supply","skill":"Ranged","rule":"arrows"}`）：只关注所选规则及其官网配方依赖；缺则沿现有补料链补齐；选中规则达标时 `maintenance_ok`（待命），不会 `blocked`。
 - 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；技能目标达标却缺保底会 `blocked/fallback_config`。
-- 进度：`status`/摘要会显示当前阶段的等级/XP 进度或击杀数 `progress/count`、制作数 `progress/count`、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。
+- 进度：`status`/摘要会显示当前阶段的等级/XP 进度或击杀数 `progress/count`、制作数 `progress/count`、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。按需的全局状态汇报（全体技能等级 + 官方六项完成度）使用 `node scripts/global_report.js render`，不属于定时五字段汇报。
 
 判定表（实现在 `scripts/planner.js`）：
 
@@ -146,6 +147,7 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有�
 | 只读预演一次判定 | `node scripts/runner.js tick --dry-run` |
 | 手动真实执行一次 | `node scripts/runner.js tick` |
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
+| 按需全局状态（全体技能等级 + 官方六项完成度，只读） | `node scripts/global_report.js render`（机器读取用 `context`） |
 | 某技能当前最有效率 + 下一个进阶阈值（只读） | `node scripts/advisor.mjs <Skill> --json` |
 | 单独测试一个 playbook | `node scripts/runner.js play fletching --item CopperArrows [--dry-run]`（另有 `play ranged --equip` / `play ranged --stop` / `play cutting --item MapleLog`） |
 | 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot .runtime/shot.png`（或 `winio.js shot`） |

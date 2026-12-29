@@ -1,6 +1,6 @@
 ---
 name: melvor-report
-description: 执行 Melvor Idle 2 的定时Agent汇报（DSH 原生定时，检查并保存固定五字段汇报，含必选“修复 Commit”段，没有修复提交时填“无”）。用于每 30 分钟的定时Agent汇报，或用户明确要求“汇报/报告当前状态、保存汇报/写一份汇报记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 .runtime/hourly_reports.jsonl。正常时只读；仅在用户已授权条件下可用 node scripts/scheduler.js start 恢复被停止的值守；发现其他异常时用 melvor-troubleshoot skill 排障，确认为系统设计问题时在本地 main 工作区修复、运行 node tests/test_planner.js 并本地提交 Commit（不推送、不创建 MR）。仅需即时查询进度、不保存记录时用 melvor-status。
+description: 执行 Melvor Idle 2 的定时Agent汇报（DSH 原生定时，检查并保存固定五字段汇报，含必选“修复 Commit”段，没有修复提交时填“无”）。用于每 30 分钟的定时Agent汇报，或用户明确要求“汇报/报告当前状态、保存汇报/写一份汇报记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 .runtime/hourly_reports.jsonl。若用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语，改用按需全局模板（scripts/global_report.js render，不写入五字段记录）。正常时只读；仅在用户已授权条件下可用 node scripts/scheduler.js start 恢复被停止的值守；发现其他异常时用 melvor-troubleshoot skill 排障，确认为系统设计问题时在本地 main 工作区修复、运行 node tests/test_planner.js 并本地提交 Commit（不推送、不创建 MR）。仅需即时查询进度、不保存记录时用 melvor-status。
 ---
 
 # 定时Agent汇报与异常自修复
@@ -24,6 +24,8 @@ node scripts/hourly_report.js save --summary "<汇报正文>"
 ```
 
 7. 保存后确认命令输出。最终回复只输出与已保存内容完全一致的五字段汇报正文（含“修复 Commit”段）；不要输出任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。不要省略保存步骤。
+
+**独立按需的“全局状态”模板**：如果用户明确说“看全局状态”“看全体技能等级”“看游戏完成度”或类似话语，这不是五字段定时汇报。运行 `node scripts/global_report.js render`，最终只输出它的正文（模板见 [report-template-global.md](../../../references/report-template-global.md)）；不要套用五字段、不要保存到 `.runtime/hourly_reports.jsonl`、也不要用于每 30 分钟的定时任务。普通“汇报 / 报告当前状态”和定时任务始终仍按上面的五字段流程执行。
 
 记录位置为 `.runtime/hourly_reports.jsonl`（随 `.runtime/` 被 gitignore）。流程说明见 [references/hourly-report.md](../../../references/hourly-report.md)。实际 DSH 任务的提示词与摘要流程副本见 [references/dsh-scheduled-task.md](../../../references/dsh-scheduled-task.md)。
 

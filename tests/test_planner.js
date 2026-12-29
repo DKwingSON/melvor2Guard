@@ -22,6 +22,7 @@ const core = require(path.join(ROOT, 'scripts', 'core'));
 const skillPlaybooks = require(path.join(ROOT, 'scripts', 'skill_playbook_driver'));
 const thievingPolicy = require(path.join(ROOT, 'scripts', 'thieving_policy'));
 const uiTemplates = require(path.join(ROOT, 'scripts', 'ui_templates'));
+const completionTests = require(path.join(ROOT, 'tests', 'test_completion'));
 
 const GOALS = { target: 'Ranged', interrupt_unrelated: true };
 const PLANS = planner.loadPlans();
@@ -3367,7 +3368,12 @@ function test_set_goals_cli_kill_and_produce() {
   }
 }
 
+function test_global_completion_report() {
+  completionTests.run();
+}
+
 const TESTS = {
+  test_global_completion_report,
   test_monster_kill_statistic_parser,
   test_resolve_monster_and_ui_label,
   test_kill_goal_specs_and_progress,

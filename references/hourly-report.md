@@ -13,6 +13,12 @@ Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使�
 
 状态查询与定时Agent汇报共用 [report-template.md](report-template.md)：正文固定包含五个字段（含必选的“修复 Commit”段），不增删、不写额外说明；当前动作用日常语言，历史动作取上次汇报至今并归并，每条一行且不超过 50 字。“修复 Commit”段在本轮自动修复并本地提交到 `main` 时写明 Commit 短哈希与提交说明，并注明本地 `main`、未推送；没有发现可疑问题或本轮没有提交时保留该段标题、内容填“无”。定时任务的最终回复只输出这份五字段正文，不添加任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结，并与保存到 `.runtime/hourly_reports.jsonl` 的正文一致。
 
+## 按需的“全局状态”汇报（不属于定时流程）
+
+- 与上面的定时五字段汇报完全独立，**仅当用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时使用**；普通“汇报 / 报告当前状态”和每 30 分钟定时任务仍只用上面的五字段模板。
+- 运行 `node scripts/global_report.js render`（机器读取用 `node scripts/global_report.js context`），按 [report-template-global.md](report-template-global.md) 只输出全体 25 项技能等级与官方六项完成度。不套用五字段、不写入 `.runtime/hourly_reports.jsonl`，也不改变定时任务的汇报节奏。
+- 完成度数据来自存档和 `scripts/game_data/completion.json`；该元数据由已安装游戏的 `MelvorBase.json` 生成，游戏更新后运行 `node scripts/sync_completion_data.js --game "<Melvor Idle 2 安装目录>"` 重新生成。精通公会无法从存档解析的条件会在正文中如实注明。
+
 ## 辅助命令（仓库根）
 
 ```powershell

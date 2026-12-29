@@ -87,6 +87,8 @@
 
 ## 进度口径
 
-- 游戏官方 Completion 为六项等权平均（各约 16.67%）：Skills（25 项技能、每项上限 99，共 2475 总等级）、Items、Mastery Guild、Pets、Bestiary、Quests（官网 meta：`levelCap:99`）。当前 `core` 只解析技能/银行/装备/食物，`save_progress` 只计算 Skills 项（total_level / 2475），**不是**官方六项总完成度；不要把它当六项总完成度汇报。
+- 游戏官方 Completion 为六项等权平均（各约 16.67%）：Skills（25 项技能、每项上限 99，共 2475 总等级）、Items、Mastery Guild、Pets、Bestiary、Quests（官网 meta：`levelCap:99`）。`status` 里的 `save_progress` 只计算 Skills 项（total_level / 2475），**不是**官方六项总完成度；不要把它当六项总完成度汇报。
+- 按需的“全局状态”汇报（`node scripts/global_report.js render`，仅用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”等时使用）从存档组件计算完整六项：存档里的 `Bank.Statistics.BankItemFound`、`Combat.Statistics.CombatEnemyKilled`、各技能的 `Pets` / `MasteryGuild`、`Quests.Quests` 状态（3=完成）以及 25 项 `Experience`；总完成度为六项百分比等权平均。分母与忽略项来自已安装游戏的 `MelvorBase.json` 生成物 `scripts/game_data/completion.json`（`node scripts/sync_completion_data.js --game "<安装目录>"`；`IgnoreCompletion` 的物品/怪物/任务不计）。
+- 当前存档解析限制：精通公会条件中的狩猎日志类条件（`HuntingMaxLevelAnimals` / `HuntingUniqueRareSpeciesFound` / `HuntingUniqueCollectablesFound`）无法从存档判定，按未完成计并由全局汇报正文注明（当前存档为 15 项），因此实际完成度可能略高。`scripts/completion.js` 对该类未知条件返回 `null` 并计数为 `undecoded_tasks`，不得静默当作已完成。
 - 目标进度 `target_progress`（`goal.percent`）= 当前练级节点从设置目标时的 `start_xp` 快照到 `XP_TABLE[target_level]` 的 XP 比例；100% 即达标并进入保底/下一阶段。
 - 旧目标没有 `target_level`：按旧逻辑无限训练，进度百分比为空。
