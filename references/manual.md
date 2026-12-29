@@ -77,7 +77,7 @@
 
 > 正常运行时**不会出现 `blocked`**：所有缺料都有官网配方派生的补料链可走（`tests/test_planner.js` 有全量断言）。`blocked` 仅剩异常兜底：`no_plan`（该技能没写方案）、`train_manual`（训练未校准）、`food_config`/`no_food_route`（食物需要补货但未配置补料路线，属配置错误）。重复失败不再暂停自动操作，仍每轮重试并保留失败记录。
 
-补给规则按该目标 `supplies[]` 求值；**依赖链不在 `plans.json` 里逐项手写**：`plans.json` 只声明直接消耗种子和可选阈值覆盖，planner 调用 `recipe_data.expandSupplyRules()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 抓取）递归生成缺失中间节点，并自动绑定 `ui_map` 中 `item` 匹配的已校准生产 playbook/action_match/stop_playbook；随后 `deriveSupplyNeeds()` 连边、`ensure()` 递归补料。自动节点带 `auto:true`，只在显式种子缺货时按需拉取，不独立常驻维护；找不到已校准生产动作的自动节点带 `missing_producer:true`，只有它真的缺货才报出阻塞原因。食物规则用 `selection:"auto"` 根据等级、已校准动作与库存动态选目标，官方 Cooking 配方同时用于推导其生料（`raw`）。当前 Ranged 在 `plans.json` 只保留 `food`、`arrows`、`bow` 三个种子，自动展开结果：
+补给规则按该目标 `supplies[]` 求值；**依赖链不在 `plans.json` 里逐项手写**：`plans.json` 只声明直接消耗种子和可选阈值覆盖，planner 调用 `recipe_data.expandRecipeGraph()` 从官网配方（`scripts/game_data/recipes.json`，由 `sync_game_data.js` 抓取）递归生成缺失中间节点；节点、配方选择与边只由官网数据决定，不读取 `ui_map`。展开后 `bindSupplyProducers()` 再把 `ui_map` 中 `item` 匹配的已校准动作作为执行层叠加绑定 playbook/action_match/stop_playbook，随后 `deriveSupplyNeeds()` 连边、`ensure()` 递归补料。自动节点带 `auto:true`，只在显式种子缺货时按需拉取，不独立常驻维护；尚无已校准生产动作的节点只带 `ui_uncalibrated:true`（采样可后补，不改变依赖结构），只有它真的缺货且没有可执行路线时才报出阻塞原因。食物规则用 `selection:"auto"` 根据等级、已校准动作与库存动态选目标，官方 Cooking 配方同时用于推导其生料（`raw`）。当前 Ranged 在 `plans.json` 只保留 `food`、`arrows`、`bow` 三个种子，自动展开结果：
 
 ```
 food(动态最优食物≥150 且对应生料≥40；当前算出 MoonlightMinnow；缺→烹饪/钓鱼)
@@ -86,13 +86,15 @@ arrows(CopperArrows≥300，含箭袋)            原料: 4 CopperArrowtips + 4 
 └─ headless_arrows(auto)                    原料: arrow_shaft(auto) + feathers(auto)
    ├─ arrow_shaft(auto)                     原料: normal_log(auto) → cutting:NormalLog
    └─ feathers(auto)                        → ranged:Feathers（打巨型鸡）
-bow(weapon:Bow 官方全部弓 ≥1，含装备)         首把已校准生产者的配方 → normal_log(auto) + bowstring(auto) → flax(auto，缺生产动作)
+bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有配方的弓 → normal_log(auto) + bowstring(auto) → flax(auto，UI 未校准可后补)
 ```
 自动节点阈值默认取 `max(父规则 min, 该原料单次用量)`，手工种子/覆盖规则优先。每条规则求值：`have >= min`（`include_equipment:true` 时加上已装备/箭袋堆叠）；未达标即沿官网配方依赖找第一个缺口执行对应 playbook；采完/造够后下一次 tick 自动停止并转入下一步。实测：`fletching:CopperArrows` 约 1.3 支/秒；打巨型鸡 20 秒 +113 羽毛 / 4 箭。注意：战斗模块里 500 条带 `costItems`/`provides` 的 JSON 是**商店商品表**（带 `costCurrencies`/`buyLimit`，如铜箭只花金币、没有物品输入），不是制作配方；真正的制作配方来自各技能计算器页。
 
-`bow` 规则不再在 [data/plans.json](data/plans.json) 里列弓名：`items_from:"weapon:Bow"` 由 `weapon_types.idsOfType()` 从官网战斗物品数据解析全部 `weapon.type=Bow`（当前 20 种），`expandSupplyRules()` 再为首个存在已校准生产者的弓自动绑定 `fletching` 与动作关键词。新增官方弓会自动进入库存判定；若当前没有弓且第一把可造弓的配方链存在，自动沿该链补弓。
+`bow` 规则不再在 [data/plans.json](data/plans.json) 里列弓名：`items_from:"weapon:Bow"` 由 `weapon_types.idsOfType()` 从官网战斗物品数据解析全部 `weapon.type=Bow`（当前 20 种）；`expandRecipeGraph()` 按官网数据为首个有配方的弓确定依赖结构，`expandSupplyRules()` 再叠加已校准动作绑定（首个存在已校准生产者的弓自动绑定 `fletching` 与动作关键词）。新增官方弓会自动进入库存判定；若当前没有弓且第一把可造弓的配方链存在，自动沿该链补弓。
 
-**训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting、Herblore、Hunting、Beastcrafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。Herblore/Hunting 官方缺 `action_ms`，暂以每次动作 XP 排序；只有 Fishing（饵料约束）与 Agility（无官方动作表）保留固定训练动作。当前等级没有已校准动作时返回 `blocked/train_unavailable`，不会反复抛异常。缺少已校准生产者会标记 `missing_producer` 并在真正缺货时明确报出。
+**训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting、Herblore、Hunting、Beastcrafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。Herblore/Hunting 官方缺 `action_ms`，暂以每次动作 XP 排序；只有 Fishing（饵料约束）与 Agility（无官方动作表）保留固定训练动作。当前等级没有已校准动作时返回 `blocked/train_unavailable`，不会反复抛异常。缺少已校准生产者只标记 `ui_uncalibrated`（执行层，采样可后补），依赖结构仍按官网配方完整展开；真正缺货且无可执行路线时明确报出。
+
+**依赖图可视化（只读）**：`node scripts/visualize_deps.js [Skill]`（或 `npm run deps`）复用 planner 的种子、官网配方展开与连边逻辑，输出 `.runtime/dependency_graph.html`（按技能切换标签页、悬停高亮上下游、点击节点看详情）和 PNG 预览（默认当前目标，否则 `Ranged`；可用 `--png-skill <Skill>` 指定）。图中虚线节点表示尚未采样到已校准生产动作（`ui_uncalibrated`），依赖结构本身仍完整；把校准补进 `ui_map` 后重新生成即可。
 
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
