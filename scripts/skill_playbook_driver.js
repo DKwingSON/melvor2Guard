@@ -230,24 +230,20 @@ function resolveCombat(uiMap, name, meta, request, st) {
   }
   const gameDataDriver = require('./game_data_driver');
   const recommendSkill = meta.recommend_skill || 'Ranged';
-  let out = recommendSkill === 'Ranged' ? (uiMap.rangedRecommendation || null) : null;
+  let out = (uiMap.combatRecommendations || {})[recommendSkill] || null;
+  if (!out && recommendSkill === 'Ranged') out = uiMap.rangedRecommendation || null;
   if (!out) {
     try {
-      out = require('./recommend_monster').recommend(recommendSkill, st, false, {
-        area_categories: meta.area_categories || ['Combat Areas'],
-        area_ids: meta.area_ids || ['GolbinForest', 'CorruptedFarmlands'],
-      });
+      // Evaluate every unlocked combat area. The old area_ids whitelist
+      // silently restricted melee training to two early zones and made the
+      // displayed "optimal" monster incorrect.
+      out = require('./recommend_monster').recommend(recommendSkill, st, false, {});
     } catch (e) {
       throw new Error(`${recommendSkill} 推荐计算失败：${e.message || e}`);
     }
   }
-  if (out && out.best && out.best.area_category &&
-      !(meta.area_categories || ['Combat Areas']).includes(out.best.area_category)) {
-    throw new Error(`${recommendSkill} 推荐区域 ${out.best.area_name}（${out.best.area_category}）` +
-      '不在当前已校准的区域类别内');
-  }
   if (!out || !out.best) throw new Error(`官方模拟没有给出可用的 ${recommendSkill} 训练目标`);
-  const pb = gameDataDriver.buildTrainPlaybook(out.best, meta);
+  const pb = gameDataDriver.buildTrainPlaybook(out.best, meta, uiMap.combat_selector, out.stance);
   if (meta.skill && meta.skill !== 'Ranged') {
     pb.label = pb.label.replace(/^远程/, meta.label || meta.skill);
     pb.source = { ...(pb.source || {}), skill: meta.skill };

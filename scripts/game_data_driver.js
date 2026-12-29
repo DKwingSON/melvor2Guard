@@ -18,64 +18,95 @@ const ROOT = path.dirname(HERE);
 const STATE = path.join(ROOT, '.runtime');
 const PLANS = path.join(ROOT, 'data', 'plans.json');
 const SKILL_ACTIONS = path.join(HERE, 'game_data', 'skill_actions.json');
-
-// Combat selector layout constants (measured UI geometry, not a monster table):
-// area list: first area y=372, row step 43; monster list: first row y=328 (top),
-// row step 208, 6 wheel notches shift ~374px (62.333px/notch), fight button x=1701.
-const LAYOUT = {
-  area_first_y: 372, area_step: 43,
-  monster_first_y: 328, monster_step: 208,
-  wheel_notches: 6, wheel_shift: 374.0, fight_x: 1701,
-  // Center of the first category tab ("战斗区域") in the area selector.
-  // The gap to the next tab starts at x≈909, so the old x=915 missed it.
-  area_category_xy: [850, 148],
-};
+const COMBAT_UI_ZH = path.join(ROOT, 'data', 'combat_ui_zh.json');
 
 function officialTables() {
   return recommendMonster.officialTables();
 }
 
-/**
- * Combat areas that actually contain monsters, in official data order —
- * matches the in-game combat area selector order.
- */
-function areaPositions() {
-  const [manifest] = officialTables();
-  const src = fs.readFileSync(path.join(HERE, 'game_data', manifest.combat_module), 'utf8');
-  const blocks = [];
-  for (const m of src.matchAll(/JSON\.parse\(`(\[.*?\])`\)/gs)) blocks.push(JSON.parse(m[1]));
-  const areas = blocks.find(b => b.length && b[0].enemies !== undefined);
-  const combat = areas.filter(a => a.type === 'CombatArea' && (a.enemies || []).length);
-  const pos = {};
-  combat.forEach((a, i) => { pos[a.id] = i; });
-  return [pos, combat];
+let combatUiCache = null;
+
+/** Chinese UI labels used only to locate area/monster cards by OCR. */
+function combatUiLabels() {
+  if (!combatUiCache) combatUiCache = JSON.parse(fs.readFileSync(COMBAT_UI_ZH, 'utf8'));
+  return combatUiCache;
 }
 
-function buildTrainPlaybook(best, base = null) {
-  const [pos] = areaPositions();
-  const areaY = LAYOUT.area_first_y + (pos[best.area_id] ?? 0) * LAYOUT.area_step;
-  const idx = Math.trunc(Number(best.area_index));
-  const scroll = idx <= 1 ? 0 : LAYOUT.wheel_notches;
-  const monsterY = Math.round(LAYOUT.monster_first_y + LAYOUT.monster_step * idx -
-    (LAYOUT.wheel_shift / LAYOUT.wheel_notches) * scroll);
-  const steps = [
-    { op: 'click', xy: [45, 244], wait: 1.0 }, // sidebar: Ranged
-  ];
-  for (let i = 0; i < 5; i++) steps.push({ op: 'click', xy: [795, 988], wait: 0.15 });
-  steps.push(
-    { op: 'click', xy: [795, 988], wait: 0.4 }, // eat to full HP
-    { op: 'click', xy: [1160, 995], wait: 1.2 }, // "No Area Selected"
-    { op: 'click', xy: [...LAYOUT.area_category_xy], wait: 0.8 }, // Combat Areas tab
-    { op: 'move', xy: [420, 600], wait: 0.1 },
-    { op: 'wheel', xy: [420, 600], notches: 20, gap: 0.04, wait: 0.35 }, // area list to top
-    { op: 'click', xy: [480, areaY], wait: 0.8 }, // target area
-    { op: 'move', xy: [1400, 500], wait: 0.15 },
-    { op: 'wheel', xy: [1400, 500], notches: 20, gap: 0.04, wait: 0.4 },
-  );
-  if (scroll) {
-    steps.push({ op: 'wheel', xy: [1400, 500], notches: -scroll, gap: 0.08, wait: 0.5 });
+/**
+ * Build the combat-opening steps from the recommended monster. The area and
+ * monster lists are ordered by the local UI (not by the official data arrays)
+ * and vary in height when locked areas show requirements, so never derive a
+ * row coordinate from an array index. Select the calibrated category tab and
+ * the visible Chinese area/monster labels instead.
+ */
+function buildTrainPlaybook(best, base = null, selector = null, stance = null) {
+  const ui = selector || {};
+  const labels = combatUiLabels();
+  const categoryLabel = labels.categories && labels.categories[best.area_category];
+  const areaLabel = labels.areas && labels.areas[best.area_id];
+  const monsterLabel = labels.monsters && labels.monsters[best.monster_id];
+  if (!categoryLabel) {
+    throw new Error(`战斗区域类别 ${best.area_category} 缺少中文界面标签`);
   }
-  steps.push({ op: 'click', xy: [LAYOUT.fight_x, monsterY], wait: 0.4 });
+  if (!areaLabel) throw new Error(`战斗区域 ${best.area_id} 缺少中文界面标签`);
+  if (!monsterLabel) throw new Error(`怪物 ${best.monster_id} 缺少中文界面标签`);
+  const need = ['category_region', 'area_region', 'monster_region',
+    'area_scroll_xy', 'monster_scroll_xy'];
+  for (const key of need) {
+    if (!Array.isArray(ui[key]) || ui[key].length < 2) {
+      throw new Error(`ui_map.combat_selector 缺少校准项 ${key}`);
+    }
+  }
+  const textScale = ui.text_scale || 3;
+  const scrollNotches = ui.scroll_notches || 6;
+  const maxScrolls = ui.max_scrolls ?? 15;
+  const topRepeats = Math.max(1, Math.trunc(Number(ui.scroll_top_repeats) || 3));
+  const closeXY = Array.isArray(ui.close_xy) ? ui.close_xy.slice(0, 2) : [1808, 148];
+  const eatXY = Array.isArray(ui.eat_xy) ? ui.eat_xy.slice(0, 2) : [795, 988];
+  const areaXY = ui.area_scroll_xy.slice(0, 2);
+  const monsterXY = ui.monster_scroll_xy.slice(0, 2);
+  const fightX = Number.isFinite(Number(ui.fight_x)) ? Number(ui.fight_x) : 1701;
+  const steps = [
+    { op: 'click', xy: (ui.combat_page_xy || [45, 244]).slice(0, 2), wait: 1.0 },
+  ];
+  for (let i = 0; i < 5; i++) steps.push({ op: 'click', xy: eatXY.slice(), wait: 0.15 });
+  steps.push(
+    { op: 'click', xy: eatXY.slice(), wait: 0.4 },
+    { op: 'click', xy: (ui.area_open_xy || [1160, 995]).slice(0, 2), wait: 1.2 },
+    {
+      op: 'ocr_click_any', texts: [categoryLabel],
+      region: ui.category_region.slice(0, 4), scale: ui.category_scale || textScale,
+      contains: true, wait: 0.8,
+    },
+    { op: 'move', xy: areaXY.slice(), wait: 0.1 },
+  );
+  // Do not assume a single wheel event reaches the top: the modal remembers
+  // its previous scroll offset, and locked Slayer cards are much taller.
+  for (let i = 0; i < topRepeats; i++) {
+    steps.push({ op: 'wheel', xy: areaXY.slice(), notches: 20, gap: 0.04, wait: 0.35 });
+  }
+  steps.push(
+    {
+      op: 'ocr_scroll_click', texts: [areaLabel],
+      region: ui.area_region.slice(0, 4), scale: textScale, prefix: true,
+      scroll_xy: areaXY.slice(), scroll_notches: scrollNotches,
+      max_scrolls: maxScrolls, wait: 0.8, fail_close_xy: closeXY.slice(),
+    },
+    { op: 'move', xy: monsterXY.slice(), wait: 0.1 },
+  );
+  for (let i = 0; i < Math.min(topRepeats, 2); i++) {
+    steps.push({ op: 'wheel', xy: monsterXY.slice(), notches: 20, gap: 0.04, wait: 0.4 });
+  }
+  steps.push(
+    {
+      op: 'ocr_scroll_click', texts: [monsterLabel],
+      region: ui.monster_region.slice(0, 4), scale: textScale, prefix: true,
+      scroll_xy: monsterXY.slice(), scroll_notches: scrollNotches,
+      max_scrolls: maxScrolls, click_x: fightX,
+      click_y_offset: ui.fight_y_offset ?? 10,
+      wait: 0.4, fail_close_xy: closeXY.slice(),
+    },
+  );
   const pb = { ...(base || {}) };
   Object.assign(pb, {
     label: `远程·数据驱动自动开战：${best.area_name} → ${best.monster_name} ` +
@@ -86,10 +117,11 @@ function buildTrainPlaybook(best, base = null) {
     source: {
       url: 'https://melvor2.com/zh/', build: officialTables()[0].build,
       monster_id: best.monster_id, area_id: best.area_id,
-      area_index: best.area_index, xp_per_hour: best.xp_per_hour,
+      area_category: best.area_category, area_index: best.area_index,
+      xp_per_hour: best.xp_per_hour,
       kill_time_s: best.kill_time_s, enemy_dps: best.enemy_dps,
       can_idle: best.can_idle, idle_verdict: best.idle_verdict,
-      stance: 'Accurate',
+      stance: stance || 'Accurate',
     },
   });
   return pb;
@@ -182,18 +214,20 @@ function buildEquipPlaybook(selected, base, searchText) {
 }
 
 /**
- * Compute the Ranged recommendation / greedy consumable choice for this tick
- * and write .runtime/recommendation.json. The concrete `ranged` steps are
- * resolved from that recommendation by scripts/skill_playbook_driver.js at
- * execution time; this function no longer replaces a top-level playbook.
+ * Compute the official-data recommendation for the current combat training
+ * target and write .runtime/recommendation.json. The concrete steps (area,
+ * monster, stance and, for Ranged, the greedy ammunition choice) are resolved
+ * from that recommendation by scripts/skill_playbook_driver.js at execution
+ * time; this function never replaces a top-level playbook.
  */
-function injectDynamicTrain(uiMap, st, target = null) {
+function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE) {
   const pbs = (uiMap || {}).playbooks || {};
   if (uiMap) {
     uiMap.consumableChoice = null;
     uiMap.rangedRecommendation = null;
+    uiMap.combatRecommendations = {};
   }
-  const goalsPath = path.join(STATE, 'goals.json');
+  const goalsPath = path.join(stateDir, 'goals.json');
   if (target === null && fs.existsSync(goalsPath)) {
     try {
       target = JSON.parse(fs.readFileSync(goalsPath, 'utf8')).target;
@@ -202,17 +236,19 @@ function injectDynamicTrain(uiMap, st, target = null) {
     }
   }
   target = target || 'Ranged';
-  if (target !== 'Ranged' || !pbs.ranged) return [uiMap, null];
+  const combatMeta = Object.values(pbs).find(pb =>
+    pb && pb.handler === 'combat' && pb._dynamic && pb.skill === target);
+  const supported = target === 'Ranged' || Boolean(combatMeta && combatMeta.recommend_skill === target);
+  if (!supported) return [uiMap, null];
   try {
-    const rangedMeta = pbs.ranged || {};
-    const out = recommendMonster.recommend('Ranged', st, false, {
-      area_categories: ['Combat Areas'],
-      area_ids: rangedMeta.area_ids || ['GolbinForest', 'CorruptedFarmlands'],
-    });
+    // Deliberately no area whitelist/category filter: the official simulator
+    // must compare every unlocked combat area, exactly like melvor-advisor.
+    const out = recommendMonster.recommend(target, st, false, {});
     const best = out.best;
     if (best) {
-      if (out.consumable_choice) out.consumable_choice.target = target;
-      const selected = out.consumable_choice && out.consumable_choice.selected;
+      if (target === 'Ranged' && out.consumable_choice) out.consumable_choice.target = target;
+      const selected = target === 'Ranged' &&
+        out.consumable_choice && out.consumable_choice.selected;
       if (selected) {
         let plans = null;
         try { plans = JSON.parse(fs.readFileSync(PLANS, 'utf8')); } catch (e) { plans = null; }
@@ -233,8 +269,9 @@ function injectDynamicTrain(uiMap, st, target = null) {
         }
       }
       if (uiMap) {
-        uiMap.consumableChoice = out.consumable_choice || null;
-        uiMap.rangedRecommendation = out;
+        if (target === 'Ranged') uiMap.consumableChoice = out.consumable_choice || null;
+        uiMap.combatRecommendations[target] = out;
+        if (target === 'Ranged') uiMap.rangedRecommendation = out;
       }
       const rec = {
         updated: nowStr(), source: out.source, build: out.build, target,
@@ -242,8 +279,8 @@ function injectDynamicTrain(uiMap, st, target = null) {
         ranking: out.ranking.slice(0, 10), evaluated: out.evaluated,
         consumable_choice: out.consumable_choice || null,
       };
-      fs.mkdirSync(STATE, { recursive: true });
-      fs.writeFileSync(path.join(STATE, 'recommendation.json'), JSON.stringify(rec, null, 2), 'utf8');
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(path.join(stateDir, 'recommendation.json'), JSON.stringify(rec, null, 2), 'utf8');
       return [uiMap, rec];
     }
   } catch (e) {
@@ -253,6 +290,6 @@ function injectDynamicTrain(uiMap, st, target = null) {
 }
 
 module.exports = {
-  LAYOUT, officialTables, areaPositions, buildTrainPlaybook, buildEquipPlaybook,
+  officialTables, buildTrainPlaybook, buildEquipPlaybook,
   chineseNameForItem, searchTextForItem, injectDynamicTrain,
 };

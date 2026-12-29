@@ -39,12 +39,19 @@ function parseLines(text) {
   }
 }
 
-function findTextInLines(lines, text) {
+function findTextInLines(lines, text, options = {}) {
   const wanted = normalizeText(text);
   if (!wanted) return null;
   const candidates = [];
   for (const line of lines || []) {
-    if (normalizeText(line && line.text) !== wanted) continue;
+    const got = normalizeText(line && line.text);
+    // Card icons are occasionally OCR'd as leading punctuation (e.g.
+    // "，刺痛之巢"). Strip that decoration for prefix matching, while still
+    // anchoring at the start so "树人" cannot match "橡树人".
+    const prefixText = got.replace(/^[^\p{L}\p{N}]+/u, '');
+    const matched = options.prefix ? prefixText.startsWith(wanted)
+      : (options.contains ? got.includes(wanted) : got === wanted);
+    if (!matched) continue;
     const words = (line.words || []).filter(w => w && Number.isFinite(Number(w.x)) && Number.isFinite(Number(w.y)));
     if (!words.length) continue;
     const minX = Math.min(...words.map(w => Number(w.x)));
@@ -108,7 +115,8 @@ async function main(argv) {
       throw new Error(`OCR 执行失败：${String(res.stderr || res.stdout || '').trim()}`);
     }
     const lines = parseLines(res.stdout);
-    const hit = findTextInLines(lines, text);
+      const hit = findTextInLines(lines, text, { prefix: argv.includes('--prefix'),
+        contains: argv.includes('--contains') });
     if (!hit) {
       const seen = [...new Set(lines.map(l => normalizeText(l.text)).filter(Boolean))].slice(0, 20);
       process.stdout.write(JSON.stringify({ ok: false, error: `OCR 未找到文字：${text}`, seen }));
@@ -130,6 +138,8 @@ function findText(text, region, options = {}) {
     __filename, '--query', String(text), '--region', (region || []).join(','),
     '--scale', String(options.scale || 3),
   ];
+  if (options.prefix) args.push('--prefix');
+  if (options.contains) args.push('--contains');
   const res = spawnSync(process.execPath, args, {
     encoding: 'utf8',
     windowsHide: true,

@@ -1,5 +1,24 @@
 {
   "_comment": "Skill-level playbooks only. One playbook per skill (cutting/mining/fishing/cooking/smithing/fletching/thieving/ranged); concrete UI action templates, stop steps and equip templates live inside each skill entry and are resolved at runtime by scripts/skill_playbook_driver.js from official skill_actions.json + save state. Coordinates verified on 1920x1080 borderless Melvor Idle 2 v0.11.9-alpha.7.",
+  "combat_selector": {
+    "_comment": "Data-driven area/monster selection for every CombatArea. Display names come from data/combat_ui_zh.json; the game sorts area cards by local UI and repeats them with variable-height locked cards, so click OCR labels instead of deriving row y from official array indexes. Category/area/monster cards are scrolled until their visible label is found; failure closes the modal and throws instead of clicking blind.",
+    "category_region": [600, 90, 900, 100],
+    "category_scale": 3,
+    "area_region": [280, 280, 460, 700],
+    "area_scroll_xy": [420, 600],
+    "monster_region": [740, 240, 1150, 780],
+    "monster_scroll_xy": [1400, 500],
+    "scroll_notches": 6,
+    "scroll_top_repeats": 3,
+    "max_scrolls": 15,
+    "text_scale": 3,
+    "fight_x": 1701,
+    "fight_y_offset": 10,
+    "close_xy": [1808, 148],
+    "combat_page_xy": [45, 244],
+    "area_open_xy": [1160, 995],
+    "eat_xy": [795, 988]
+  },
   "food_select": {
     "_comment": "Open the food picker, search by localized food name, select the first result, then close the picker. Coordinates are calibrated per page layout.",
     "combat": {
@@ -3357,7 +3376,7 @@
       "recommend_skill": "Strength",
       "require_weapon_kind": "melee",
       "loadout": "战士",
-      "train_stance_label": "力量姿态（优先劈砍，其次打击）",
+      "train_stance_label": "力量姿态（优先打击，其次劈砍）",
       "stop": {
         "label": "脱战（逃离战斗）",
         "steps": [
@@ -3380,8 +3399,8 @@
         ]
       },
       "train_stance_texts": [
-        "劈砍",
-        "打击"
+        "打击",
+        "劈砍"
       ],
       "train_stance_region": [
         220,

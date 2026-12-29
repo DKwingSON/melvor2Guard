@@ -254,13 +254,18 @@ function recoverDeathModal(dry = false, quiet = false) {
 }
 
 function runStepsDynamic(steps, log = null) {
+  const ocrOptions = (step) => ({
+    scale: step.scale || 3,
+    prefix: Boolean(step.prefix),
+    contains: Boolean(step.contains),
+  });
   for (const step of steps) {
     if (step && step.op === 'ocr_click_any') {
       const texts = Array.isArray(step.texts) ? step.texts : [];
       let hit = null;
       let matched = null;
       for (const text of texts) {
-        const found = uiOcr.findText(text, step.region, { scale: step.scale || 3 });
+        const found = uiOcr.findText(text, step.region, ocrOptions(step));
         if (found && found.ok) {
           hit = found;
           matched = text;
@@ -272,13 +277,56 @@ function runStepsDynamic(steps, log = null) {
       }
       if (log) console.log(`  OCR 定位「${matched}」@ [${hit.x}, ${hit.y}]`);
       winio.runSteps([{ op: 'click', xy: [hit.x, hit.y], wait: step.wait }], log);
+    } else if (step && step.op === 'ocr_scroll_click') {
+      const texts = Array.isArray(step.texts) ? step.texts : [];
+      const scroll = Array.isArray(step.scroll_xy) ? step.scroll_xy : null;
+      if (!scroll) throw new Error('ocr_scroll_click 缺少 scroll_xy');
+      let hit = null;
+      let matched = null;
+      const maxScrolls = Math.max(0, Math.trunc(Number(step.max_scrolls ?? 0) || 0));
+      for (let attempt = 0; attempt <= maxScrolls && !hit; attempt++) {
+        if (attempt > 0) {
+          winio.runSteps([
+            { op: 'move', xy: scroll, wait: 0.05 },
+            {
+              op: 'wheel', xy: scroll,
+              notches: -Math.abs(Number(step.scroll_notches) || 6),
+              gap: 0.08, wait: step.scroll_wait ?? 0.5,
+            },
+          ], log);
+        }
+        for (const text of texts) {
+          const found = uiOcr.findText(text, step.region, ocrOptions(step));
+          if (found && found.ok) {
+            hit = found;
+            matched = text;
+            break;
+          }
+        }
+      }
+      if (!hit) {
+        // Leave the modal closed so the next tick can retry instead of
+        // guessing a target or trapping every later click behind the popup.
+        if (Array.isArray(step.fail_close_xy)) {
+          winio.runSteps([{
+            op: 'click', xy: step.fail_close_xy.slice(0, 2), wait: 0.4,
+          }], log);
+        }
+        throw new Error(`OCR 滚动定位失败（${texts.join(' / ')}）`);
+      }
+      const clickX = Number.isFinite(Number(step.click_x)) ? Number(step.click_x) : hit.x;
+      const clickY = Math.round(hit.y + (Number(step.click_y_offset) || 0));
+      if (log) {
+        console.log(`  OCR 定位「${matched}」@ [${hit.x}, ${hit.y}]，点击 [${clickX}, ${clickY}]`);
+      }
+      winio.runSteps([{ op: 'click', xy: [clickX, clickY], wait: step.wait ?? 0.4 }], log);
     } else if (step && step.op === 'ocr_click') {
-      let hit = uiOcr.findText(step.text, step.region, { scale: step.scale || 3 });
+      let hit = uiOcr.findText(step.text, step.region, ocrOptions(step));
       if ((!hit || !hit.ok) && Array.isArray(step.open_xy)) {
         winio.runSteps([{
           op: 'click', xy: step.open_xy, wait: step.open_wait ?? 0.8,
         }], log);
-        hit = uiOcr.findText(step.text, step.region, { scale: step.scale || 3 });
+        hit = uiOcr.findText(step.text, step.region, ocrOptions(step));
       }
       if (!hit || !hit.ok) {
         throw new Error(`OCR 动态定位失败（${step.text}）：${hit ? hit.error : '未知错误'}`);

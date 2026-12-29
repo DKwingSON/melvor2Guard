@@ -648,23 +648,240 @@ function test_preferred_monster_switch() {
   assert.equal(d.mode, 'busy_ok');
 }
 
-function test_combat_playbook_uses_calibrated_area_category_tab() {
+function test_combat_playbook_uses_ocr_localized_area_and_monster() {
   const driver = require(path.join(ROOT, 'scripts', 'game_data_driver'));
-  const pb = driver.buildTrainPlaybook({
+  const best = {
     area_id: 'CorruptedFarmlands', area_name: 'Corrupted Farmlands',
     monster_id: 'GiantChicken', monster_name: 'Giant Chicken',
     combat_level: 7, xp_per_hour: 4068, area_index: 1,
-  }, UI.playbooks.magic);
-  const clicks = pb.steps.filter(s => s.op === 'click' && Array.isArray(s.xy));
-  const selector = clicks.findIndex(s => s.xy[0] === 1160 && s.xy[1] === 995);
-  assert.ok(selector >= 0, 'combat playbook must open the area selector');
-  const tab = clicks[selector + 1];
-  assert.ok(tab, 'combat playbook must click the Combat Areas category tab');
-  assert.ok(tab.xy[0] >= 800 && tab.xy[0] <= 900 && tab.xy[1] >= 130 && tab.xy[1] <= 165,
-    'category-tab click must stay inside the calibrated first tab, not the gap: ' +
-    JSON.stringify(tab.xy));
-  assert.notDeepEqual(tab.xy, [915, 148],
-    'x=915 lies in the gap between the first and second category tabs');
+    area_category: 'Combat Areas',
+  };
+  let pb = driver.buildTrainPlaybook(best, UI.playbooks.magic, UI.combat_selector, 'Crush');
+  assert.ok(pb.steps.some(s => s.op === 'click' && s.xy[0] === 1160 && s.xy[1] === 995),
+    'combat playbook must open the area selector');
+  let tab = pb.steps.find(s => s.op === 'ocr_click_any');
+  assert.ok(tab, 'category tab must be located by its visible label, not a fixed x');
+  assert.deepEqual(tab.texts, ['战斗区域']);
+  assert.equal(tab.contains, true, 'tab OCR must tolerate decorative prefixes');
+  assert.deepEqual(tab.region, [600, 90, 900, 100]);
+  let searches = pb.steps.filter(s => s.op === 'ocr_scroll_click');
+  assert.equal(searches.length, 2, 'area and monster must both be selected by OCR');
+  assert.ok(pb.steps.slice(0, pb.steps.indexOf(searches[0]))
+    .filter(s => s.op === 'wheel' && s.notches > 0).length >= 3,
+  'the modal remembers its scroll offset; a single wheel event is not enough to reach the top');
+  assert.deepEqual(searches[0].texts, ['腐化农田']);
+  assert.equal(searches[0].prefix, true,
+    'area OCR lines can have an icon prefix, so match their leading label exactly after stripping it');
+  assert.deepEqual(searches[1].texts, ['巨型鸡']);
+  assert.equal(searches[1].prefix, true, 'monster title OCR also contains level/HP suffixes');
+  assert.equal(searches[1].click_x, 1701, 'fight button keeps its calibrated column');
+  assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+    s.xy[0] === 480 && s.xy[1] === 415),
+    'the old fixed area row coordinate must not be used');
+  assert.equal(pb.source.stance, 'Crush', 'source must expose the actual simulated stance');
+
+  pb = driver.buildTrainPlaybook({
+    area_id: 'StingingNest', area_name: 'Stinging Nest',
+    monster_id: 'Bee', monster_name: 'Bee',
+    combat_level: 23, xp_per_hour: 8737, area_index: 0,
+    area_category: 'Slayer Zones',
+  }, UI.playbooks.magic, UI.combat_selector, 'Crush');
+  tab = pb.steps.find(s => s.op === 'ocr_click_any');
+  assert.deepEqual(tab.texts, ['屠杀区域'],
+    'Slayer Zone targets must use their own category tab instead of being excluded');
+  searches = pb.steps.filter(s => s.op === 'ocr_scroll_click');
+  assert.deepEqual(searches[0].texts, ['刺痛之巢']);
+  assert.deepEqual(searches[1].texts, ['蜜蜂']);
+}
+
+function test_combat_ui_localization_covers_all_evaluated_cards() {
+  const manifest = JSON.parse(fs.readFileSync(
+    path.join(ROOT, 'scripts', 'game_data', 'manifest.json'), 'utf8'));
+  const src = fs.readFileSync(
+    path.join(ROOT, 'scripts', 'game_data', manifest.combat_module), 'utf8');
+  const blocks = [...src.matchAll(/JSON\.parse\(`(\[.*?\])`\)/gs)].map(m => JSON.parse(m[1]));
+  const areas = blocks.find(b => b.length && b[0].enemies !== undefined);
+  const monsters = blocks.find(b => b.length && b[0].combatLevel !== undefined);
+  const byId = new Map(monsters.map(m => [m.id, m]));
+  const labels = JSON.parse(fs.readFileSync(
+    path.join(ROOT, 'data', 'combat_ui_zh.json'), 'utf8'));
+  assert.ok(labels.categories && labels.areas && labels.monsters);
+  let checked = 0;
+  for (const area of areas.filter(a => a.type === 'CombatArea' && (a.enemies || []).length)) {
+    assert.ok(labels.categories[area.category],
+      `missing Chinese tab label for category ${area.category}`);
+    assert.ok(labels.areas[area.id], `missing Chinese area label for ${area.id}`);
+    for (const enemy of area.enemies) {
+      const monster = byId.get(enemy.enemy);
+      if (!monster) continue;
+      assert.ok(labels.monsters[monster.id],
+        `missing Chinese monster label for ${monster.id}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= 36, `expected all official combat cards, checked ${checked}`);
+}
+
+function test_strength_recommendation_compares_all_areas() {
+  const recommend = require(path.join(ROOT, 'scripts', 'recommend_monster'));
+  const oldRecommend = recommend.recommend;
+  const ui = JSON.parse(JSON.stringify(UI));
+  const seen = [];
+  const best = {
+    monster_id: 'Treant', monster_name: 'Treant', combat_level: 36, max_hp: 250,
+    area_id: 'MistyThicket', area_name: 'Misty Thicket',
+    area_category: 'Combat Areas', area_index: 0,
+    xp_per_hour: 9885, kill_time_s: 65.47, enemy_dps: 6.86, food_per_hour: 220.68,
+    ammo_per_hour: 0, can_idle: true, idle_verdict: 'safe',
+  };
+  recommend.recommend = (target, state, verbose, options) => {
+    seen.push({ target, options });
+    return {
+      source: 'https://melvor2.com/zh/', build: 'test-build', target,
+      stance: 'Crush', best, ranking: [best], unsafe: [], evaluated: 36,
+    };
+  };
+  try {
+    const st = baseState();
+    st.equipment.Equipment.Weapon = 'Steel2HSword';
+    const pb = skillPlaybooks.resolve(ui, 'strength', { intent: 'train' }, st);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].target, 'Strength');
+    assert.deepEqual(seen[0].options, {},
+      'no area_ids/category whitelist may exclude the real optimum');
+    assert.equal(pb.source.monster_id, 'Treant');
+    assert.equal(pb.source.area_category, 'Combat Areas');
+    assert.equal(pb.source.stance, 'Crush');
+    assert.ok(pb.label.includes('Misty Thicket → Treant'), pb.label);
+    assert.ok(pb.steps.some(s => s.op === 'ocr_click_any' &&
+      s.texts[0] === '打击'), 'Strength must use the optimizer stance first');
+    const searches = pb.steps.filter(s => s.op === 'ocr_scroll_click');
+    assert.deepEqual(searches[0].texts, ['迷雾丛林']);
+    assert.deepEqual(searches[1].texts, ['树人']);
+    assert.equal(searches[1].click_x, 1701);
+    assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
+      s.xy[0] === 480 && s.xy[1] === 501),
+      'Misty Thicket must not be clicked at the old index-derived row');
+  } finally {
+    recommend.recommend = oldRecommend;
+  }
+}
+
+function test_strength_recommendation_is_written_for_preferred_monster_switch() {
+  const driver = require(path.join(ROOT, 'scripts', 'game_data_driver'));
+  const recommend = require(path.join(ROOT, 'scripts', 'recommend_monster'));
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const oldRecommend = recommend.recommend;
+  const oldState = runner.STATE;
+  const ui = JSON.parse(JSON.stringify(UI));
+  const tmp = mkTmp('_strength_recommend_');
+  const seen = [];
+  recommend.recommend = (target, state, verbose, options) => {
+    seen.push({ target, options });
+    return {
+      source: 'https://melvor2.com/zh/', build: 'test-build', target,
+      stance: 'Crush', evaluated: 36,
+      best: {
+        monster_id: 'Bee', monster_name: 'Bee', area_id: 'StingingNest',
+        area_name: 'Stinging Nest', area_category: 'Slayer Zones', xp_per_hour: 8737,
+      },
+      ranking: [],
+    };
+  };
+  try {
+    const result = driver.injectDynamicTrain(ui, baseState(), 'Strength', tmp);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].target, 'Strength');
+    assert.deepEqual(seen[0].options, {});
+    assert.equal(ui.combatRecommendations.Strength.best.monster_id, 'Bee');
+    assert.equal(ui.rangedRecommendation, null);
+    const rec = JSON.parse(fs.readFileSync(path.join(tmp, 'recommendation.json'), 'utf8'));
+    assert.equal(rec.target, 'Strength');
+    assert.equal(rec.best.monster_id, 'Bee');
+    assert.equal(rec.stance, 'Crush');
+    assert.equal(result[1].target, 'Strength');
+    runner.STATE = tmp;
+    const preferred = runner.preferredMonster('Strength');
+    assert.equal(preferred.monster_id, 'Bee',
+      'a Strength tick must actually see its own recommendation for preferred-monster switching');
+    assert.equal(runner.preferredMonster('Ranged'), null,
+      'a Strength recommendation must not be reused as a Ranged recommendation');
+  } finally {
+    recommend.recommend = oldRecommend;
+    runner.STATE = oldState;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function test_recommendation_stance_respects_weapon_type() {
+  const { pathToFileURL } = require('node:url');
+  const cm = await import(pathToFileURL(path.join(ROOT, 'scripts', 'choose_monster.mjs')).href);
+  const stances = [
+    { id: 'Stab', experience: [{ skill: 'Attack', perDamage: 0.4 }] },
+    { id: 'Slash', experience: [{ skill: 'Attack', perDamage: 0.12 },
+      { skill: 'Strength', perDamage: 0.28 }] },
+    { id: 'Crush', experience: [{ skill: 'Strength', perDamage: 0.4 }] },
+    { id: 'Block', experience: [{ skill: 'Defence', perDamage: 0.4 }] },
+    { id: 'Accurate', experience: [{ skill: 'Ranged', perDamage: 0.4 }] },
+    { id: 'LongRange', experience: [{ skill: 'Ranged', perDamage: 0.25 },
+      { skill: 'Defence', perDamage: 0.25 }] },
+  ];
+  const sword2h = { id: 'Sword2H', stances: ['Slash', 'Block', 'Crush'] };
+  const sword = { id: 'Sword', stances: ['Stab', 'Slash', 'Block'] };
+  const bow = { id: 'Bow', stances: ['Accurate', 'LongRange'] };
+  assert.equal(cm.pickStance('Strength', stances, sword2h), 'Crush',
+    '2H sword Strength training must use Crush, not the lower-XP Slash');
+  assert.equal(cm.pickStance('Strength', stances, sword), 'Slash',
+    'a weapon without Crush must fall back to its best supported Strength stance');
+  assert.equal(cm.pickStance('Attack', stances, sword2h), 'Slash',
+    '2H sword cannot use Stab; the simulator must not invent that stance');
+  assert.equal(cm.pickStance('Attack', stances, sword), 'Stab');
+  assert.equal(cm.pickStance('Defence', stances, bow), 'LongRange');
+  assert.throws(() => cm.pickStance('Strength', stances, bow),
+    /has no stance granting Strength XP/);
+}
+
+async function test_combat_simulator_applies_enemy_armour() {
+  const { pathToFileURL } = require('node:url');
+  const cm = await import(pathToFileURL(path.join(ROOT, 'scripts', 'choose_monster.mjs')).href);
+  const input = {
+    target: 'Strength',
+    levels: {
+      Woodcutting: 64, Attack: 37, Strength: 23, Defence: 39, Hitpoints: 40,
+      Slayer: 29, Agility: 41, Astrology: 63, Prayer: 31,
+    },
+    equipment: {
+      Weapon: 'Steel2HSword', Offhand: 'Steel2HSword', Helmet: 'SteelHelmet',
+      Torso: 'IronPlatebody', Legs: 'SteelPlatelegs', Boots: 'SteelBoots',
+      Gloves: 'SteelGloves', Cape: 'HobgolbinChiefCape', Amulet: 'AmuletOfMelee',
+      RingSlot1: 'SilverTopazRing',
+    },
+    bank: { MoonlightMinnow: 400 },
+    food: 'MoonlightMinnow',
+    known_monsters: [],
+  };
+  // No area filter: all unlocked CombatArea cards, including Slayer Zones.
+  const all = cm.evaluateMonsters(input);
+  assert.equal(all.stance, 'Crush', 'the optimizer must use a stance this weapon can select');
+  assert.equal(all.best.monster_id, 'Bee',
+    'after applying enemy Armour, the current best Strength target is Bee');
+  assert.equal(all.best.area_category, 'Slayer Zones',
+    'Slayer Zones must participate instead of the old two-area whitelist');
+  assert.ok(all.best.xp_per_hour > 8000, `unexpected Bee XP/h: ${all.best.xp_per_hour}`);
+
+  // Isolate the upstream Armour bug: unpatched, Treant would outrank Hobgolbin
+  // by a wide margin; with the live-game subtraction it is much worse.
+  const early = cm.evaluateMonsters({
+    ...input, area_ids: ['MistyThicket', 'GolbinForest'],
+  });
+  const treant = early.ranking.find(r => r.monster_id === 'Treant');
+  const hob = early.ranking.find(r => r.monster_id === 'Hobgolbin');
+  assert.ok(treant && hob, 'both test candidates must be in the ranking');
+  assert.equal(early.best.monster_id, 'Hobgolbin');
+  assert.ok(treant.xp_per_hour < 3000,
+    `Treant has 55 Armour and must not be credited with unpatched XP/h: ${treant.xp_per_hour}`);
+  assert.ok(hob.xp_per_hour > treant.xp_per_hour * 2,
+    'zero-Armour Hobgolbin must clearly beat armoured Treant');
 }
 
 function test_magic_food_supply_and_combat_safety() {
@@ -1087,6 +1304,24 @@ function test_loadout_dynamic_templates_and_auto_switch() {
   ], '战士');
   assert.ok(hit && hit.cy === 105,
     'OCR must match by name and choose the dropdown row below the header');
+  const prefixed = uiOcr.findTextInLines([
+    { text: '树 人 36 V 250 一', words: [{ x: 0, y: 0, w: 20, h: 10 }] },
+  ], '树人', { prefix: true });
+  assert.ok(prefixed && prefixed.cy === 5,
+    'monster-card OCR merges level/HP into the title line, so prefix matching is required');
+  assert.equal(uiOcr.findTextInLines([
+    { text: '橡 树 人 46 360 一', words: [{ x: 0, y: 0, w: 20, h: 10 }] },
+  ], '树人', { prefix: true }), null,
+  'prefix match for Treant must not select Oak Treant');
+  const iconPrefixedArea = uiOcr.findTextInLines([
+    { text: '， 刺 痛 之 巢', words: [{ x: 0, y: 0, w: 20, h: 10 }] },
+  ], '刺痛之巢', { prefix: true });
+  assert.ok(iconPrefixedArea,
+    'Slayer area cards can OCR with a leading icon/comma that must not block the name');
+  const contained = uiOcr.findTextInLines([
+    { text: '《 黑 暗 区 域', words: [{ x: 0, y: 0, w: 20, h: 10 }] },
+  ], '黑暗区域', { contains: true });
+  assert.ok(contained, 'category-tab OCR must tolerate icon prefixes');
 
   let pb = skillPlaybooks.resolve(UI, 'loadout:法师', {}, baseState());
   assert.equal(pb.expect_weapon_kind, 'magic');
@@ -1476,9 +1711,11 @@ function test_skill_playbook_resolution_engine() {
   pb = skillPlaybooks.resolve(UI, 'strength', { intent: 'train' }, st);
   assert.equal(pb.expect_entity, 'Combat');
   assert.ok(pb.label.includes('力量姿态'), pb.label);
+  assert.ok(pb.label.includes('优先打击'), pb.label);
   stance = pb.steps.find(s => s.op === 'ocr_click_any');
   assert.ok(stance, 'Strength must locate its stance by weapon-dependent label');
-  assert.deepEqual(stance.texts, ['劈砍', '打击']);
+  assert.deepEqual(stance.texts, ['打击', '劈砍'],
+    'Crush gives more official Strength XP per damage than Slash; Slash stays the fallback');
   assert.ok(!pb.steps.some(s => s.op === 'click' && Array.isArray(s.xy) &&
     s.xy[0] === 448 && s.xy[1] === 755),
     'Strength must not click the old fixed coordinate that is Block on a 2H sword layout');
@@ -2285,6 +2522,57 @@ function test_melee_stance_ocr_uses_visible_label_not_fixed_coordinate() {
   }
 }
 
+function test_ocr_scroll_click_finds_offscreen_label_and_fails_closed() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const oldFind = runner.uiOcr.findText;
+  const oldRunSteps = runner.winio.runSteps;
+  const calls = [];
+  const actions = [];
+  let attempts = 0;
+  const step = {
+    op: 'ocr_scroll_click', texts: ['树人'], region: [740, 240, 1150, 780],
+    scale: 3, prefix: true, scroll_xy: [1400, 500], scroll_notches: 6,
+    max_scrolls: 2, click_x: 1701, click_y_offset: 10, wait: 0.4,
+    fail_close_xy: [1808, 148],
+  };
+  try {
+    runner.winio.runSteps = (steps) => { actions.push(...steps); };
+    runner.uiOcr.findText = (text, region, opts) => {
+      attempts += 1;
+      calls.push({ text, region, opts });
+      return attempts < 2
+        ? { ok: false, error: `OCR 未找到文字：${text}` }
+        : { ok: true, text, x: 938, y: 320 };
+    };
+    runner.runStepsDynamic([step], null);
+    assert.equal(calls.length, 2, 'must scroll once then retry OCR');
+    assert.equal(calls[0].opts.prefix, true);
+    const wheel = actions.find(a => a.op === 'wheel');
+    assert.ok(wheel, 'a hidden monster must trigger a downward wheel');
+    assert.equal(wheel.notches, -6);
+    const click = actions.find(a => a.op === 'click');
+    assert.deepEqual(click.xy, [1701, 330],
+      'right-click column must follow the OCR row y, not a fixed row index');
+    assert.ok(!actions.some(a => a.op === 'click' && a.xy[0] === 938),
+      'the monster title is not the Fight button');
+
+    actions.length = 0;
+    attempts = 0;
+    runner.uiOcr.findText = () => ({ ok: false, error: 'missing' });
+    assert.throws(() => runner.runStepsDynamic([{ ...step, max_scrolls: 1 }], null),
+      /OCR 滚动定位失败/);
+    assert.ok(actions.filter(a => a.op === 'wheel').length === 1,
+      'scan must be bounded by max_scrolls');
+    assert.ok(actions.some(a => a.op === 'click' && a.xy[0] === 1808 && a.xy[1] === 148),
+      'a failed scan must close the modal');
+    assert.ok(!actions.some(a => a.op === 'click' && a.xy[0] === 1701),
+      'an unrecognized target must never click a Fight button');
+  } finally {
+    runner.uiOcr.findText = oldFind;
+    runner.winio.runSteps = oldRunSteps;
+  }
+}
+
 function test_tick_outer_exception_updates_status_and_releases_lock() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const tmp = mkTmp('_tick_outer_test_');
@@ -2556,7 +2844,12 @@ const TESTS = {
   test_skill_parser_ignores_duplicate_experience_blocks,
   test_unfinished_target_recovers_from_stale_fallback,
   test_preferred_monster_switch,
-  test_combat_playbook_uses_calibrated_area_category_tab,
+  test_combat_playbook_uses_ocr_localized_area_and_monster,
+  test_combat_ui_localization_covers_all_evaluated_cards,
+  test_strength_recommendation_compares_all_areas,
+  test_strength_recommendation_is_written_for_preferred_monster_switch,
+  test_recommendation_stance_respects_weapon_type,
+  test_combat_simulator_applies_enemy_armour,
   test_runtime_files_use_gitignored_runtime_dir,
   test_runner_verify_requires_exact_ammo_and_preserves_other_equipment,
   test_self_repair_archives_one_time_legacy_equip_failure,
@@ -2571,6 +2864,7 @@ const TESTS = {
   test_tick_catches_action_exception_and_persists_error_state,
   test_death_modal_auto_revive,
   test_melee_stance_ocr_uses_visible_label_not_fixed_coordinate,
+  test_ocr_scroll_click_finds_offscreen_label_and_fails_closed,
   test_tick_retries_after_repeated_failure,
   test_tick_outer_exception_updates_status_and_releases_lock,
   test_ui_templates_only_cache_verified_controls,
