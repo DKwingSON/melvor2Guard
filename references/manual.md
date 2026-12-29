@@ -27,9 +27,11 @@
    - 保底是“再练伐木到 70”→ 继续问伐木 70 之后最终的保底干活任务（最后一环必须是持续任务）。
    技能名中英文均可（`远程→Ranged`、`锻造→Smithing`、`弓匠→Fletching`… 全表见 `data/skills.json`）。不在 `data/plans.json` 的 `skills` 里 → 先按 `references/plan-authoring.md` 加方案和 playbook；训练能做自动就用数据驱动 playbook（Ranged 为 `ranged`），不能就标 `manual: true` 写好 `hint` 并告诉用户哪一步必须手动。
 2. **写入完整目标**：
-   `node scripts/runner.js set-goals Ranged --to 60 --then playbook:cutting:NormalLog`
-   - `--then` 可重复，按顺序组成保底链：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练另一个技能，后面必须继续跟 `--then`）。最后一环必须是 `playbook` 或 `supply`。
-   - 缺 `--to` 或 `--then`、目标等级不高于当前等级、playbook/规则/技能方案不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
+   - 练级目标：`node scripts/runner.js set-goals Ranged --to 60 --then playbook:cutting:NormalLog`
+   - `--then` 可重复，按顺序组成阶段链：`playbook:<name>`（持续执行该任务）、`supply:<Skill>:<rule>`（维持某条补料规则）、`skill:<Skill>:<level>`（再练另一个技能，后面必须继续跟 `--then`）、`kill:<Monster>:<count>`（击杀指定怪物 N 次，可写成 `kill:<Skill>:<Monster>:<count>` 指定战斗技能）、`produce:<Skill>:<item>:<count>`（制作指定物品 N 个，可省略技能写成 `produce:<item>:<count>` 自动匹配已校准生产者）。最后一环可以是持续任务（`playbook`/`supply`）或有限数量目标（`kill`/`produce`）；`skill` 不能作为最后一环，`playbook`/`supply` 只能在最后一环。
+   - 数量目标也可直接作为主目标：`set-goals --kill Golbin:100 [--then ...]`、`set-goals --produce Fletching:ArrowShaft:500 [--then ...]`（不能同时给技能名或 `--to`）。不写 `--then` 时完成后停止当前动作并进入 `goal_done` 待命。
+   - 计数从阶段开始时起算：主数量目标在 `set-goals` 时记录起点（`start_count`）；作为保底的数量阶段在首次成为当前阶段时由 tick 固化起点。击杀数来自存档 `CombatEnemyKilled` 统计，制作数来自银行库存差值（`start_count + count`）。
+   - 缺 `--to` 或 `--then`（技能目标）、目标等级不高于当前等级、playbook/规则/技能方案/怪物/物品/已校准动作不存在 → 命令以退出码 2 拒绝写入并打印原因；按提示回去向用户确认。
    - 重复调用覆盖旧目标（换目标即此命令）；用户说"直接接管/别管现在在干嘛"→ 加 `--interrupt`；默认不打断别的动作。
    - 旧格式 `.runtime/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
    - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `.runtime/goals.json`。
@@ -52,11 +54,12 @@
 ### 目标等级与保底阶段（`planner.resolveGoal()`）
 
 - 每轮沿保底链解析：技能等级 < 目标等级 → 继续练该技能；≥ 目标等级 → 进入 `fallback`。`fallback` 是 `skill` 时继续判断它的等级，直到 `playbook` / `supply` 终端任务。
+- 数量阶段：`kill`（击杀某怪 N 次）完成后进入下一阶段；执行时复用该战斗技能的动态开战 playbook，并只允许官方模拟器评估目标怪物（`monster_ids`），食物/弹药/整套配装安全逻辑不变；模拟器给不出该怪物可用结果（未解锁区域、武器不符等）→ `blocked/kill_unavailable`。`produce`（制作某物品 N 个）执行该技能已校准的产出动作，官网等级门槛在运行时校验（不足 → `blocked/produce_unavailable`），原料由该物品官网配方自动补；完成后若动作仍在跑先发 `stop_playbook`。最后一个阶段可以是 `kill`/`produce`，没有后续保底时两者都满足后进入 `goal_done`。
 - 阶段切换时如果旧训练还在跑，先用该技能的 `train.stop_playbook` 停掉（Ranged → `ranged --stop`、Fletching → `fletching --stop`、Smithing → `smithing --stop`、Thieving → `thieving --stop`），下一次判定进入保底阶段。
 - `playbook` 保底（如 `{"type":"playbook","playbook":"cutting","item":"NormalLog"}`）：空闲或接管时解析技能 playbook 的指定动作模板；存档动作命中该模板的 `expect_entity`/`match`（可用保底节点里的 `entity_match`/`action_match` 覆盖）时 `busy_ok`（“保底任务执行中”）；不自动停止，持续执行。
 - `supply` 保底（如 `{"type":"supply","skill":"Ranged","rule":"arrows"}`）：只关注所选规则及其官网配方依赖；缺则沿现有补料链补齐；选中规则达标时 `maintenance_ok`（待命），不会 `blocked`。
-- 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；新目标达标却缺保底会 `blocked/fallback_config`。
-- 进度：`status`/摘要会显示当前练级节点的等级、目标等级、XP 进度百分比、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。
+- 没有 `target_level`/`fallback` 的旧 `goals.json` 仍按原逻辑无限练目标技能（向后兼容）；技能目标达标却缺保底会 `blocked/fallback_config`。
+- 进度：`status`/摘要会显示当前阶段的等级/XP 进度或击杀数 `progress/count`、制作数 `progress/count`、已完成阶段、保底任务、技能总等级进度；`--json` 里对应 `goal`、`target_progress`、`save_progress`。
 
 判定表（实现在 `scripts/planner.js`）：
 

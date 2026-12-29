@@ -4,7 +4,7 @@
 
 | 文件 | 作用 | 谁写 |
 |---|---|---|
-| `.runtime/goals.json` | 主练技能 + 目标等级 + 保底任务链 | `runner.js set-goals <技能> --to <等级> --then <保底>` |
+| `.runtime/goals.json` | 主目标 + 阶段链（技能等级 / 击杀数量 / 制作数量 / 持续任务） | `runner.js set-goals <技能> --to <等级> --then <保底>`（数量目标用 `--kill` / `--produce`） |
 | `.runtime/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `.runtime/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
@@ -33,13 +33,31 @@
 
 - `target` 只有一个主练技能英文名；改目标用完整 `set-goals` 覆盖（旧字段 `targets: [...]` 仅作兼容读取第一项）。
 - `target_level` 必须显式给出且在成功后高于当前等级（游戏等级上限 99）；`start_level`/`start_xp` 是设置目标时的快照，用于计算 XP 进度百分比。
-- `fallback` 必填，支持三类节点：
+- 技能目标的主阶段是技能等级；此外主目标还可以是数量型（`goal_type:"kill"` 或 `"produce"`）。数量型目标字段：
+
+```json
+{"target": "Attack", "goal_type": "kill", "monster": "Golbin", "monster_name": "Golbin",
+ "target_count": 100, "start_count": 207, "label": "击杀 哥布林（Golbin）×100", "fallback": null}
+```
+
+```json
+{"target": "Fletching", "goal_type": "produce", "item": "ArrowShaft",
+ "target_count": 500, "start_count": 2819, "label": "制作 ArrowShaft ×500（Fletching）", "fallback": null}
+```
+
+  - `target` 是执行所用的技能：`kill` 用该技能的动态战斗 playbook（`Attack`/`Strength`/`Defence`/`Ranged`/`Magic`），`produce` 用该技能已校准的生产动作；`start_count` 是阶段起点快照（主目标在设目标时记录；作为保底的数量阶段先写 `null`，首次成为当前阶段时由 tick 固化）。
+  - `kill` 完成判定：存档 `CombatEnemyKilled` 中该怪累计击杀 − `start_count` ≥ `target_count`；执行时只允许官方模拟器评估该怪物，并按当前武器/技能整套切换配装、食物与弹药安全逻辑照旧。
+  - `produce` 完成判定：银行库存 `bank[item]` − `start_count` ≥ `target_count`；原料由该物品的官网配方自动推导（种子批次数取 `min(train.supply_batches, target_count)`），官网动作等级门槛运行时校验。
+- `fallback` 对技能目标是必填项；数量型主目标可省略（完成后进入 `goal_done` 待命）。支持以下节点：
   - `{"type":"playbook","playbook":"cutting","item":"NormalLog","label":"..."}`：达标后持续执行该技能 playbook（可带 `item` 指定产出）；CLI 写成 `playbook:cutting:NormalLog`。可选 `entity_match`/`action_match` 覆盖默认的 `expect_entity`/`match` 匹配。不带 `item` 时按该技能的训练自动选动作。
   - `{"type":"supply","skill":"Ranged","rule":"arrows","label":"..."}`：达标后维持该技能某条补给规则（只用该规则及其官网配方依赖）；达标时 `maintenance_ok` 待命，缺料自动补齐。
-  - `{"type":"skill","target":"Fletching","target_level":40,"start_level":...,"start_xp":...,"fallback":<下一节点>}`：再练另一个技能到指定等级，达到后继续它的 `fallback`。**最终一环必须是 `playbook` 或 `supply`**。
-- 新目标缺 `target_level` 或 `fallback`、保底链最后一环是 `skill`、playbook/规则/技能方案不存在 → `set-goals` 退出码 2，不写文件。
+  - `{"type":"skill","target":"Fletching","target_level":40,"start_level":...,"start_xp":...,"fallback":<下一节点>}`：再练另一个技能到指定等级，达到后继续它的 `fallback`。**最终一环必须是 `playbook`/`supply` 或有限数量目标（`kill`/`produce`）**。
+  - `{"type":"kill","target":"Attack","monster":"Golbin","monster_name":"Golbin","count":100,"start_count":...,"fallback":<下一节点>}`：击杀指定怪物 N 次（CLI：`--then kill:Golbin:100` 或 `kill:Attack:Golbin:100`；怪物可用官网 id、英文名或 `data/combat_ui_zh.json` 的中文标签）。
+  - `{"type":"produce","target":"Fletching","item":"ArrowShaft","count":500,"start_count":...,"fallback":<下一节点>}`：制作指定物品 N 个（CLI：`--then produce:Fletching:ArrowShaft:500`，也可省略技能写成 `produce:ArrowShaft:500` 由已校准生产者自动匹配）。
+  - 链的最后可以是 `playbook`/`supply` 持续任务，也可以是 `kill`/`produce` 有限数量目标；`skill` 不能作为最后一环；`playbook`/`supply` 只能作为最后一环。
+- 新目标缺 `target_level`（技能目标）或 `fallback`（技能目标）、保底链最后一环是 `skill`、playbook/规则/技能方案/怪物/物品/已校准动作不存在、数量不是正整数 → `set-goals` 退出码 2，不写文件。
 - 旧格式（无 `target_level`/`fallback`）仍被 `planner.resolveGoal()` 当作旧目标无限训练；达到 `target_level` 却没有合法 `fallback` 会 `blocked/fallback_config`，不会静默空闲。
-- 阶段切换：`planner.resolveGoal()` 沿链找到第一个未达标的技能节点或终端任务；若旧训练还在跑，先用该技能 `train.stop_playbook` 停掉，再进入下一阶段。
+- 阶段切换：`planner.resolveGoal()` 沿链找到第一个未达标的技能节点、未满数量的击杀/制作节点或终端任务；若旧训练/制作/战斗还在跑，先用该技能 `train.stop_playbook` 停掉，再进入下一阶段。链最大 32 个节点（含主目标与终端任务）。
 - `interrupt_unrelated=false`：只在自己**空闲**时接管；正在做的无关动作不打断。
 - `interrupt_unrelated=true`：无视当前动作，直接按计划执行（用户说"接管/别管现在在干嘛"时用 `set-goals ... --interrupt`）。
 
