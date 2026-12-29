@@ -19,6 +19,7 @@ description: 编写、修改或校准 Melvor Idle 2 脚本值守的 playbook、�
 - 装备集合不手写：`items_from:"weapon:Bow"` 由官网战斗数据的 `weapon.type` 解析全部同类装备，plans 不保存弓名/`playbook`/`action_match`；生产者由 `expandSupplyRules()` 自动绑定。新增装备类别优先扩展 `weapon_types.idsOfType()` + `items_from`，不要往 `plans.json` 塞物品数组。
 - 用户人工约束不可移除：禁止自动更换单件武器、护甲、饰品；允许整套 `loadout` 切换、Ranged 弹药自动选择/装填、食物槽切换。不要把装备自动替换当作可优化策略删除。
 - 食物规则使用 `selection:"auto"`，不要写固定 `recipes`/`action_match`：`scripts/food_policy.js` 按官网 `food.healing`、当前等级、已校准烹饪/钓鱼动作与库存动态选优。改变候选池靠校准 `ui_map` 动作，不是往 plans 塞食物列表。槽位与目标不一致时 planner 发 `food_select`，模板在 `ui_map.food_select`（combat/Agility/Thieving），验证看 `slot_food` 与 `core.selectedFood()`；当前 Thieving 模板还需一次实机复验。
+- 盗窃训练目标：`scripts/thieving_policy.js` 按官网目标数据 + 存档工具带/隐匿算期望 XP/h，实际训练优先从 `scripts/game_data/thieving_loot.json` 掉落表尚未全部获得（`core.readState().thieving_item_gained`）的已校准可用目标中选最高者，全部集齐才回退纯效率最优。掉落表由 `node scripts/sync_thieving_loot.js --game "<安装目录>"` 从游戏包生成，游戏更新后需重新生成；不在 plans 写死目标顺序或 `train_exclude`。`ui_map` 的 `actions` key 用 target id（如 `BanditLeader`），`match`/`stop.overrides` 的 key 用游戏实际动作名（如 `Bandit Leader`）。
 - 钓鱼动作必须显式选地点卡 → 收起地点选择条 (1090,105) → 子钓点下拉 (1510,357) → 目标子钓点 → 开始钓鱼；只点地点卡会沿用错误子钓点。`MoonlitStream` 选点已实测；`DockWaters`/`WindsweptShores` 新补的完整步骤尚待真实补料验证。
 - UI/playbook 改 `data/ui_map.json`；本地校准可用 `.runtime/ui_map.json` 覆盖；坐标流程按 `references/ui-playbook.md`，校准截图不入库。
 - 新技能在 `plans.json` 添加 `skills.<Name>`（`train` + `supplies`）；不能自动化的标 `manual: true` 并写 `hint`。

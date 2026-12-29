@@ -1378,6 +1378,67 @@
               "wait": 0.6
             }
           ]
+        },
+        "BanditFletcher": {
+          "label": "强盗营地·强盗弓匠",
+          "item": null,
+          "match": ["Bandit Fletcher"],
+          "observe": { "region": [202, 415, 300, 250], "search_margin": 16, "min_score": 0.88 },
+          "steps": [
+            { "op": "click", "xy": [45, 920], "wait": 1.2 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "click", "xy": [493, 595], "wait": 0.6 }
+          ]
+        },
+        "BanditWoodcutter": {
+          "label": "强盗营地·强盗木匠",
+          "item": null,
+          "match": ["Bandit Woodcutter"],
+          "observe": { "region": [202, 640, 300, 260], "search_margin": 16, "min_score": 0.88 },
+          "steps": [
+            { "op": "click", "xy": [45, 920], "wait": 1.2 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "click", "xy": [492, 820], "wait": 0.6 }
+          ]
+        },
+        "BanditLeader": {
+          "label": "强盗营地·强盗首领",
+          "item": null,
+          "match": ["Bandit Leader"],
+          "observe": { "region": [202, 730, 300, 280], "search_margin": 16, "min_score": 0.88 },
+          "steps": [
+            { "op": "click", "xy": [45, 920], "wait": 1.2 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "wheel", "xy": [400, 700], "notches": -4, "gap": 0.08, "wait": 0.5 },
+            { "op": "click", "xy": [493, 993], "wait": 0.6 }
+          ]
         }
       },
       "stop": {
@@ -1425,6 +1486,33 @@
             592
           ]
         },
+        "overrides": {
+          "Bandit Fletcher": [
+            { "op": "click", "xy": [45, 920], "wait": 1 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "click", "xy": [493, 595], "wait": 0.6 }
+          ],
+          "Bandit Woodcutter": [
+            { "op": "click", "xy": [45, 920], "wait": 1 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "click", "xy": [492, 820], "wait": 0.6 }
+          ],
+          "Bandit Leader": [
+            { "op": "click", "xy": [45, 920], "wait": 1 },
+            { "op": "click", "xy": [340, 108], "wait": 0.8 },
+            { "op": "click", "xy": [527, 638], "wait": 1.5 },
+            { "op": "move", "xy": [400, 700], "wait": 0.1 },
+            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
+            { "op": "wheel", "xy": [400, 700], "notches": -4, "gap": 0.08, "wait": 0.5 },
+            { "op": "click", "xy": [493, 993], "wait": 0.6 }
+          ]
+        },
         "routes": {
           "Chef": [
             [45, 920],
@@ -1433,7 +1521,7 @@
             [494, 818]
           ]
         },
-        "label": "扒窃页·按当前动作停止（农贸集市：农夫/草药师；海滨港：大厨）"
+        "label": "扒窃页·按当前动作停止（农贸集市：农夫/草药师；强盗营地：弓匠/木匠/首领；海滨港：大厨）"
       }
     },
     "ranged": {

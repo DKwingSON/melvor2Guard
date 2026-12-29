@@ -47,3 +47,11 @@
 - **现象**：食物降至 14/150 后值守脱战补料，但烹饪页停留在「中级食物」且选中「草莓蛋糕」。`cooking` 动作只点击旧配方坐标，无法切到「基础食物」的月光鲦鱼，10:36–11:01 反复报「动作名不符」或「动作仍为空」，并曾重启草莓蛋糕（cooking 失败 23 次）。
 - **修复**：四个已校准 `cooking` 动作都在打开烹饪页后显式点击「基础食物」类别 **(269,194)**，在配方列表 **(800,500)** 滚轮 `+20` 回顶，再点各自配方卡与「制作」。回归测试锁定每个动作的顺序与配方选择。
 - **实测**：修复后的下一次值守 tick（11:02:19）自动输出 `Cooking / Moonlight Minnow`，存档校验通过；食物 16/150、生料 3,444/40。值守恢复为烹饪补料并将在达到 150 后回到力量战斗。
+
+## 2026-12-29 盗窃优先未集齐战利品目标与强盗营地校准
+
+- **需求**：盗窃目标不再只看期望 XP/h，而是优先从战利品尚未全部获得的已校准目标中选最优；全齐时才回退纯效率最优。
+- **数据**：`core.readState()` 新增 `thieving_item_gained`（解析 `Thieving.Statistics.ThievingItemGained`）；`scripts/sync_thieving_loot.js` 从游戏包生成 `scripts/game_data/thieving_loot.json`（44 个目标的 common/rare/completion 掉落表，去重后的 `all` 用于判定）。`thieving_policy.pickTrainingTarget` 按 `loot_known && !loot_complete` 优先，`skill_playbook_driver` 在其上按期望 XP/h 选优。农夫/草药师战利品已集齐；当前 Lv57 下未集齐的已校准目标中强盗首领最高（约 14,340 XP/h，14 件战利品已得 1 件、缺 13 件）。
+- **UI 校准（16:20–16:24 截图/OCR）**：强盗营地地点按钮 **(527,638)**；NPC 列开始按钮：强盗弓匠 **(493,595)**、强盗木匠 **(492,820)**；强盗首领需 NPC 列 `(400,700)` 先 `+20` 回顶再 `-4` 格，按钮 **(493,993)**。`data/ui_map.json` 新增 `BanditFletcher`/`BanditWoodcutter`/`BanditLeader` 三个动作与 `stop.overrides` 完整停止步骤。游戏实际动作名带空格（`Thieving / Bandit Leader`）；`actions` key 用官网 id，但 `match`/`stop.overrides` 必须用实际动作名，否则会被误判成“不是当前最优目标”并每轮尝试停止/重开。
+- **实机**：16:37 首次点中强盗首领但匹配名写错（`BanditLeader` vs `Bandit Leader`），16:38–16:42 停止解析失败并累计 thieving 失败计数；16:43:08 自动复活，16:43:21 烹饪补料成功清除失败标记，16:45:22 `thieving -> Thieving / Bandit Leader` 校验通过，16:45:49 `busy_ok` 训练中（进度 27.56%）且无失败记录。
+- **回归**：`node tests/test_planner.js` 69 项、`node tests/test_advisor.mjs` 7 项全部通过；新增覆盖未集齐战利品优先、补齐后切换、全部集齐回退、无统计时保持旧排序、实际动作名匹配与强盗首领停止滚动步骤。

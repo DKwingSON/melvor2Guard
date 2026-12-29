@@ -23,6 +23,7 @@ node scripts/advisor.mjs <Skill> --json
 - 人读版：`node scripts/advisor.mjs <Skill>`（不带 `--json`）。
 - 脚本只读本地存档、`scripts/game_data/skill_actions.json` 与官方战斗数据，不联网、不写 `.runtime/`、不点击游戏。
 - 主要输出字段：`supported`、`category`（`combat` / `skilling` / `unknown`）、`level`、`metric`（`xp_per_hour` 或 `xp_per_action`）、`current_best`、`best_affordable`（非战斗）、`next_threshold`、`notes`。
+- Thieving 的 `current_best`/`guard_best` 仍按纯期望 XP/h 计算；脚本值守实际训练会优先选择战利品未集齐的已校准目标（`scripts/thieving_policy.js` + `scripts/game_data/thieving_loot.json`），全部集齐后才回退纯效率最优。回答“最有效率”时如实说明这一口径差异。
 
 ## 回答格式（中文、简短，直接给数字）
 

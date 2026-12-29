@@ -37,6 +37,24 @@ function stopPlaybook(meta, name, state = null) {
     ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
   }));
   const active = String((((state || {}).active || {}).action) || '');
+  // A skill page may need a different navigation (for example scrolling a
+  // target list) for one action. `overrides` replaces the complete stop step
+  // list for that active action instead of only swapping the final click.
+  const override = stop.overrides && typeof stop.overrides === 'object'
+    ? stop.overrides[active] : undefined;
+  if (override !== undefined) {
+    if (!Array.isArray(override) || !override.length) {
+      throw new Error(`${name} 的 ${active} 停止步骤必须是非空数组`);
+    }
+    return {
+      label: `${meta.label || name}·停止`,
+      expect_idle: true,
+      steps: override.map(step => ({
+        ...step,
+        ...(Array.isArray(step.xy) ? { xy: [...step.xy] } : {}),
+      })),
+    };
+  }
   // Some skills keep several locations in one skill page (e.g. thieving's
   // Seashade Port vs Farmer's Market). `routes` lets an action override every
   // click of the stop template (location navigation AND the final stop button)
@@ -153,7 +171,7 @@ function selectTrainAction(meta, state) {
     const calibrated = new Set(Object.keys(meta.actions || {}));
     const ranking = policy.rankTargets(state, { calibrated })
       .filter(row => row.ui_calibrated);
-    const best = policy.pickBest(ranking);
+    const best = policy.pickTrainingTarget(ranking);
     if (!best) return null;
     return {
       key: best.id,

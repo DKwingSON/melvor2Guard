@@ -3368,12 +3368,103 @@ function test_set_goals_cli_kill_and_produce() {
   }
 }
 
+function test_thieving_prefers_incomplete_loot_targets() {
+  const loot = JSON.parse(fs.readFileSync(
+    path.join(ROOT, 'scripts', 'game_data', 'thieving_loot.json'), 'utf8'));
+  assert.equal(loot.schema, 1);
+  assert.equal(Object.keys(loot.targets).length, 44);
+  assert.deepEqual(loot.targets.Farmer.all,
+    ['Potato', 'Onion', 'Lettuce', 'Wheat', 'Garlic', 'Corn', 'StrawHat', 'RanchersChestKeyHalfA']);
+  assert.equal(loot.targets.BanditLeader.all.length, 14);
+
+  const rec = (id, qty) => {
+    const key = Buffer.from(`MelvorBase:${id}`, 'latin1');
+    const b = Buffer.alloc(8 + 1 + key.length);
+    b.writeDoubleLE(qty, 0);
+    b[8] = key.length;
+    key.copy(b, 9);
+    return b;
+  };
+  const entries = Buffer.concat([rec('Potato', 12), rec('StrawHat', 1)]);
+  const head = Buffer.from('xxMelvorBase:ThievingItemGained', 'latin1');
+  const size = Buffer.alloc(4);
+  size.writeInt32LE(entries.length, 0);
+  const cnt = Buffer.alloc(4);
+  cnt.writeInt32LE(2, 0);
+  const buf = Buffer.concat([head, size, cnt, entries, Buffer.from('tail', 'latin1')]);
+  assert.deepEqual(core.readThievingItemGained(buf), { Potato: 12, StrawHat: 1 });
+  const badSize = Buffer.concat([head, Buffer.alloc(4), cnt, entries]);
+  assert.deepEqual(core.readThievingItemGained(badSize), {},
+    'a corrupt byte-size must reject the whole loot statistic');
+  assert.deepEqual(core.readThievingItemGained(Buffer.from('no stat', 'latin1')), {});
+
+  const belt = { Thieving: { Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing' } };
+  const st = {
+    skills: { Thieving: { level: 57, xp: 0 } },
+    toolbelts: belt,
+    thieving_item_gained: {},
+  };
+  const gained = {};
+  for (const id of [...loot.targets.Farmer.all, ...loot.targets.Herbalist.all]) gained[id] = 1;
+  st.thieving_item_gained = gained;
+  const calibrated = new Set(Object.keys(UI.playbooks.thieving.actions));
+  const pick = state => thievingPolicy.pickTrainingTarget(
+    thievingPolicy.rankTargets(state, { calibrated }).filter(r => r.ui_calibrated));
+
+  let best = pick(st);
+  assert.equal(best.id, 'BanditLeader',
+    'an eligible calibrated target with incomplete loot must beat completed-loot targets');
+  assert.equal(best.loot_complete, false);
+  assert.ok(best.missing_loot.length > 0);
+
+  // Once the highest-XP target completes its loot, the next-best incomplete
+  // target must win even though the completed target still has higher XP/h.
+  for (const id of loot.targets.BanditLeader.all) gained[id] = 2;
+  best = pick(st);
+  assert.equal(best.id, 'BanditWoodcutter');
+
+  // Without the lifetime gained map the legacy pure-XP ordering remains.
+  const legacy = { ...st };
+  delete legacy.thieving_item_gained;
+  const legacyBest = pick(legacy);
+  assert.equal(legacyBest.id, 'BanditLeader');
+  assert.equal(legacyBest.loot_known, false);
+
+  // If every calibrated target's loot is complete, fall back to the ordinary
+  // expected-XP/hour winner.
+  for (const id of [...loot.targets.BanditWoodcutter.all, ...loot.targets.BanditFletcher.all]) {
+    gained[id] = 2;
+  }
+  best = pick(st);
+  assert.equal(best.id, 'BanditLeader');
+  assert.equal(best.loot_complete, true);
+
+  // Reset to an incomplete BanditLeader for the action-resolution assertions.
+  st.thieving_item_gained = {};
+  for (const id of [...loot.targets.Farmer.all, ...loot.targets.Herbalist.all]) {
+    st.thieving_item_gained[id] = 1;
+  }
+  const pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
+  assert.equal(pb.source.action, 'BanditLeader');
+  assert.deepEqual(pb.match, ['Bandit Leader']);
+  assert.equal(pb.steps.some(s => s.op === 'wheel' && s.notches === -4), true);
+
+  const stopState = { ...st, active: { entity: 'Thieving', action: 'Bandit Leader' } };
+  const stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
+  assert.equal(stopPb.expect_idle, true);
+  assert.deepEqual(
+    stopPb.steps.filter(s => s.op === 'click').map(s => s.xy),
+    [[45, 920], [340, 108], [527, 638], [493, 993]],
+    'BanditLeader stop must navigate to the Bandit Encampment and scroll to its button');
+}
+
 function test_global_completion_report() {
   completionTests.run();
 }
 
 const TESTS = {
   test_global_completion_report,
+  test_thieving_prefers_incomplete_loot_targets,
   test_monster_kill_statistic_parser,
   test_resolve_monster_and_ui_label,
   test_kill_goal_specs_and_progress,

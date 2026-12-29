@@ -4,7 +4,7 @@
 
 所有命令用 `node`（Node.js LTS ≥20；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。
 
-> **技能级 playbook（2026-12-28 重构）**：`data/ui_map.json → playbooks` 只保留每个技能一个高层 playbook：`cutting`（整个伐木：按目标选树）、`mining`、`fishing`、`cooking`、`smithing`、`fletching`、`thieving`、`ranged`。具体树/配方/NPC、停止和装弹步骤都在该技能的 `actions` / `stop` / `equip` 内部模板里，由 `scripts/skill_playbook_driver.js` 按 planner 的 `intent`（train/produce/stop/equip）+ `item` + 官网数据 + 存档等级运行时解析。Thieving 不固定 NPC：`scripts/thieving_policy.js` 用官方目标参数 + 当前工具带/隐匿算期望 XP/h，只有已校准 UI 动作可被选中；动作成功且存档匹配后，`scripts/ui_templates.js` 把观察区域增量采样到 `.runtime/ui_templates/`，下次优先用缓存匹配。文中 `cutting:NormalLog` 表示 `cutting` 里产出 NormalLog 的动作模板（命令写 `play cutting --item NormalLog`；保底写 `playbook:cutting:NormalLog`），`ranged --equip` / `ranged --stop` 表示 `ranged` 的 equip/stop 内部模板。
+> **技能级 playbook（2026-12-28 重构）**：`data/ui_map.json → playbooks` 只保留每个技能一个高层 playbook：`cutting`（整个伐木：按目标选树）、`mining`、`fishing`、`cooking`、`smithing`、`fletching`、`thieving`、`ranged`。具体树/配方/NPC、停止和装弹步骤都在该技能的 `actions` / `stop` / `equip` 内部模板里，由 `scripts/skill_playbook_driver.js` 按 planner 的 `intent`（train/produce/stop/equip）+ `item` + 官网数据 + 存档等级运行时解析。Thieving 不固定 NPC：`scripts/thieving_policy.js` 用官方目标参数 + 当前工具带/隐匿算期望 XP/h，只有已校准 UI 动作可被选中；**训练时优先从战利品（掉落表全部物品）尚未集齐的已校准目标中选期望 XP/h 最高者，没有未集齐目标时才回退到全体已校准目标的最优**。掉落表来自 `scripts/game_data/thieving_loot.json`（由 `node scripts/sync_thieving_loot.js` 从游戏包生成），已获得记录来自存档 `ThievingItemGained`（`core.readState().thieving_item_gained`）。动作成功且存档匹配后，`scripts/ui_templates.js` 把观察区域增量采样到 `.runtime/ui_templates/`，下次优先用缓存匹配。文中 `cutting:NormalLog` 表示 `cutting` 里产出 NormalLog 的动作模板（命令写 `play cutting --item NormalLog`；保底写 `playbook:cutting:NormalLog`），`ranged --equip` / `ranged --stop` 表示 `ranged` 的 equip/stop 内部模板。
 
 ## 一、自然语言交互：查询进度 / 设置或修改目标
 
@@ -17,7 +17,7 @@
 ### 查询某个训练目标“现在什么最有效率”
 
 - 用户给出一个技能目标（如远程、农务、畜牧、伐木、锻造）并问“现在打什么/做什么最有效率、练到几级再换什么更好”时，运行 `node scripts/advisor.mjs <Skill>`（机器可读加 `--json`）。这是只读计算，不点击游戏、不改目标/配置/调度。
-- 战斗技能（远程/攻击/力量/防御/生命值/魔法）由官网战斗模拟器给出当前最佳安全怪与 XP/h；非战斗技能用官网技能计算器动作表：有固定动作时长（`data-action-ms`）按 XP/h 排序，没有动作时长（农务、畜牧、采矿、烹饪等）只能按 XP/次 排序，回答时必须说明无法换算 XP/小时。**Thieving 是数据驱动例外**：按官网赚钱数据的感知/基础间隔/XP/阶段数、官方 `skill-rates` 的 2 秒眩晕和当前存档工具带/观测隐匿计算期望 XP/h；结果同时给出全部官方目标的最优（`current_best`）和仅已校准 UI 模板可执行的最优（`guard_best`）。
+- 战斗技能（远程/攻击/力量/防御/生命值/魔法）由官网战斗模拟器给出当前最佳安全怪与 XP/h；非战斗技能用官网技能计算器动作表：有固定动作时长（`data-action-ms`）按 XP/h 排序，没有动作时长（农务、畜牧、采矿、烹饪等）只能按 XP/次 排序，回答时必须说明无法换算 XP/小时。**Thieving 是数据驱动例外**：按官网赚钱数据的感知/基础间隔/XP/阶段数、官方 `skill-rates` 的 2 秒眩晕和当前存档工具带/观测隐匿计算期望 XP/h；结果同时给出全部官方目标的最优（`current_best`）和仅已校准 UI 模板可执行的最优（`guard_best`）。`advisor` 仍按纯期望 XP/h 给出建议；**守卫实际训练**会优先选择战利品未集齐的已校准目标（见上）。
 - 输出只给**唯一一个**下一个进阶阈值：练到哪个等级、切换到什么怪物/动作、效率提升多少；无更优目标时明确说没有。
 
 ### 设置 / 修改目标（必须完整）

@@ -5,8 +5,11 @@
  * Inputs:
  *   - scripts/game_data/thieving.json: target level/XP/perception/interval/
  *     stages + the official tooltip bonuses of Thieving toolbelt gear.
+ *   - scripts/game_data/thieving_loot.json: each target's common/rare/
+ *     completion drop-table items, generated from the game package.
  *   - the current save: Thieving level and the equipped Thieving toolbelt
- *     (parsed read-only by scripts/core.js).
+ *     plus lifetime `ThievingItemGained` loot counts (parsed read-only by
+ *     scripts/core.js), so targets with uncollected loot can be preferred.
  *   - optional state.thieving observations/overrides for effects the save does
  *     not yet expose (for example a value read from the in-game Stealth line).
  *
@@ -17,7 +20,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DATA = path.join(__dirname, 'game_data', 'thieving.json');
+const LOOT_DATA = path.join(__dirname, 'game_data', 'thieving_loot.json');
 let cache = null;
+let lootCache = null;
 
 function data() {
   if (!cache) cache = JSON.parse(fs.readFileSync(DATA, 'utf8'));
@@ -26,7 +31,40 @@ function data() {
 
 function reload() {
   cache = null;
+  lootCache = null;
   return data();
+}
+
+function lootData() {
+  if (!lootCache) lootCache = JSON.parse(fs.readFileSync(LOOT_DATA, 'utf8'));
+  return lootCache;
+}
+
+function lootFor(targetId) {
+  const entry = (lootData().targets || {})[targetId];
+  return entry && Array.isArray(entry.all) ? entry.all : null;
+}
+
+/**
+ * Compare a target's drop-table items with the lifetime ThievingItemGained
+ * statistic. Without the gained map (offline tests / older saves) the status
+ * is unknown, so callers keep the legacy pure-XP ordering.
+ */
+function lootStatus(targetId, state) {
+  const ids = lootFor(targetId);
+  if (!ids) return { known: false, complete: null, total: 0, obtained: null, missing: [] };
+  const gained = state && state.thieving_item_gained;
+  if (!gained || typeof gained !== 'object') {
+    return { known: false, complete: null, total: ids.length, obtained: null, missing: [] };
+  }
+  const missing = ids.filter(id => !(Number(gained[id]) > 0));
+  return {
+    known: true,
+    complete: missing.length === 0,
+    total: ids.length,
+    obtained: ids.length - missing.length,
+    missing,
+  };
 }
 
 const BONUS_KEYS = [
@@ -115,6 +153,7 @@ function requirementStatus(target, state) {
 function evaluateTarget(target, stats, state, options = {}) {
   const db = data();
   const b = stats.bonuses;
+  const loot = lootStatus(target.id, state);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const perception = Math.max(0, Math.floor(
     (Number(target.perception) + b.target_perception_flat) *
@@ -169,6 +208,11 @@ function evaluateTarget(target, stats, state, options = {}) {
     requirements_verified: req.verified,
     unmet_requirements: req.unmet,
     unverified_requirements: req.unverified,
+    loot_known: loot.known,
+    loot_complete: loot.complete,
+    loot_total: loot.total,
+    loot_obtained: loot.obtained,
+    missing_loot: loot.missing,
     ui_calibrated: options.calibrated ? options.calibrated.has(target.id) : undefined,
   };
 }
@@ -200,8 +244,20 @@ function pickBest(evaluations) {
   })[0];
 }
 
+/**
+ * Training choice: among eligible candidates, prefer targets whose loot is
+ * not yet complete, then use pickBest's expected-XP/hour ordering. If no
+ * candidate has known incomplete loot, fall back to the normal best target.
+ */
+function pickTrainingTarget(evaluations) {
+  const eligible = (evaluations || []).filter(e => e.eligible);
+  const incomplete = eligible.filter(e => e.loot_known === true && e.loot_complete === false);
+  return pickBest(incomplete.length ? incomplete : eligible);
+}
+
 module.exports = {
-  DATA, BONUS_KEYS, data, reload, effectiveStats, evaluateTarget, rankTargets, pickBest,
+  DATA, LOOT_DATA, BONUS_KEYS, data, lootData, reload, effectiveStats, evaluateTarget,
+  rankTargets, pickBest, pickTrainingTarget, lootFor, lootStatus,
 };
 
 if (require.main === module) {
@@ -209,10 +265,12 @@ if (require.main === module) {
   const st = core.readState();
   const stats = effectiveStats(st);
   const best = pickBest(rankTargets(st));
+  const training = pickTrainingTarget(rankTargets(st));
   console.log(JSON.stringify({
     generated_at: new Date().toISOString(),
     stats,
     best,
+    training_best: training,
     top: rankTargets(st).filter(e => e.eligible).slice(0, 8),
   }, null, 2));
 }

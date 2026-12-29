@@ -447,6 +447,45 @@ function readMonsterKills(d) {
   return out;
 }
 
+// ------------------------------------------------------- thieving loot stats
+
+/**
+ * Read the lifetime per-item Thieving loot statistics from the save.
+ *
+ * Thieving.Statistics stores `ThievingItemGained` as an inner dictionary:
+ * [int32 byte-size][int32 entry count] then `count` pairs of
+ * [double quantity][7-bit length][MelvorBase:<ItemId>]. Only the inner layout
+ * is accepted; a malformed record is rejected as a whole and yields {} so the
+ * caller never mistakes a partial parse for "all loot obtained".
+ */
+function readThievingItemGained(d) {
+  const out = {};
+  const key = Buffer.from('MelvorBase:ThievingItemGained', 'latin1');
+  const idx = d.indexOf(key);
+  if (idx < 0) return out;
+  let pos = idx + key.length;
+  if (pos + 8 > d.length) return out;
+  const size = d.readInt32LE(pos); pos += 4;
+  const cnt = d.readInt32LE(pos); pos += 4;
+  if (!(size >= 0 && size <= 2 * 1024 * 1024) || !(cnt >= 0 && cnt <= 5000)) return out;
+  const end = pos + size;
+  if (end > d.length) return out;
+  const prefix = 'MelvorBase:';
+  for (let i = 0; i < cnt; i++) {
+    if (pos + 9 > end) return {};
+    const gained = d.readDoubleLE(pos); pos += 8;
+    const n = d[pos]; pos += 1;
+    if (!(n > prefix.length && n <= 80) || pos + n > end) return {};
+    const raw = d.subarray(pos, pos + n).toString('latin1');
+    pos += n;
+    if (!raw.startsWith(prefix)) return {};
+    const id = raw.slice(prefix.length);
+    if (!/^[A-Za-z0-9_]+$/.test(id)) return {};
+    if (Number.isFinite(gained) && gained > 0) out[id] = Math.min(1e9, Math.trunc(gained));
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- equipment
 
 const SLOTS = ['Helmet', 'Cape', 'Amulet', 'Ammo', 'Weapon', 'Torso', 'Offhand',
@@ -546,7 +585,7 @@ function readState() {
       alive: false, error: 'save file not found',
       active: { entity: '', action: '' }, skills: {}, bank: {},
       equipment: {}, food: { default: null, loadouts: {}, skills: {} }, header: {}, toolbelts: {},
-      monster_kills: {},
+      monster_kills: {}, thieving_item_gained: {},
     };
   }
   const mtimeMs = fs.statSync(savePath).mtimeMs;
@@ -560,6 +599,7 @@ function readState() {
   const food = readFood(data);
   const toolbelts = { Thieving: readToolbelt(data, 'Thieving') };
   const monsterKills = readMonsterKills(data);
+  const thievingItemGained = readThievingItemGained(data);
   return {
     alive: age <= ALIVE_AGE_S,
     age_s: round(age, 1),
@@ -578,6 +618,7 @@ function readState() {
     food,
     toolbelts,
     monster_kills: monsterKills,
+    thieving_item_gained: thievingItemGained,
   };
 }
 
@@ -585,7 +626,8 @@ module.exports = {
   SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SKILL_ORDER, SLOTS, TOOLBELT_SLOTS,
   findSave, decompressBytes, decompress, parseHeader, resolveSkill,
   buildXpTable, levelFromXp, readSkills, readBank, readFood, readEquipment,
-  selectedFood, readToolbelt, readEquipmentCounts, readMonsterKills, equippedItems, readState,
+  selectedFood, readToolbelt, readEquipmentCounts, readMonsterKills,
+  readThievingItemGained, equippedItems, readState,
 };
 
 if (require.main === module) {

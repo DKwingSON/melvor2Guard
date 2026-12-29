@@ -1,0 +1,1415 @@
+{
+ "schema": 1,
+ "source": "Data/Packages/MelvorBase.json (Melvor Idle 2 game package)",
+ "synced_at": "2026-12-29 15:55:42",
+ "targets": {
+  "Citizen": {
+   "common": [
+    "Stone",
+    "Bread"
+   ],
+   "rare": [
+    "Lemon",
+    "SilverTopazRing"
+   ],
+   "completion": [],
+   "all": [
+    "Stone",
+    "Bread",
+    "Lemon",
+    "SilverTopazRing"
+   ]
+  },
+  "Thug": {
+   "common": [
+    "LeatherBoots",
+    "LeatherVambraces",
+    "LeatherCowl",
+    "LeatherChaps",
+    "LeatherBody",
+    "CopperDefender",
+    "Rope",
+    "Lockpick"
+   ],
+   "rare": [
+    "SilverBar",
+    "SilverTopazAmulet",
+    "Balaclava"
+   ],
+   "completion": [],
+   "all": [
+    "LeatherBoots",
+    "LeatherVambraces",
+    "LeatherCowl",
+    "LeatherChaps",
+    "LeatherBody",
+    "CopperDefender",
+    "Rope",
+    "Lockpick",
+    "SilverBar",
+    "SilverTopazAmulet",
+    "Balaclava"
+   ]
+  },
+  "LockedThugChest": {
+   "common": [
+    "UncutTopaz",
+    "SilverBar",
+    "IronDagger",
+    "HardLeatherBoots",
+    "Rope"
+   ],
+   "rare": [
+    "HardLeatherCowl",
+    "GoldTopazRing",
+    "ThugArmband",
+    "ThugChestKeyHalfB"
+   ],
+   "completion": [],
+   "all": [
+    "UncutTopaz",
+    "SilverBar",
+    "IronDagger",
+    "HardLeatherBoots",
+    "Rope",
+    "HardLeatherCowl",
+    "GoldTopazRing",
+    "ThugArmband",
+    "ThugChestKeyHalfB"
+   ]
+  },
+  "ThugChief": {
+   "common": [
+    "CopperGloves",
+    "CopperHelmet",
+    "CopperMallet",
+    "CopperPlatebody",
+    "Lockpick",
+    "BeefSandwich",
+    "String",
+    "Topaz"
+   ],
+   "rare": [
+    "IronMallet",
+    "ThugChiefRing",
+    "ThugChestKeyHalfA"
+   ],
+   "completion": [],
+   "all": [
+    "CopperGloves",
+    "CopperHelmet",
+    "CopperMallet",
+    "CopperPlatebody",
+    "Lockpick",
+    "BeefSandwich",
+    "String",
+    "Topaz",
+    "IronMallet",
+    "ThugChiefRing",
+    "ThugChestKeyHalfA"
+   ]
+  },
+  "CookingStall": {
+   "common": [
+    "Wheat",
+    "Bread",
+    "Flour",
+    "Milk",
+    "Cheese",
+    "RawChicken",
+    "RawBeef",
+    "BasicDough",
+    "CakeBase",
+    "SweetDough",
+    "SushiBase"
+   ],
+   "rare": [],
+   "completion": [],
+   "all": [
+    "Wheat",
+    "Bread",
+    "Flour",
+    "Milk",
+    "Cheese",
+    "RawChicken",
+    "RawBeef",
+    "BasicDough",
+    "CakeBase",
+    "SweetDough",
+    "SushiBase"
+   ]
+  },
+  "Craftsman": {
+   "common": [
+    "Clay",
+    "BucketofSand",
+    "BucketofWater",
+    "EmptyVial",
+    "String",
+    "Bowstring",
+    "Rope",
+    "MoltenGlass"
+   ],
+   "rare": [
+    "UnpoweredOrb",
+    "EmptyLantern",
+    "CraftmansMonocle"
+   ],
+   "completion": [],
+   "all": [
+    "Clay",
+    "BucketofSand",
+    "BucketofWater",
+    "EmptyVial",
+    "String",
+    "Bowstring",
+    "Rope",
+    "MoltenGlass",
+    "UnpoweredOrb",
+    "EmptyLantern",
+    "CraftmansMonocle"
+   ]
+  },
+  "Fisherman": {
+   "common": [
+    "BasicBait",
+    "RawShrimp",
+    "RawSardine",
+    "RawHerring",
+    "RawPerch",
+    "RawPike"
+   ],
+   "rare": [
+    "RawSalmon",
+    "RawLobster",
+    "FishermansRaincoat"
+   ],
+   "completion": [],
+   "all": [
+    "BasicBait",
+    "RawShrimp",
+    "RawSardine",
+    "RawHerring",
+    "RawPerch",
+    "RawPike",
+    "RawSalmon",
+    "RawLobster",
+    "FishermansRaincoat"
+   ]
+  },
+  "Chef": {
+   "common": [
+    "Bread",
+    "Beef",
+    "ChickenSandwich",
+    "BananaPancake",
+    "StrawberryCake",
+    "TroutSushi"
+   ],
+   "rare": [
+    "ApplePie",
+    "SalmonSushi",
+    "ChefsHat"
+   ],
+   "completion": [],
+   "all": [
+    "Bread",
+    "Beef",
+    "ChickenSandwich",
+    "BananaPancake",
+    "StrawberryCake",
+    "TroutSushi",
+    "ApplePie",
+    "SalmonSushi",
+    "ChefsHat"
+   ]
+  },
+  "Farmer": {
+   "common": [
+    "Potato",
+    "Onion",
+    "Lettuce",
+    "Wheat",
+    "Garlic"
+   ],
+   "rare": [
+    "Corn",
+    "StrawHat",
+    "RanchersChestKeyHalfA"
+   ],
+   "completion": [],
+   "all": [
+    "Potato",
+    "Onion",
+    "Lettuce",
+    "Wheat",
+    "Garlic",
+    "Corn",
+    "StrawHat",
+    "RanchersChestKeyHalfA"
+   ]
+  },
+  "LockedRanchersChest": {
+   "common": [
+    "Feathers",
+    "Cowhide",
+    "Wool",
+    "Silk",
+    "Grain"
+   ],
+   "rare": [
+    "ElkHide",
+    "ElkAntler",
+    "RanchersBelt",
+    "RanchersChestKeyHalfB"
+   ],
+   "completion": [],
+   "all": [
+    "Feathers",
+    "Cowhide",
+    "Wool",
+    "Silk",
+    "Grain",
+    "ElkHide",
+    "ElkAntler",
+    "RanchersBelt",
+    "RanchersChestKeyHalfB"
+   ]
+  },
+  "MarketSeedStall": {
+   "common": [
+    "PotatoSeed",
+    "OnionSeed",
+    "LettuceSeed",
+    "WheatSeed",
+    "GarlicSeed",
+    "StrawberrySeed",
+    "CabbageSeed",
+    "CornSeed",
+    "SugarcaneStalk",
+    "PenrilHerbSeed",
+    "SourweedHerbSeed",
+    "MantalymeHerbSeed",
+    "NomelHerbSeed"
+   ],
+   "rare": [
+    "BananaTreeSeed",
+    "AppleTreeSeed",
+    "CherryTreeSeed"
+   ],
+   "completion": [],
+   "all": [
+    "PotatoSeed",
+    "OnionSeed",
+    "LettuceSeed",
+    "WheatSeed",
+    "GarlicSeed",
+    "StrawberrySeed",
+    "CabbageSeed",
+    "CornSeed",
+    "SugarcaneStalk",
+    "PenrilHerbSeed",
+    "SourweedHerbSeed",
+    "MantalymeHerbSeed",
+    "NomelHerbSeed",
+    "BananaTreeSeed",
+    "AppleTreeSeed",
+    "CherryTreeSeed"
+   ]
+  },
+  "Herbalist": {
+   "common": [
+    "WoodcuttingPotionP1A",
+    "FishingPotionP1A",
+    "MiningPotionP1A",
+    "WoodcuttingPotionP2A",
+    "FishingPotionP2A",
+    "MiningPotionP2A",
+    "PenrilHerbSeed",
+    "SourweedHerbSeed",
+    "MantalymeHerbSeed",
+    "NomelHerbSeed",
+    "OxilymeHerbSeed",
+    "EmptyVial"
+   ],
+   "rare": [
+    "SporlyleHerbSeed",
+    "MortarandPestle"
+   ],
+   "completion": [],
+   "all": [
+    "WoodcuttingPotionP1A",
+    "FishingPotionP1A",
+    "MiningPotionP1A",
+    "WoodcuttingPotionP2A",
+    "FishingPotionP2A",
+    "MiningPotionP2A",
+    "PenrilHerbSeed",
+    "SourweedHerbSeed",
+    "MantalymeHerbSeed",
+    "NomelHerbSeed",
+    "OxilymeHerbSeed",
+    "EmptyVial",
+    "SporlyleHerbSeed",
+    "MortarandPestle"
+   ]
+  },
+  "WizardScholar": {
+   "common": [
+    "AirRune",
+    "WaterRune",
+    "MindRune",
+    "AirStaff",
+    "WaterWand",
+    "ChaosRune",
+    "AdeptWizardBottoms",
+    "AirWizardHat"
+   ],
+   "rare": [
+    "WaterWizardBoots",
+    "AirRune",
+    "WaterRune",
+    "LostSiblingsWandCollectable"
+   ],
+   "completion": [],
+   "all": [
+    "AirRune",
+    "WaterRune",
+    "MindRune",
+    "AirStaff",
+    "WaterWand",
+    "ChaosRune",
+    "AdeptWizardBottoms",
+    "AirWizardHat",
+    "WaterWizardBoots",
+    "LostSiblingsWandCollectable"
+   ]
+  },
+  "Runecrafter": {
+   "common": [
+    "EarthRune",
+    "MindRune",
+    "FireRune",
+    "ChaosRune",
+    "BodyRune",
+    "DeathRune",
+    "RuneEssence"
+   ],
+   "rare": [
+    "AirRune",
+    "WaterRune",
+    "EarthRune",
+    "FireRune",
+    "RunecraftersTiara"
+   ],
+   "completion": [],
+   "all": [
+    "EarthRune",
+    "MindRune",
+    "FireRune",
+    "ChaosRune",
+    "BodyRune",
+    "DeathRune",
+    "RuneEssence",
+    "AirRune",
+    "WaterRune",
+    "RunecraftersTiara"
+   ]
+  },
+  "Wizard": {
+   "common": [
+    "ChaosRune",
+    "BodyRune",
+    "DeathRune",
+    "AirBattlewand",
+    "WaterBattlestaff",
+    "EarthWizardHat",
+    "FireWizardRobes"
+   ],
+   "rare": [
+    "DustWizardRobes",
+    "DecayRune",
+    "MystifyWand"
+   ],
+   "completion": [],
+   "all": [
+    "ChaosRune",
+    "BodyRune",
+    "DeathRune",
+    "AirBattlewand",
+    "WaterBattlestaff",
+    "EarthWizardHat",
+    "FireWizardRobes",
+    "DustWizardRobes",
+    "DecayRune",
+    "MystifyWand"
+   ]
+  },
+  "ForbiddenLibrary": {
+   "common": [
+    "BodyRune",
+    "DeathRune",
+    "DecayRune",
+    "FireBattlestaff",
+    "MysticAirWand",
+    "AirRune",
+    "WaterRune",
+    "EarthRune",
+    "FireRune",
+    "ChaosRune",
+    "SilverKeyForbiddenLibrary"
+   ],
+   "rare": [],
+   "completion": [
+    "FireBattlewand",
+    "EarthBattlestaff",
+    "MysticAirWand",
+    "MysticWaterStaff",
+    "MysticEarthWand",
+    "MysticFireStaff",
+    "ExperimenterBook",
+    "CursedCirclet",
+    "ForbiddenGrimoire"
+   ],
+   "all": [
+    "BodyRune",
+    "DeathRune",
+    "DecayRune",
+    "FireBattlestaff",
+    "MysticAirWand",
+    "AirRune",
+    "WaterRune",
+    "EarthRune",
+    "FireRune",
+    "ChaosRune",
+    "SilverKeyForbiddenLibrary",
+    "FireBattlewand",
+    "EarthBattlestaff",
+    "MysticWaterStaff",
+    "MysticEarthWand",
+    "MysticFireStaff",
+    "ExperimenterBook",
+    "CursedCirclet",
+    "ForbiddenGrimoire"
+   ]
+  },
+  "Bandit": {
+   "common": [
+    "OakBow",
+    "StuddedLeatherShield",
+    "ChainmailCowl",
+    "SteelCrossbow",
+    "TopazBolts",
+    "SteelArrows",
+    "SalmonSoup",
+    "Lockpick"
+   ],
+   "rare": [
+    "Mithril2HCrossbow",
+    "ChainmailChaps",
+    "BanditGloves"
+   ],
+   "completion": [],
+   "all": [
+    "OakBow",
+    "StuddedLeatherShield",
+    "ChainmailCowl",
+    "SteelCrossbow",
+    "TopazBolts",
+    "SteelArrows",
+    "SalmonSoup",
+    "Lockpick",
+    "Mithril2HCrossbow",
+    "ChainmailChaps",
+    "BanditGloves"
+   ]
+  },
+  "BanditFletcher": {
+   "common": [
+    "IronArrows",
+    "SteelArrows",
+    "MithrilArrows",
+    "AdamantArrows",
+    "OakBow",
+    "WillowBow",
+    "MithrilJavelin",
+    "AdamantJavelin"
+   ],
+   "rare": [
+    "MapleBow",
+    "RuneJavelin",
+    "FletchersVambrace"
+   ],
+   "completion": [],
+   "all": [
+    "IronArrows",
+    "SteelArrows",
+    "MithrilArrows",
+    "AdamantArrows",
+    "OakBow",
+    "WillowBow",
+    "MithrilJavelin",
+    "AdamantJavelin",
+    "MapleBow",
+    "RuneJavelin",
+    "FletchersVambrace"
+   ]
+  },
+  "BanditWoodcutter": {
+   "common": [
+    "Stick",
+    "NormalLog",
+    "OakLog",
+    "WillowLog",
+    "TeakLog",
+    "MapleLog",
+    "MahoganyLog"
+   ],
+   "rare": [
+    "BirdNest",
+    "EagleNest",
+    "YewLog",
+    "WoodcuttersGloves",
+    "BushyAxe"
+   ],
+   "completion": [],
+   "all": [
+    "Stick",
+    "NormalLog",
+    "OakLog",
+    "WillowLog",
+    "TeakLog",
+    "MapleLog",
+    "MahoganyLog",
+    "BirdNest",
+    "EagleNest",
+    "YewLog",
+    "WoodcuttersGloves",
+    "BushyAxe"
+   ]
+  },
+  "BanditLeader": {
+   "common": [
+    "SteelArrows",
+    "MithrilArrows",
+    "AdamantArrows",
+    "RuneArrows",
+    "WillowBow",
+    "MapleBow",
+    "YewBow",
+    "HardLeatherChaps",
+    "ChainmailBody",
+    "HardElkLeatherVambraces",
+    "Lockpick"
+   ],
+   "rare": [
+    "HardElkLeatherBoots",
+    "StuddedElkLeatherVambraces",
+    "BanditBow"
+   ],
+   "completion": [],
+   "all": [
+    "SteelArrows",
+    "MithrilArrows",
+    "AdamantArrows",
+    "RuneArrows",
+    "WillowBow",
+    "MapleBow",
+    "YewBow",
+    "HardLeatherChaps",
+    "ChainmailBody",
+    "HardElkLeatherVambraces",
+    "Lockpick",
+    "HardElkLeatherBoots",
+    "StuddedElkLeatherVambraces",
+    "BanditBow"
+   ]
+  },
+  "StolenGoods": {
+   "common": [
+    "TopazBolts",
+    "Lockpick",
+    "SapphireBolts",
+    "RubyBolts",
+    "IronArrows",
+    "SteelArrows",
+    "MithrilArrows",
+    "IronJavelin",
+    "SteelJavelin",
+    "MithrilJavelin",
+    "ElkLeatherVambraces",
+    "ElkLeatherBoots",
+    "ElkLeatherCowl",
+    "ElkLeatherShield",
+    "ElkLeatherChaps",
+    "ElkLeatherBody",
+    "SilverKeyStolenGoods"
+   ],
+   "rare": [],
+   "completion": [
+    "HardElkLeatherVambraces",
+    "HardElkLeatherBoots",
+    "HardElkLeatherCowl",
+    "HardElkLeatherShield",
+    "HardElkLeatherChaps",
+    "HardElkLeatherBody",
+    "EmeraldBolts",
+    "DiamondBolts",
+    "AdamantArrows",
+    "RuneArrows",
+    "AdamantJavelin",
+    "RuneJavelin",
+    "GoldQuiver",
+    "Reslinger2HCrossbow"
+   ],
+   "all": [
+    "TopazBolts",
+    "Lockpick",
+    "SapphireBolts",
+    "RubyBolts",
+    "IronArrows",
+    "SteelArrows",
+    "MithrilArrows",
+    "IronJavelin",
+    "SteelJavelin",
+    "MithrilJavelin",
+    "ElkLeatherVambraces",
+    "ElkLeatherBoots",
+    "ElkLeatherCowl",
+    "ElkLeatherShield",
+    "ElkLeatherChaps",
+    "ElkLeatherBody",
+    "SilverKeyStolenGoods",
+    "HardElkLeatherVambraces",
+    "HardElkLeatherBoots",
+    "HardElkLeatherCowl",
+    "HardElkLeatherShield",
+    "HardElkLeatherChaps",
+    "HardElkLeatherBody",
+    "EmeraldBolts",
+    "DiamondBolts",
+    "AdamantArrows",
+    "RuneArrows",
+    "AdamantJavelin",
+    "RuneJavelin",
+    "GoldQuiver",
+    "Reslinger2HCrossbow"
+   ]
+  },
+  "Blacksmith": {
+   "common": [
+    "CopperHelmet",
+    "CopperDagger",
+    "IronSword",
+    "IronHelmet",
+    "SteelDagger",
+    "Steel2HSword",
+    "SteelHelmet",
+    "MithrilDefender",
+    "MithrilMallet",
+    "MithrilShield",
+    "MithrilPlatebody"
+   ],
+   "rare": [
+    "Adamant2HSword",
+    "AdamantHelmet",
+    "BlacksmithsTongs"
+   ],
+   "completion": [],
+   "all": [
+    "CopperHelmet",
+    "CopperDagger",
+    "IronSword",
+    "IronHelmet",
+    "SteelDagger",
+    "Steel2HSword",
+    "SteelHelmet",
+    "MithrilDefender",
+    "MithrilMallet",
+    "MithrilShield",
+    "MithrilPlatebody",
+    "Adamant2HSword",
+    "AdamantHelmet",
+    "BlacksmithsTongs"
+   ]
+  },
+  "CraftingStall": {
+   "common": [
+    "Leather",
+    "Wool",
+    "Silk",
+    "String",
+    "SpiderSilk",
+    "ReinforcedString",
+    "WolfFur",
+    "ScabjawBeastHorn",
+    "ElkLeather"
+   ],
+   "rare": [],
+   "completion": [],
+   "all": [
+    "Leather",
+    "Wool",
+    "Silk",
+    "String",
+    "SpiderSilk",
+    "ReinforcedString",
+    "WolfFur",
+    "ScabjawBeastHorn",
+    "ElkLeather"
+   ]
+  },
+  "LockedBankChest": {
+   "common": [
+    "Topaz",
+    "Sapphire",
+    "SilverBar",
+    "GoldBar"
+   ],
+   "rare": [
+    "Diamond",
+    "JewelledNecklace",
+    "BankBox",
+    "BankChestKeyHalfB"
+   ],
+   "completion": [],
+   "all": [
+    "Topaz",
+    "Sapphire",
+    "SilverBar",
+    "GoldBar",
+    "Diamond",
+    "JewelledNecklace",
+    "BankBox",
+    "BankChestKeyHalfB"
+   ]
+  },
+  "CapitalCitizen": {
+   "common": [
+    "SilverBar",
+    "SilverTopazRing",
+    "SilverTopazAmulet",
+    "SilverSapphireRing",
+    "GoldRubyAmulet",
+    "Bread",
+    "BeefSandwich",
+    "ChickenSandwich"
+   ],
+   "rare": [
+    "SilverEmeraldRing",
+    "SilverDiamondRing",
+    "CommonerShoes",
+    "BankChestKeyHalfA"
+   ],
+   "completion": [],
+   "all": [
+    "SilverBar",
+    "SilverTopazRing",
+    "SilverTopazAmulet",
+    "SilverSapphireRing",
+    "GoldRubyAmulet",
+    "Bread",
+    "BeefSandwich",
+    "ChickenSandwich",
+    "SilverEmeraldRing",
+    "SilverDiamondRing",
+    "CommonerShoes",
+    "BankChestKeyHalfA"
+   ]
+  },
+  "CapitalSeedStall": {
+   "common": [
+    "CornSeed",
+    "WatermelonSeed",
+    "SnapeGrassSeed",
+    "TomatoSeed",
+    "CarrotSeed",
+    "PumpkinSeed",
+    "BlackGrapeSeed",
+    "CabbageSeed",
+    "CauliflowerSeed",
+    "NomelHerbSeed",
+    "OxilymeHerbSeed",
+    "SporlyleHerbSeed",
+    "LarxHerbSeed",
+    "BarrentoeHerbSeed"
+   ],
+   "rare": [
+    "PeachTreeSeed",
+    "OrangeTreeSeed",
+    "MangoTreeSeed"
+   ],
+   "completion": [],
+   "all": [
+    "CornSeed",
+    "WatermelonSeed",
+    "SnapeGrassSeed",
+    "TomatoSeed",
+    "CarrotSeed",
+    "PumpkinSeed",
+    "BlackGrapeSeed",
+    "CabbageSeed",
+    "CauliflowerSeed",
+    "NomelHerbSeed",
+    "OxilymeHerbSeed",
+    "SporlyleHerbSeed",
+    "LarxHerbSeed",
+    "BarrentoeHerbSeed",
+    "PeachTreeSeed",
+    "OrangeTreeSeed",
+    "MangoTreeSeed"
+   ]
+  },
+  "Miner": {
+   "common": [
+    "Stone",
+    "CopperOre",
+    "IronOre",
+    "Coal",
+    "MithrilOre",
+    "AdamantiteOre"
+   ],
+   "rare": [
+    "RuniteOre",
+    "DawnsteelOre",
+    "MinersHelmet",
+    "MinersBoots"
+   ],
+   "completion": [],
+   "all": [
+    "Stone",
+    "CopperOre",
+    "IronOre",
+    "Coal",
+    "MithrilOre",
+    "AdamantiteOre",
+    "RuniteOre",
+    "DawnsteelOre",
+    "MinersHelmet",
+    "MinersBoots"
+   ]
+  },
+  "StoneMason": {
+   "common": [
+    "Stone",
+    "Clay",
+    "Blackstone",
+    "BlackstonePowder",
+    "MiningPotionP2A",
+    "SmithingPotionP2A"
+   ],
+   "rare": [
+    "UncutEmerald",
+    "Geode",
+    "Stone",
+    "PrizedStoneCollectable"
+   ],
+   "completion": [],
+   "all": [
+    "Stone",
+    "Clay",
+    "Blackstone",
+    "BlackstonePowder",
+    "MiningPotionP2A",
+    "SmithingPotionP2A",
+    "UncutEmerald",
+    "Geode",
+    "PrizedStoneCollectable"
+   ]
+  },
+  "Carpenter": {
+   "common": [
+    "NormalLog",
+    "TeakLog",
+    "MahoganyLog",
+    "MagicLog",
+    "WoodcuttingPotionP1A",
+    "CraftingPotionP1A",
+    "FletchingPotionP1A"
+   ],
+   "rare": [
+    "HardOakLog",
+    "RedwoodLog",
+    "BlessedLog",
+    "KeltestaTop",
+    "PrizedLogCollectable"
+   ],
+   "completion": [],
+   "all": [
+    "NormalLog",
+    "TeakLog",
+    "MahoganyLog",
+    "MagicLog",
+    "WoodcuttingPotionP1A",
+    "CraftingPotionP1A",
+    "FletchingPotionP1A",
+    "HardOakLog",
+    "RedwoodLog",
+    "BlessedLog",
+    "KeltestaTop",
+    "PrizedLogCollectable"
+   ]
+  },
+  "OreStall": {
+   "common": [
+    "CopperOre",
+    "IronOre",
+    "Coal",
+    "SilverOre",
+    "GoldOre",
+    "MithrilOre",
+    "AdamantiteOre",
+    "RuniteOre",
+    "DawnsteelOre",
+    "DragoniteOre"
+   ],
+   "rare": [],
+   "completion": [],
+   "all": [
+    "CopperOre",
+    "IronOre",
+    "Coal",
+    "SilverOre",
+    "GoldOre",
+    "MithrilOre",
+    "AdamantiteOre",
+    "RuniteOre",
+    "DawnsteelOre",
+    "DragoniteOre"
+   ]
+  },
+  "DeepMine": {
+   "common": [
+    "SilverOre",
+    "RuneEssence",
+    "PureEssence",
+    "Coal",
+    "GoldOre",
+    "MithrilOre",
+    "AdamantiteOre",
+    "UncutTopaz",
+    "UncutSapphire",
+    "UncutRuby",
+    "Topaz",
+    "Sapphire",
+    "Ruby",
+    "SilverKeyDeepMine"
+   ],
+   "rare": [],
+   "completion": [
+    "UncutDiamond",
+    "UncutJadestone",
+    "Diamond",
+    "Jadestone",
+    "RuniteOre",
+    "DawnsteelOre",
+    "DragoniteOre",
+    "GemVeinLantern",
+    "AncientStoneSplint",
+    "GemstoneFragment"
+   ],
+   "all": [
+    "SilverOre",
+    "RuneEssence",
+    "PureEssence",
+    "Coal",
+    "GoldOre",
+    "MithrilOre",
+    "AdamantiteOre",
+    "UncutTopaz",
+    "UncutSapphire",
+    "UncutRuby",
+    "Topaz",
+    "Sapphire",
+    "Ruby",
+    "SilverKeyDeepMine",
+    "UncutDiamond",
+    "UncutJadestone",
+    "Diamond",
+    "Jadestone",
+    "RuniteOre",
+    "DawnsteelOre",
+    "DragoniteOre",
+    "GemVeinLantern",
+    "AncientStoneSplint",
+    "GemstoneFragment"
+   ]
+  },
+  "PalaceCitizen": {
+   "common": [
+    "GoldBar",
+    "GoldTopazRing",
+    "GoldTopazAmulet",
+    "GoldRubyRing",
+    "GoldRubyAmulet",
+    "GoldEmeraldRing",
+    "GoldEmeraldAmulet",
+    "PumpkinPie"
+   ],
+   "rare": [
+    "GoldDiamondRing",
+    "GoldDiamondAmulet",
+    "FancyTop"
+   ],
+   "completion": [],
+   "all": [
+    "GoldBar",
+    "GoldTopazRing",
+    "GoldTopazAmulet",
+    "GoldRubyRing",
+    "GoldRubyAmulet",
+    "GoldEmeraldRing",
+    "GoldEmeraldAmulet",
+    "PumpkinPie",
+    "GoldDiamondRing",
+    "GoldDiamondAmulet",
+    "FancyTop"
+   ]
+  },
+  "GemStall": {
+   "common": [
+    "UncutTopaz",
+    "UncutSapphire",
+    "UncutRuby",
+    "UncutEmerald",
+    "UncutDiamond",
+    "UncutJadestone"
+   ],
+   "rare": [],
+   "completion": [],
+   "all": [
+    "UncutTopaz",
+    "UncutSapphire",
+    "UncutRuby",
+    "UncutEmerald",
+    "UncutDiamond",
+    "UncutJadestone"
+   ]
+  },
+  "PalaceGuard": {
+   "common": [
+    "Sugar",
+    "Lockpick",
+    "AdamantScimitar",
+    "AdamantGloves",
+    "RuneHelmet",
+    "RuneScimitar",
+    "RuneShield",
+    "DawnsteelScimitar",
+    "DawnsteelPlatebody"
+   ],
+   "rare": [
+    "DragonGloves",
+    "DragonScimitar",
+    "PalaceScimitar"
+   ],
+   "completion": [],
+   "all": [
+    "Sugar",
+    "Lockpick",
+    "AdamantScimitar",
+    "AdamantGloves",
+    "RuneHelmet",
+    "RuneScimitar",
+    "RuneShield",
+    "DawnsteelScimitar",
+    "DawnsteelPlatebody",
+    "DragonGloves",
+    "DragonScimitar",
+    "PalaceScimitar"
+   ]
+  },
+  "PalaceBattlemage": {
+   "common": [
+    "EarthRune",
+    "AirRune",
+    "WaterRune",
+    "DecayRune",
+    "SmokeWizardHat",
+    "SmokeWizardBoots",
+    "MistWizardRobes"
+   ],
+   "rare": [
+    "ElementalWizardHat",
+    "EarthFuryWand",
+    "PalaceWand"
+   ],
+   "completion": [],
+   "all": [
+    "EarthRune",
+    "AirRune",
+    "WaterRune",
+    "DecayRune",
+    "SmokeWizardHat",
+    "SmokeWizardBoots",
+    "MistWizardRobes",
+    "ElementalWizardHat",
+    "EarthFuryWand",
+    "PalaceWand"
+   ]
+  },
+  "PalaceVault": {
+   "common": [
+    "Emerald",
+    "Diamond",
+    "GoldEmeraldRing",
+    "GoldEmeraldAmulet",
+    "GoldDiamondRing",
+    "GoldDiamondAmulet",
+    "Jadestone",
+    "SilverKeyPalaceVault"
+   ],
+   "rare": [],
+   "completion": [
+    "GoldJadestoneAmulet",
+    "WingedBoots",
+    "AphirosMedallion"
+   ],
+   "all": [
+    "Emerald",
+    "Diamond",
+    "GoldEmeraldRing",
+    "GoldEmeraldAmulet",
+    "GoldDiamondRing",
+    "GoldDiamondAmulet",
+    "Jadestone",
+    "SilverKeyPalaceVault",
+    "GoldJadestoneAmulet",
+    "WingedBoots",
+    "AphirosMedallion"
+   ]
+  },
+  "LockedBeastChest": {
+   "common": [
+    "StripedHyenaHide",
+    "WolfFur",
+    "ScabjawBeastHorn",
+    "BloodhawkTalon",
+    "ElkAntler",
+    "ElkHide"
+   ],
+   "rare": [
+    "CaribouHide",
+    "CaribouAntler",
+    "BeastcraftersKnife",
+    "MapToToragGrounds",
+    "BeastChestKeyHalfB"
+   ],
+   "completion": [],
+   "all": [
+    "StripedHyenaHide",
+    "WolfFur",
+    "ScabjawBeastHorn",
+    "BloodhawkTalon",
+    "ElkAntler",
+    "ElkHide",
+    "CaribouHide",
+    "CaribouAntler",
+    "BeastcraftersKnife",
+    "MapToToragGrounds",
+    "BeastChestKeyHalfB"
+   ]
+  },
+  "Hunter": {
+   "common": [
+    "BasicSnare",
+    "Lockpick",
+    "BasicSmallBirdCatcher",
+    "BasicNet",
+    "BasicLargeBirdNet",
+    "BasicPitfallTrap",
+    "BasicButterflyKit",
+    "BasicSpiritBox",
+    "ReinforcedSnare",
+    "ReinforcedSmallBirdCatcher",
+    "ReinforcedNet",
+    "ReinforcedLargeBirdNet",
+    "ReinforcedPitfallTrap",
+    "ReinforcedButterflyKit",
+    "ReinforcedSpiritBox",
+    "DragonSpear"
+   ],
+   "rare": [
+    "FortifiedString",
+    "RetrackerKit",
+    "BeastChestKeyHalfA"
+   ],
+   "completion": [],
+   "all": [
+    "BasicSnare",
+    "Lockpick",
+    "BasicSmallBirdCatcher",
+    "BasicNet",
+    "BasicLargeBirdNet",
+    "BasicPitfallTrap",
+    "BasicButterflyKit",
+    "BasicSpiritBox",
+    "ReinforcedSnare",
+    "ReinforcedSmallBirdCatcher",
+    "ReinforcedNet",
+    "ReinforcedLargeBirdNet",
+    "ReinforcedPitfallTrap",
+    "ReinforcedButterflyKit",
+    "ReinforcedSpiritBox",
+    "DragonSpear",
+    "FortifiedString",
+    "RetrackerKit",
+    "BeastChestKeyHalfA"
+   ]
+  },
+  "Chieftain": {
+   "common": [
+    "BlackFangArrow",
+    "BlackFangBolts",
+    "DragonBoneArrow",
+    "DragonBoneBolts",
+    "ScabjawBeastAmulet",
+    "WildebeastDagger",
+    "GriffinClaws",
+    "BeastslayerBodyIII"
+   ],
+   "rare": [
+    "SpectreAmulet",
+    "BeastslayerHelmetIV",
+    "BeastslayerGloves"
+   ],
+   "completion": [],
+   "all": [
+    "BlackFangArrow",
+    "BlackFangBolts",
+    "DragonBoneArrow",
+    "DragonBoneBolts",
+    "ScabjawBeastAmulet",
+    "WildebeastDagger",
+    "GriffinClaws",
+    "BeastslayerBodyIII",
+    "SpectreAmulet",
+    "BeastslayerHelmetIV",
+    "BeastslayerGloves"
+   ]
+  },
+  "Astrologer": {
+   "common": [
+    "Stardust",
+    "MagicDust",
+    "MoonlightMinnow",
+    "EarthRune",
+    "FireRune"
+   ],
+   "rare": [
+    "AstralRune",
+    "GoldenStardust",
+    "Astrolabe"
+   ],
+   "completion": [],
+   "all": [
+    "Stardust",
+    "MagicDust",
+    "MoonlightMinnow",
+    "EarthRune",
+    "FireRune",
+    "AstralRune",
+    "GoldenStardust",
+    "Astrolabe"
+   ]
+  },
+  "CapitalGuard": {
+   "common": [],
+   "rare": [
+    "ConfiscatedVisitorPass"
+   ],
+   "completion": [],
+   "all": [
+    "ConfiscatedVisitorPass"
+   ]
+  },
+  "Archivist": {
+   "common": [
+    "AirRune",
+    "MindRune",
+    "UnpoweredOrb",
+    "DeathRune",
+    "AttunedEssence",
+    "DustWizardHat",
+    "DustWizardBoots",
+    "DustWizardRobes",
+    "RunecraftingPotionP2B"
+   ],
+   "rare": [
+    "IvoryAthenaeumKey"
+   ],
+   "completion": [],
+   "all": [
+    "AirRune",
+    "MindRune",
+    "UnpoweredOrb",
+    "DeathRune",
+    "AttunedEssence",
+    "DustWizardHat",
+    "DustWizardBoots",
+    "DustWizardRobes",
+    "RunecraftingPotionP2B",
+    "IvoryAthenaeumKey"
+   ]
+  },
+  "LowerFloors": {
+   "common": [
+    "Bread",
+    "Lockpick",
+    "AdamantHelmet",
+    "MudWizardHat",
+    "HardElkLeatherCowl",
+    "MeleePotionP2B",
+    "RangedPotionP2B",
+    "MagicPotionP2B",
+    "AdamantLantern",
+    "Rope",
+    "BigBone"
+   ],
+   "rare": [],
+   "completion": [
+    "MapofLowerFloors",
+    "AbyssalVaultKeyMould"
+   ],
+   "all": [
+    "Bread",
+    "Lockpick",
+    "AdamantHelmet",
+    "MudWizardHat",
+    "HardElkLeatherCowl",
+    "MeleePotionP2B",
+    "RangedPotionP2B",
+    "MagicPotionP2B",
+    "AdamantLantern",
+    "Rope",
+    "BigBone",
+    "MapofLowerFloors",
+    "AbyssalVaultKeyMould"
+   ]
+  },
+  "AbyssalVaultDoor": {
+   "common": [
+    "MapleLog",
+    "AdamantiteBar",
+    "FireRune",
+    "DecayRune",
+    "Charcoal",
+    "Soot",
+    "Ruby",
+    "RuniteBar"
+   ],
+   "rare": [],
+   "completion": [],
+   "all": [
+    "MapleLog",
+    "AdamantiteBar",
+    "FireRune",
+    "DecayRune",
+    "Charcoal",
+    "Soot",
+    "Ruby",
+    "RuniteBar"
+   ]
+  }
+ }
+}
