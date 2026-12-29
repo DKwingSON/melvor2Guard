@@ -94,8 +94,6 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有�
 
 **训练配方输入也不再手写**：对能解析官网配方的训练技能，planner 先确定本轮要执行的动作（`skill_playbook_driver.selectTrainAction()` 按官网等级与 XP/h 从已校准动作选优，或使用显式 `train.item`），再用 `recipe_data.recipeForAction()` 取该动作的官网配方，把 `ingredients` 变成自动补给种子并继续沿依赖图递归。阈值=`原料数量 × train.supply_batches`（默认 60）；例如 Fletching 在 Lv1 选 HeadlessArrows 时推导 ArrowShaft≥600、Feathers≥60，Lv10 选 CopperArrows 时自动改为 CopperArrowtips≥240、HeadlessArrows≥240。Fletching、Smithing、Cooking 的 `plans.json` 已无手写 `supplies`，Fletching、Smithing、Runecrafting、Crafting、Herblore、Hunting、Beastcrafting 已无固定 `train.item`；Cooking 不再固定 `raw_perch`，而是随当前选中的 MoonlightMinnow 配方推导 RawMoonlightMinnow。Herblore/Hunting 官方缺 `action_ms`，暂以每次动作 XP 排序；只有 Fishing（饵料约束）与 Agility（无官方动作表）保留固定训练动作。当前等级没有已校准动作时返回 `blocked/train_unavailable`，不会反复抛异常。缺少已校准生产者只标记 `ui_uncalibrated`（执行层，采样可后补），依赖结构仍按官网配方完整展开；真正缺货且无可执行路线时明确报出。
 
-**依赖图可视化（只读）**：`node scripts/visualize_deps.js [Skill]`（或 `npm run deps`）复用 planner 的种子、官网配方展开与连边逻辑，输出 `.runtime/dependency_graph.html`（按技能切换标签页、悬停高亮上下游、点击节点看详情）和 PNG 预览（默认当前目标，否则 `Ranged`；可用 `--png-skill <Skill>` 指定）。图中虚线节点表示尚未采样到已校准生产动作（`ui_uncalibrated`），依赖结构本身仍完整；把校准补进 `ui_map` 后重新生成即可。
-
 ### 消耗品贪心与装弹守卫（当前已校准 Ranged 的 Ammo 槽）
 
 箭矢必须装进**箭袋（装备栏的 弹药/Ammo 槽）**才能射击：槽空或箭打光时角色仍处于 `Combat / <怪>` 但一次伤害都打不出（站着挨打），所以不能只看 `ActiveActionName`。

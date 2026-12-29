@@ -38,7 +38,6 @@
 |---|---|
 | 离线决策回归（必跑） | `node tests/test_planner.js` |
 | 顾问回归 | `node tests/test_advisor.mjs` |
-| 依赖关系图可视化（只读 HTML+PNG） | `node scripts/visualize_deps.js [Skill]` |
 | 只读判定预演 | `node scripts/runner.js tick --dry-run` |
 | 自动修复预检（不点击游戏） | `node scripts/runner.js repair` |
 | 启动 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `status` / `stop` |
@@ -73,7 +72,6 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/hourly_report.js` | 定时汇报上下文（`context`）与汇报保存（`save`），只读/只追加 `.runtime/hourly_reports.jsonl` |
 | `scripts/self_repair.js` | 按需 tick 的日志预检、官方图标装弹方案恢复（禁止固定首格盲选和旧蓝格启发式） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
-| `scripts/visualize_deps.js` | 只读依赖图可视化：按 planner 同源逻辑输出交互 HTML 与 PNG，UI 校准仅作为叠加状态 |
 | `scripts/food_policy.js` | 动态选食：官网食物疗效 + 当前等级 + 已校准烹饪/钓鱼动作 + 库存，计算目标食物与候选 |
 | `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网数据 + 存档等级/工具带解析为具体动作、停止或装弹模板；不固定训练 NPC |
 | `scripts/thieving_policy.js` | 盗窃策略层：官网目标/装备数据 + 当前存档工具带/隐匿计算期望 XP/h，动态选优（无固定 NPC） |
