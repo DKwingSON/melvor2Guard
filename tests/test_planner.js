@@ -3000,7 +3000,381 @@ function test_ui_templates_only_cache_verified_controls() {
   }
 }
 
+function test_monster_kill_statistic_parser() {
+  const rec = (id, kills) => {
+    const key = Buffer.from(`MelvorBase:${id}`, 'latin1');
+    const b = Buffer.alloc(8 + 1 + key.length);
+    b.writeDoubleLE(kills, 0);
+    b[8] = key.length;
+    key.copy(b, 9);
+    return b;
+  };
+  const entries = Buffer.concat([rec('Golbin', 12), rec('GiantChicken', 1136)]);
+  const head = Buffer.from('xxMelvorBase:CombatEnemyKilled', 'latin1');
+  const size = Buffer.alloc(4); size.writeInt32LE(entries.length, 0);
+  const cnt = Buffer.alloc(4); cnt.writeInt32LE(2, 0);
+  const buf = Buffer.concat([head, size, cnt, entries, Buffer.from('tail', 'latin1')]);
+  assert.deepEqual(core.readMonsterKills(buf), { Golbin: 12, GiantChicken: 1136 });
+  const badSize = Buffer.concat([head, Buffer.alloc(4), cnt, entries]);
+  assert.deepEqual(core.readMonsterKills(badSize), {},
+    'a corrupt byte-size must reject the whole record instead of half-reading it');
+  assert.deepEqual(core.readMonsterKills(Buffer.from('no statistic here', 'latin1')), {});
+}
+
+function test_resolve_monster_and_ui_label() {
+  const gd = require(path.join(ROOT, 'scripts', 'game_data_driver'));
+  const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'combat_ui_zh.json'), 'utf8')).monsters;
+  const byId = gd.resolveMonster('Golbin');
+  assert.equal(byId.monster_id, 'Golbin');
+  assert.equal(byId.monster_zh, zh.Golbin);
+  assert.equal(gd.resolveMonster(zh.Golbin).monster_id, 'Golbin');
+  assert.equal(gd.resolveMonster('golbin').monster_id, 'Golbin');
+  assert.equal(gd.resolveMonster('NoSuchMonster'), null);
+}
+
+function test_kill_goal_specs_and_progress() {
+  const st = baseState();
+  st.equipment.Equipment.Weapon = 'Steel2HSword'; // melee → default combat skill Attack
+  st.monster_kills = { Golbin: 40 };
+  let [node, err] = planner.buildFallback(['kill:Golbin:100'], st, PLANS, UI, { root: true });
+  assert.ok(!err, err);
+  assert.equal(node.type, 'kill');
+  assert.equal(node.target, 'Attack');
+  assert.equal(node.monster, 'Golbin');
+  assert.equal(node.count, 100);
+  assert.equal(node.start_count, 40, 'a root quantity stage snapshots its baseline immediately');
+
+  // shorthand infers Ranged from a bow; fallback stages snapshot on activation
+  const stR = baseState();
+  stR.monster_kills = { Golbin: 40 };
+  [node, err] = planner.buildFallback(['kill:Golbin:100'], stR, PLANS, UI);
+  assert.ok(!err, err);
+  assert.equal(node.target, 'Ranged');
+  assert.equal(node.start_count, null);
+  // explicit combat skill form
+  [node, err] = planner.buildFallback(['kill:Ranged:Golbin:5'], stR, PLANS, UI);
+  assert.ok(!err, err);
+  assert.equal(node.target, 'Ranged');
+  assert.equal(node.count, 5);
+  for (const bad of [['kill:Golbin:0'], ['kill:Golbin:-3'], ['kill:Golbin:x'],
+    ['kill:NoSuchMonster:5'], ['kill:Woodcutting:Golbin:5'], ['kill:Ranged']]) {
+    const [, e] = planner.buildFallback(bad, stR, PLANS, UI);
+    assert.ok(e, JSON.stringify(bad));
+  }
+  // a skill leveling stage still cannot be the final stage
+  [, err] = planner.buildFallback(['kill:Golbin:5', 'skill:Fletching:40'], stR, PLANS, UI);
+  assert.ok(err);
+
+  // terminal kill goal completes without a fallback
+  const killGoals = {
+    target: 'Attack', goal_type: 'kill', monster: 'Golbin', monster_name: 'Golbin',
+    target_count: 10, start_count: 40, label: '击杀 Golbin ×10', interrupt_unrelated: true,
+  };
+  let r = planner.resolveGoal(st, killGoals, PLANS);
+  assert.equal(r.active.kind, 'kill');
+  assert.equal(r.done, false);
+  st.monster_kills.Golbin = 50;
+  r = planner.resolveGoal(st, killGoals, PLANS);
+  assert.equal(r.done, true);
+  assert.equal(r.active, null);
+  assert.equal(r.completed[0].kind, 'kill');
+  let d = planner.decide(st, killGoals, PLANS, UI);
+  assert.equal(d.mode, 'goal_done');
+  st.active = { entity: 'Combat', action: 'Golbin' };
+  d = planner.decide(st, killGoals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.intent === 'stop' &&
+    d.action.playbook === 'attack', JSON.stringify(d));
+  st.active = { entity: '', action: '' };
+
+  // an active kill stage asks for the target monster's combat playbook
+  const stK = baseState();
+  stK.equipment.Equipment.Weapon = 'Steel2HSword';
+  stK.skills = { Attack: { level: 37, xp: 1 }, Ranged: { level: 60, xp: 2 } };
+  stK.monster_kills = { Golbin: 42 };
+  const uiKill = structuredClone(UI);
+  const best = {
+    monster_id: 'Golbin', monster_name: 'Golbin', combat_level: 1, max_hp: 10,
+    area_id: 'Cove', area_name: 'Cove', area_category: 'Combat Areas', area_index: 0,
+    xp_per_hour: 100, can_idle: true,
+  };
+  uiKill.combatRecommendations = {
+    Attack: { target: 'Attack', stance: 'Slash', weapon_stances: ['Slash', 'Block', 'Crush'],
+      best, ranking: [best], unsafe: [], evaluated: 1 },
+  };
+  const activeKill = {
+    target: 'Attack', goal_type: 'kill', monster: 'Golbin', monster_name: 'Golbin',
+    target_count: 10, start_count: 40, label: '击杀 Golbin ×10', interrupt_unrelated: true,
+  };
+  let dk = planner.decide(stK, activeKill, PLANS, uiKill);
+  assert.ok(dk.mode === 'idle_action' && dk.action.playbook === 'attack' &&
+    dk.action.intent === 'train', JSON.stringify(dk));
+  assert.equal(dk.goal.stage, 'kill');
+  assert.equal(dk.goal.progress, 2);
+  assert.equal(dk.goal.percent, 20);
+  // without a recommendation for the exact monster, block instead of fighting another
+  dk = planner.decide(stK, activeKill, PLANS, structuredClone(UI));
+  assert.ok(dk.mode === 'blocked' && dk.blocked.kind === 'kill_unavailable', JSON.stringify(dk));
+  const wrong = structuredClone(uiKill);
+  wrong.combatRecommendations.Attack.best = { ...best, monster_id: 'GiantChicken', monster_name: 'GiantChicken' };
+  dk = planner.decide(stK, activeKill, PLANS, wrong);
+  assert.ok(dk.mode === 'blocked' && dk.blocked.kind === 'kill_unavailable', JSON.stringify(dk));
+  // a kill stage needing another loadout switches the whole loadout first
+  const killRanged = { ...activeKill, target: 'Ranged' };
+  dk = planner.decide(stK, killRanged, PLANS, structuredClone(UI));
+  assert.ok(dk.mode === 'idle_action' && dk.action.playbook === 'loadout:射手', JSON.stringify(dk));
+
+  // intermediate kill stage: anchor the baseline when it becomes active, once
+  const goals = {
+    target: 'Ranged', target_level: 60, start_level: 20, start_xp: 5000,
+    fallback: { type: 'kill', target: 'Attack', monster: 'Golbin', monster_name: 'Golbin',
+      count: 10, start_count: null, label: '击杀 Golbin ×10' },
+    interrupt_unrelated: true,
+  };
+  const st2 = baseState();
+  st2.skills.Ranged = { level: 60, xp: 2.0 };
+  st2.monster_kills = { Golbin: 70 };
+  assert.equal(planner.anchorGoalSnapshots(goals, st2, PLANS), true);
+  assert.equal(goals.fallback.start_count, 70);
+  assert.equal(planner.anchorGoalSnapshots(goals, st2, PLANS), false,
+    'anchoring must happen only once');
+  st2.monster_kills.Golbin = 75;
+  const view = planner.goalView(st2, planner.resolveGoal(st2, goals, PLANS), PLANS, UI);
+  assert.equal(view.stage, 'kill');
+  assert.equal(view.progress, 5);
+  assert.equal(view.percent, 50);
+  assert.equal(view.is_fallback, true);
+}
+
+function test_produce_goal_specs_and_progress() {
+  const st = baseState();
+  st.skills.Fletching = { level: 23, xp: 1 };
+  st.bank.ArrowShaft = 425;
+  let [node, err] = planner.buildFallback(
+    ['produce:Fletching:ArrowShaft:100'], st, PLANS, UI, { root: true });
+  assert.ok(!err, err);
+  assert.equal(node.type, 'produce');
+  assert.equal(node.target, 'Fletching');
+  assert.equal(node.item, 'ArrowShaft');
+  assert.equal(node.count, 100);
+  assert.equal(node.start_count, 425);
+  // short form derives the producer skill from the calibrated playbook
+  [node, err] = planner.buildFallback(['produce:ArrowShaft:100'], st, PLANS, UI);
+  assert.ok(!err, err);
+  assert.equal(node.target, 'Fletching');
+  assert.equal(node.start_count, null);
+  for (const bad of [['produce:Fletching:ArrowShaft:0'], ['produce:Fletching:ArrowShaft:-1'],
+    ['produce:Fletching:NoSuchItem:5'], ['produce:Ranged:Feathers:5'],
+    ['produce:Fletching:ArrowShaft']]) {
+    const [, e] = planner.buildFallback(bad, st, PLANS, UI);
+    assert.ok(e, JSON.stringify(bad));
+  }
+
+  const goals = {
+    target: 'Fletching', goal_type: 'produce', item: 'ArrowShaft',
+    target_count: 100, start_count: 425, label: '制作 ArrowShaft ×100',
+    interrupt_unrelated: true,
+  };
+  let d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.playbook === 'fletching' &&
+    d.action.item === 'ArrowShaft' && d.action.intent === 'produce', JSON.stringify(d));
+  // ingredients come from the produced item's official recipe and scale with the order
+  const logSupply = d.supplies.find(s => s.id === 'normal_log');
+  assert.ok(logSupply && logSupply.need === 60, JSON.stringify(d.supplies));
+  st.bank.ArrowShaft = 485;
+  let view = planner.goalView(st, planner.resolveGoal(st, goals, PLANS), PLANS, UI);
+  assert.equal(view.stage, 'produce');
+  assert.equal(view.progress, 60);
+  assert.equal(view.percent, 60);
+  st.bank.ArrowShaft = 525;
+  assert.equal(planner.resolveGoal(st, goals, PLANS).done, true);
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.equal(d.mode, 'goal_done');
+  // the producer action still running after completion must be stopped
+  st.active = { entity: 'Fletching', action: 'Arrow Shaft' };
+  d = planner.decide(st, goals, PLANS, UI);
+  assert.ok(d.mode === 'idle_action' && d.action.intent === 'stop' &&
+    d.action.playbook === 'fletching', JSON.stringify(d));
+
+  // official level gate is checked at execution time, not goal-setting time
+  const stLow = baseState();
+  stLow.skills.Fletching = { level: 3, xp: 1 };
+  stLow.bank.ArrowShaft = 0;
+  const lowGoal = {
+    target: 'Fletching', goal_type: 'produce', item: 'CopperArrows',
+    target_count: 5, start_count: 0, interrupt_unrelated: true,
+  };
+  const low = planner.decide(stLow, lowGoal, PLANS, UI);
+  assert.ok(low.mode === 'blocked' && low.blocked.kind === 'produce_unavailable' &&
+    /Lv5/.test(low.blocked.message), JSON.stringify(low));
+
+  // chain: completed skill → produce stage → terminal playbook
+  const st2 = baseState();
+  st2.skills.Ranged = { level: 60, xp: 2.0 };
+  st2.skills.Fletching = { level: 30, xp: 1 };
+  st2.bank.ArrowShaft = 100;
+  const chain = {
+    target: 'Ranged', target_level: 60, start_level: 20, start_xp: 5000,
+    fallback: {
+      type: 'produce', target: 'Fletching', item: 'ArrowShaft', count: 50,
+      start_count: 100, label: '制作 ArrowShaft ×50',
+      fallback: { type: 'playbook', playbook: 'cutting', item: 'NormalLog', label: '砍普通树' },
+    },
+    interrupt_unrelated: true,
+  };
+  let d2 = planner.decide(st2, chain, PLANS, UI);
+  assert.ok(d2.mode === 'idle_action' && d2.action.playbook === 'fletching' &&
+    d2.action.intent === 'produce', JSON.stringify(d2));
+  assert.equal(d2.goal.completed[0].kind, 'skill');
+  st2.bank.ArrowShaft = 150;
+  st2.active = { entity: 'Fletching', action: 'Arrow Shaft' };
+  d2 = planner.decide(st2, chain, PLANS, UI);
+  assert.ok(d2.mode === 'idle_action' && d2.action.intent === 'stop' &&
+    d2.action.playbook === 'fletching', JSON.stringify(d2));
+  st2.active = { entity: '', action: '' };
+  d2 = planner.decide(st2, chain, PLANS, UI);
+  assert.ok(d2.mode === 'idle_action' && d2.action.playbook === 'cutting', JSON.stringify(d2));
+}
+
+function test_inject_dynamic_train_monster_filter() {
+  const driver = require(path.join(ROOT, 'scripts', 'game_data_driver'));
+  const recommend = require(path.join(ROOT, 'scripts', 'recommend_monster'));
+  const oldRecommend = recommend.recommend;
+  const ui = JSON.parse(JSON.stringify(UI));
+  const tmp = mkTmp('_kill_recommend_');
+  const seen = [];
+  const best = {
+    monster_id: 'Golbin', monster_name: 'Golbin', area_id: 'Cove', area_name: 'Cove',
+    area_category: 'Combat Areas', area_index: 0, xp_per_hour: 10,
+  };
+  const fake = (target, options) => {
+    seen.push({ target, options });
+    return {
+      source: 'x', build: 'b', target, stance: 'Slash',
+      weapon_stances: ['Slash', 'Block', 'Crush'], best, ranking: [best],
+    };
+  };
+  try {
+    recommend.recommend = (target, state, verbose, options) => fake(target, options);
+    const result = driver.injectDynamicTrain(
+      ui, baseState(), 'Attack', tmp, { monster_ids: ['Golbin'] });
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0].options, { monster_ids: ['Golbin'] });
+    assert.equal(result[1].best.monster_id, 'Golbin');
+    assert.equal(ui.combatRecommendations.Attack.best.monster_id, 'Golbin');
+    // reachable-filter miss must overwrite the previous recommendation
+    recommend.recommend = (target) => ({
+      source: 'x', build: 'b', target, stance: 'Slash', weapon_stances: [],
+      best: null, ranking: [],
+    });
+    const none = driver.injectDynamicTrain(
+      ui, baseState(), 'Attack', tmp, { monster_ids: ['Golbin'] });
+    assert.equal(none[1].best, null);
+    const rec = JSON.parse(fs.readFileSync(path.join(tmp, 'recommendation.json'), 'utf8'));
+    assert.equal(rec.best, null);
+    assert.equal(ui.combatRecommendations.Attack.best, null);
+    // ordinary training keeps comparing every unlocked area/monster
+    recommend.recommend = (target, state, verbose, options) => fake(target, options);
+    driver.injectDynamicTrain(ui, baseState(), 'Attack', tmp);
+    assert.deepEqual(seen[seen.length - 1].options, {});
+  } finally {
+    recommend.recommend = oldRecommend;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function test_combat_monster_filter_evaluates_only_requested_monster() {
+  const { pathToFileURL } = require('node:url');
+  const cm = await import(pathToFileURL(path.join(ROOT, 'scripts', 'choose_monster.mjs')).href);
+  const input = {
+    target: 'Attack',
+    levels: { Attack: 37, Strength: 23, Defence: 39, Hitpoints: 40 },
+    equipment: {
+      Weapon: 'Steel2HSword', Offhand: 'Steel2HSword', Helmet: 'SteelHelmet',
+      Torso: 'IronPlatebody', Legs: 'SteelPlatelegs', Boots: 'SteelBoots',
+      Gloves: 'SteelGloves', Cape: 'HobgolbinChiefCape', Amulet: 'AmuletOfMelee',
+      RingSlot1: 'SilverTopazRing',
+    },
+    bank: { MoonlightMinnow: 400 }, food: 'MoonlightMinnow', known_monsters: [],
+    monster_ids: ['Golbin'],
+  };
+  const out = cm.evaluateMonsters(input);
+  assert.ok(out.best && out.best.monster_id === 'Golbin', JSON.stringify(out.best));
+  assert.ok(out.ranking.length >= 1 && out.ranking.every(r => r.monster_id === 'Golbin'),
+    'monster_ids must filter every ranked row');
+  const none = cm.evaluateMonsters({ ...input, monster_ids: ['NoSuchMonster'] });
+  assert.equal(none.best, null);
+}
+
+function test_set_goals_cli_kill_and_produce() {
+  const runner = require(path.join(ROOT, 'scripts', 'runner'));
+  const scheduler = require(path.join(ROOT, 'scripts', 'scheduler'));
+  const tmp = mkTmp('_set_goals_test_');
+  const names = ['STATE', 'GOALS', 'STATUS', 'FAIL', 'LOG', 'SUMMARY', 'HISTORY', 'LOCK'];
+  const saved = {};
+  for (const n of names) saved[n] = runner[n];
+  const oldInject = runner.gameDataDriver.injectDynamicTrain;
+  const oldReadState = runner.core.readState;
+  const oldSchedStatus = scheduler.getStatus;
+  const oldLog = console.log;
+  try {
+    for (const n of names) runner[n] = path.join(tmp, n.toLowerCase());
+    const st = baseState();
+    st.equipment.Equipment.Weapon = 'Steel2HSword';
+    st.skills.Fletching = { level: 20, xp: 1 };
+    st.bank.ArrowShaft = 10;
+    st.monster_kills = { Golbin: 7 };
+    runner.core.readState = () => structuredClone(st);
+    runner.gameDataDriver.injectDynamicTrain = () => {};
+    scheduler.getStatus = () => ({ running: false });
+    console.log = () => {};
+    let rc = runner.main(['set-goals', '--kill', 'Golbin:5']);
+    assert.equal(rc, 0);
+    let goals = JSON.parse(fs.readFileSync(runner.GOALS, 'utf8'));
+    assert.equal(goals.goal_type, 'kill');
+    assert.equal(goals.target, 'Attack');
+    assert.equal(goals.monster, 'Golbin');
+    assert.equal(goals.target_count, 5);
+    assert.equal(goals.start_count, 7);
+    assert.equal(goals.fallback, null);
+    rc = runner.main(['set-goals', '--produce', 'Fletching:ArrowShaft:20',
+      '--then', 'playbook:cutting:NormalLog']);
+    assert.equal(rc, 0);
+    goals = JSON.parse(fs.readFileSync(runner.GOALS, 'utf8'));
+    assert.equal(goals.goal_type, 'produce');
+    assert.equal(goals.target, 'Fletching');
+    assert.equal(goals.item, 'ArrowShaft');
+    assert.equal(goals.target_count, 20);
+    assert.equal(goals.start_count, 10);
+    assert.equal(goals.fallback.type, 'playbook');
+    // invalid or conflicting arguments are rejected without overwriting the goal
+    rc = runner.main(['set-goals', '--kill', 'Golbin:0']);
+    assert.equal(rc, 2);
+    rc = runner.main(['set-goals', '--produce', 'Fletching:ArrowShaft:5',
+      '--kill', 'Golbin:5']);
+    assert.equal(rc, 2);
+    rc = runner.main(['set-goals', 'Ranged', '--to', '50', '--kill', 'Golbin:5']);
+    assert.equal(rc, 2);
+    const after = JSON.parse(fs.readFileSync(runner.GOALS, 'utf8'));
+    assert.equal(after.goal_type, 'produce');
+    assert.equal(after.item, 'ArrowShaft');
+  } finally {
+    console.log = oldLog;
+    for (const n of names) runner[n] = saved[n];
+    runner.gameDataDriver.injectDynamicTrain = oldInject;
+    runner.core.readState = oldReadState;
+    scheduler.getStatus = oldSchedStatus;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 const TESTS = {
+  test_monster_kill_statistic_parser,
+  test_resolve_monster_and_ui_label,
+  test_kill_goal_specs_and_progress,
+  test_produce_goal_specs_and_progress,
+  test_inject_dynamic_train_monster_filter,
+  test_combat_monster_filter_evaluates_only_requested_monster,
+  test_set_goals_cli_kill_and_produce,
   test_ammo_guard_flees_only_while_fighting,
   test_bank_equip_all_locates_label_and_equips_relative,
   test_all_25_skills_have_plan_or_manual_hint,

@@ -408,6 +408,45 @@ function readToolbelt(d, skill = 'Thieving') {
   return {};
 }
 
+// ---------------------------------------------------------------- lifetime kills
+
+/**
+ * Read the lifetime per-monster kill statistics from the save.
+ *
+ * The CharacterStatistics dictionary stores `CombatEnemyKilled` as an inner
+ * dictionary: [int32 byte-size][int32 entry count] then `count` pairs of
+ * [double kills][7-bit length][MelvorBase:<MonsterId>]. Only the inner layout
+ * is accepted; the record must be fully within the declared byte size. A save
+ * without the statistic (nobody killed yet) simply yields {}.
+ */
+function readMonsterKills(d) {
+  const out = {};
+  const key = Buffer.from('MelvorBase:CombatEnemyKilled', 'latin1');
+  const idx = d.indexOf(key);
+  if (idx < 0) return out;
+  let pos = idx + key.length;
+  if (pos + 8 > d.length) return out;
+  const size = d.readInt32LE(pos); pos += 4;
+  const cnt = d.readInt32LE(pos); pos += 4;
+  if (!(size >= 0 && size <= 2 * 1024 * 1024) || !(cnt >= 0 && cnt <= 1000)) return out;
+  const end = pos + size;
+  if (end > d.length) return out;
+  const prefix = 'MelvorBase:';
+  for (let i = 0; i < cnt; i++) {
+    if (pos + 9 > end) return out;
+    const kills = d.readDoubleLE(pos); pos += 8;
+    const n = d[pos]; pos += 1;
+    if (!(n > prefix.length && n <= 80) || pos + n > end) return out;
+    const raw = d.subarray(pos, pos + n).toString('latin1');
+    pos += n;
+    if (!raw.startsWith(prefix)) return out;
+    const id = raw.slice(prefix.length);
+    if (!/^[A-Za-z0-9_]+$/.test(id)) return out;
+    if (Number.isFinite(kills) && kills > 0) out[id] = Math.min(1e9, Math.trunc(kills));
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- equipment
 
 const SLOTS = ['Helmet', 'Cape', 'Amulet', 'Ammo', 'Weapon', 'Torso', 'Offhand',
@@ -507,6 +546,7 @@ function readState() {
       alive: false, error: 'save file not found',
       active: { entity: '', action: '' }, skills: {}, bank: {},
       equipment: {}, food: { default: null, loadouts: {}, skills: {} }, header: {}, toolbelts: {},
+      monster_kills: {},
     };
   }
   const mtimeMs = fs.statSync(savePath).mtimeMs;
@@ -519,6 +559,7 @@ function readState() {
   const equipmentCounts = readEquipmentCounts(data);
   const food = readFood(data);
   const toolbelts = { Thieving: readToolbelt(data, 'Thieving') };
+  const monsterKills = readMonsterKills(data);
   return {
     alive: age <= ALIVE_AGE_S,
     age_s: round(age, 1),
@@ -536,6 +577,7 @@ function readState() {
     equipped: [...equippedItems(equipment)].sort(),
     food,
     toolbelts,
+    monster_kills: monsterKills,
   };
 }
 
@@ -543,7 +585,7 @@ module.exports = {
   SAVE_ROOTS, ALIVE_AGE_S, XP_TABLE, SKILL_ZH, SKILL_ALIASES, SKILL_ORDER, SLOTS, TOOLBELT_SLOTS,
   findSave, decompressBytes, decompress, parseHeader, resolveSkill,
   buildXpTable, levelFromXp, readSkills, readBank, readFood, readEquipment,
-  selectedFood, readToolbelt, readEquipmentCounts, equippedItems, readState,
+  selectedFood, readToolbelt, readEquipmentCounts, readMonsterKills, equippedItems, readState,
 };
 
 if (require.main === module) {

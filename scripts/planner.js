@@ -138,71 +138,170 @@ function saveProgress(state) {
   };
 }
 
+function withRaw(node, raw) {
+  Object.defineProperty(node, '_raw', {
+    value: raw, enumerable: false, configurable: true, writable: true,
+  });
+  return node;
+}
+
+function monsterKillsOf(state, monster) {
+  const n = Number((((state || {}).monster_kills || {})[String(monster || '')]) ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+}
+
+function itemCountOf(state, item) {
+  const n = Number((((state || {}).bank || {})[item]) ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+}
+
 function fallbackNode(fb) {
   if (!fb || typeof fb !== 'object' || Array.isArray(fb)) return null;
   const kind = fb.type;
   if (kind === 'skill') {
     const target = fb.target;
     if (!target || fb.target_level === null || fb.target_level === undefined) return null;
-    return {
+    return withRaw({
       kind: 'skill', target, target_level: fb.target_level,
       start_level: fb.start_level, start_xp: fb.start_xp,
       fallback: fb.fallback, label: fb.label || target,
       from_fallback: true,
-    };
+    }, fb);
+  }
+  if (kind === 'kill') {
+    if (!fb.monster || fb.count === null || fb.count === undefined) return null;
+    const count = Math.trunc(Number(fb.count));
+    if (!(count > 0)) return null;
+    return withRaw({
+      kind: 'kill', target: fb.target || '', monster: fb.monster,
+      monster_name: fb.monster_name || fb.monster, count,
+      start_count: fb.start_count === null || fb.start_count === undefined
+        ? null : Number(fb.start_count),
+      fallback: fb.fallback,
+      label: fb.label || `击杀 ${fb.monster_name || fb.monster} ×${count}`,
+      from_fallback: true,
+    }, fb);
+  }
+  if (kind === 'produce') {
+    if (!fb.item || fb.count === null || fb.count === undefined) return null;
+    const count = Math.trunc(Number(fb.count));
+    if (!(count > 0)) return null;
+    return withRaw({
+      kind: 'produce', target: fb.target || '', item: fb.item, count,
+      start_count: fb.start_count === null || fb.start_count === undefined
+        ? null : Number(fb.start_count),
+      fallback: fb.fallback,
+      label: fb.label || `制作 ${fb.item} ×${count}`,
+      from_fallback: true,
+    }, fb);
   }
   if (kind === 'playbook' || kind === 'supply') {
-    return { ...fb, kind, from_fallback: true };
+    return withRaw({ ...fb, kind, from_fallback: true }, fb);
   }
   return null;
 }
 
+/** Root goal stage: legacy skill goal, or a kill / produce quantity goal. */
+function rootNodeOf(goals) {
+  const g = goals || {};
+  const target = g.target || (g.targets || []).find(Boolean) || '';
+  if (!target) return null;
+  const base = {
+    target, fallback: g.fallback, label: g.label || target, from_fallback: false,
+  };
+  const kind = g.goal_type || 'skill';
+  if (kind === 'kill') {
+    return withRaw({
+      ...base, kind: 'kill', monster: g.monster || '',
+      monster_name: g.monster_name || g.monster || '',
+      count: g.target_count, start_count: g.start_count,
+    }, g);
+  }
+  if (kind === 'produce') {
+    return withRaw({
+      ...base, kind: 'produce', item: g.item || '',
+      count: g.target_count, start_count: g.start_count,
+    }, g);
+  }
+  return withRaw({
+    ...base, kind: 'skill', target_level: g.target_level,
+    start_level: g.start_level, start_xp: g.start_xp,
+  }, g);
+}
+
 /**
- * Walk the goal chain to the first skill not yet at its target level, or to the
- * terminal playbook/supply fallback. Legacy goals (no target_level) stay at
- * their skill node forever, exactly as before.
+ * True when a finite stage is met: skill level reached, or kill / produce
+ * count advanced by the required amount from the stage's start snapshot.
+ * A quantity stage whose start snapshot is still pending (null) never counts
+ * as complete; the runner anchors it on the first tick it becomes active.
+ */
+function stageReached(state, node) {
+  if (!node) return false;
+  if (node.kind === 'skill') {
+    const [lvl] = skillOf(state, node.target);
+    const tl = node.target_level;
+    if (tl === null || tl === undefined) return false;
+    try {
+      return lvl !== null && lvl !== undefined && lvl >= Math.trunc(Number(tl));
+    } catch (e) {
+      return false;
+    }
+  }
+  if (node.kind === 'kill') {
+    if (!node.monster || !(Number(node.count) > 0)) return false;
+    if (node.start_count === null || node.start_count === undefined) return false;
+    return monsterKillsOf(state, node.monster) - Number(node.start_count) >=
+      Math.trunc(Number(node.count));
+  }
+  if (node.kind === 'produce') {
+    if (!node.item || !(Number(node.count) > 0)) return false;
+    if (node.start_count === null || node.start_count === undefined) return false;
+    return itemCountOf(state, node.item) - Number(node.start_count) >=
+      Math.trunc(Number(node.count));
+  }
+  return false;
+}
+
+/**
+ * Walk the goal chain to the first stage not yet reached, or to the terminal
+ * playbook/supply fallback. Legacy goals (no target_level) stay at their skill
+ * node forever. A finite kill/produce stage without a fallback completes the
+ * goal (done=true, active=null).
  */
 function resolveGoal(state, goals, plans = null) {
   const g = goals || {};
   const target = g.target || (g.targets || []).find(Boolean) || '';
-  const out = { root_target: target, active: null, completed: [], chain: [], error: null };
-  if (!target) {
+  const out = { root_target: target, active: null, completed: [], chain: [], error: null, done: false };
+  const root = rootNodeOf(goals);
+  if (!root) {
     out.error = 'no_goal';
     return out;
   }
-  let node = {
-    kind: 'skill', target, target_level: g.target_level,
-    start_level: g.start_level, start_xp: g.start_xp,
-    fallback: g.fallback, label: g.label || target,
-    from_fallback: false,
-  };
+  let node = root;
   for (let n = 0; n < 32; n++) {
     out.chain.push(node);
-    if (node.kind !== 'skill') {
+    if (node.kind === 'playbook' || node.kind === 'supply') {
       out.active = node;
       return out;
     }
-    const [lvl] = skillOf(state, node.target);
-    const tl = node.target_level;
-    if (tl === null || tl === undefined) {
+    if (node.kind === 'skill' && (node.target_level === null || node.target_level === undefined)) {
       out.active = node; // legacy goal: train forever
       return out;
     }
-    let reached = false;
-    try {
-      reached = lvl !== null && lvl !== undefined && lvl >= Math.trunc(Number(tl));
-    } catch (e) {
-      reached = false;
-    }
-    if (!reached) {
+    if (!stageReached(state, node)) {
       out.active = node;
       return out;
     }
     out.completed.push(node);
     const fb = node.fallback;
     if (!truthy(fb)) {
-      out.error = 'missing_fallback';
-      out.failed_after = node;
+      if (node.kind === 'skill') {
+        out.error = 'missing_fallback';
+        out.failed_after = node;
+        return out;
+      }
+      // Finite kill/produce goal without another fallback: completed, idle.
+      out.done = true;
       return out;
     }
     const nxt = fallbackNode(fb);
@@ -247,6 +346,16 @@ function describeFallback(fb, plans = null, uiMap = null, depth = 0) {
     const nxt = describeFallback(fb.fallback, plans, uiMap, depth + 1);
     return `保底目标：${label}（${sk}）lv${lv}${nxt ? ' → ' + nxt : ''}`;
   }
+  if (t === 'kill') {
+    const label = fb.label || `击杀 ${fb.monster_name || fb.monster} ×${fb.count}`;
+    const nxt = describeFallback(fb.fallback, plans, uiMap, depth + 1);
+    return `保底目标：${label}${nxt ? ' → ' + nxt : ''}`;
+  }
+  if (t === 'produce') {
+    const label = fb.label || `制作 ${fb.item} ×${fb.count}`;
+    const nxt = describeFallback(fb.fallback, plans, uiMap, depth + 1);
+    return `保底目标：${label}${nxt ? ' → ' + nxt : ''}`;
+  }
   return '';
 }
 
@@ -256,18 +365,41 @@ function goalView(state, resolved, plans = null, uiMap = null) {
   const active = resolved.active;
   const completed = resolved.completed || [];
   const view = {
-    completed: completed.map(c => ({
-      target: c.target, target_level: c.target_level,
-      label: c.label || c.target,
-      level: skillOf(state, c.target)[0],
-    })),
+    completed: completed.map(c => {
+      if (c.kind === 'kill') {
+        return {
+          kind: 'kill', target: c.target, monster: c.monster,
+          monster_name: c.monster_name || c.monster, count: c.count,
+          kills: monsterKillsOf(state, c.monster),
+          label: c.label || `击杀 ${c.monster_name || c.monster} ×${c.count}`,
+        };
+      }
+      if (c.kind === 'produce') {
+        return {
+          kind: 'produce', target: c.target, item: c.item, count: c.count,
+          have: itemCountOf(state, c.item),
+          label: c.label || `制作 ${c.item} ×${c.count}`,
+        };
+      }
+      return {
+        kind: 'skill', target: c.target, target_level: c.target_level,
+        label: c.label || c.target,
+        level: skillOf(state, c.target)[0],
+      };
+    }),
   };
   if (resolved.error && resolved.error !== 'no_goal') view.error = resolved.error;
   if (!active) {
-    view.stage = 'error';
+    if (resolved.done) {
+      view.stage = 'done';
+      view.done = true;
+    } else {
+      view.stage = 'error';
+    }
     return view;
   }
   const kind = active.kind;
+  const isFallback = Boolean(active.from_fallback);
   if (kind === 'skill') {
     const t = active.target;
     const p = progressInfo(state, t, active.target_level, active.start_level, active.start_xp);
@@ -278,7 +410,7 @@ function goalView(state, resolved, plans = null, uiMap = null) {
       xp: p.xp ?? null, start_level: p.start_level ?? null,
       start_xp: p.start_xp ?? null, target_xp: p.target_xp ?? null,
       percent: p.percent ?? null, done: p.done || false,
-      is_fallback: Boolean(active.from_fallback),
+      is_fallback: isFallback,
       fallback: describeFallback(active.fallback, plans, uiMap),
     });
   } else if (kind === 'supply') {
@@ -287,7 +419,7 @@ function goalView(state, resolved, plans = null, uiMap = null) {
     Object.assign(view, {
       stage: 'supply', kind: 'supply', target: sk, rule: rid,
       label: active.label || supplyLabel(plans, sk, rid),
-      is_fallback: Boolean(active.from_fallback),
+      is_fallback: isFallback,
     });
   } else if (kind === 'playbook') {
     const name = active.playbook;
@@ -296,7 +428,36 @@ function goalView(state, resolved, plans = null, uiMap = null) {
       stage: 'playbook', kind: 'playbook', target: '',
       playbook: name,
       label: active.label || pb.label || name,
-      is_fallback: Boolean(active.from_fallback),
+      is_fallback: isFallback,
+    });
+  } else if (kind === 'kill') {
+    const kills = monsterKillsOf(state, active.monster);
+    const need = Math.trunc(Number(active.count) || 0);
+    const start = active.start_count === null || active.start_count === undefined
+      ? kills : Number(active.start_count);
+    const progress = Math.max(0, kills - start);
+    Object.assign(view, {
+      stage: 'kill', kind: 'kill', target: active.target,
+      monster: active.monster, monster_name: active.monster_name || active.monster,
+      label: active.label || `击杀 ${active.monster_name || active.monster} ×${need}`,
+      count: need, start_count: start, kills, progress,
+      percent: need > 0 ? Math.min(100.0, Math.round(progress * 10000.0 / need) / 100) : 0,
+      done: progress >= need, is_fallback: isFallback,
+      fallback: describeFallback(active.fallback, plans, uiMap),
+    });
+  } else if (kind === 'produce') {
+    const have = itemCountOf(state, active.item);
+    const need = Math.trunc(Number(active.count) || 0);
+    const start = active.start_count === null || active.start_count === undefined
+      ? have : Number(active.start_count);
+    const progress = Math.max(0, have - start);
+    Object.assign(view, {
+      stage: 'produce', kind: 'produce', target: active.target, item: active.item,
+      label: active.label || `制作 ${active.item} ×${need}`,
+      count: need, start_count: start, have, progress,
+      percent: need > 0 ? Math.min(100.0, Math.round(progress * 10000.0 / need) / 100) : 0,
+      done: progress >= need, is_fallback: isFallback,
+      fallback: describeFallback(active.fallback, plans, uiMap),
     });
   }
   return view;
@@ -304,23 +465,156 @@ function goalView(state, resolved, plans = null, uiMap = null) {
 
 function activeSkillTarget(state, goals, plans = null) {
   const node = (resolveGoal(state, goals, plans) || {}).active || {};
-  if (node.kind === 'skill') return node.target || '';
+  if (node.kind === 'skill' || node.kind === 'kill' || node.kind === 'produce') {
+    return node.target || '';
+  }
   if (node.kind === 'supply') return node.skill || '';
   return '';
 }
 
-function activeInjectTarget(state, goals, plans = null) {
+/**
+ * Combat injection request for the active stage: its skill plus, for a
+ * kill-count stage, the single monster the official simulator may evaluate.
+ */
+function activeInjectOptions(state, goals, plans = null) {
   const node = (resolveGoal(state, goals, plans) || {}).active || {};
-  if (node.kind === 'skill') return node.target || '';
-  if (node.kind === 'supply') return node.skill || '';
-  if (node.kind === 'playbook') {
+  let target = '';
+  if (node.kind === 'skill' || node.kind === 'kill' || node.kind === 'produce') {
+    target = node.target || '';
+  } else if (node.kind === 'supply') {
+    target = node.skill || '';
+  } else if (node.kind === 'playbook') {
     const name = node.playbook || '';
-    if (name === 'ranged' || (name.startsWith('train_') && name.endsWith('_auto'))) return 'Ranged';
-    for (const [sk, plan] of Object.entries((plans || {}).skills || {})) {
-      if (plan && plan.train && plan.train.playbook === name) return sk;
+    if (name === 'ranged' || (name.startsWith('train_') && name.endsWith('_auto'))) {
+      target = 'Ranged';
+    } else {
+      for (const [sk, plan] of Object.entries((plans || {}).skills || {})) {
+        if (plan && plan.train && plan.train.playbook === name) { target = sk; break; }
+      }
     }
   }
-  return '';
+  const monsterIds = node.kind === 'kill' && node.monster ? [node.monster] : [];
+  return { target, monster_ids: monsterIds };
+}
+
+function activeInjectTarget(state, goals, plans = null) {
+  return activeInjectOptions(state, goals, plans).target;
+}
+
+/**
+ * Persist the start snapshot of an active kill/produce stage on first use.
+ * Intermediate quantity stages store start_count:null when the goal is set,
+ * so pre-stage progress (e.g. items made while training the previous skill)
+ * is not counted. Mutates `goals` in place; returns true when it changed.
+ */
+function anchorGoalSnapshots(goals, state, plans = null) {
+  if (!goals || typeof goals !== 'object') return false;
+  const resolved = resolveGoal(state, goals, plans);
+  const active = resolved.active;
+  if (!active || (active.kind !== 'kill' && active.kind !== 'produce')) return false;
+  if (active.start_count !== null && active.start_count !== undefined) return false;
+  const raw = active._raw;
+  if (!raw || typeof raw !== 'object') return false;
+  raw.start_count = active.kind === 'kill'
+    ? monsterKillsOf(state, active.monster)
+    : itemCountOf(state, active.item);
+  return true;
+}
+
+function parsePositiveCount(text, label, spec) {
+  if (!/^\s*\d+\s*$/.test(String(text ?? ''))) {
+    return [null, `${label}不是正整数：${spec}`];
+  }
+  const n = parseInt(text, 10);
+  if (!Number.isSafeInteger(n) || n < 1 || n > 1000000000) {
+    return [null, `${label}必须是 1..1000000000 的整数：${spec}`];
+  }
+  return [n, null];
+}
+
+/** Parse one stage spec (no existence validation yet). */
+function parseStageSpec(s) {
+  if (s.startsWith('playbook:')) {
+    const parts = s.slice('playbook:'.length).split(':');
+    const name = (parts[0] || '').trim();
+    const item = parts.slice(1).join(':').trim() || null;
+    if (!name) return [null, `保底 playbook 名字为空：${s}`];
+    const node = { type: 'playbook', playbook: name };
+    if (item) node.item = item;
+    return [node, null];
+  }
+  if (s.startsWith('supply:')) {
+    const parts = s.split(':');
+    if (parts.length !== 3 || !parts[1].trim() || !parts[2].trim()) {
+      return [null, `保底 supply 格式应为 supply:<Skill>:<rule>：${s}`];
+    }
+    return [{ type: 'supply', skill: parts[1].trim(), rule: parts[2].trim() }, null];
+  }
+  if (s.startsWith('skill:')) {
+    const parts = s.split(':');
+    if (parts.length !== 3 || !parts[1].trim()) {
+      return [null, `保底技能格式应为 skill:<Skill>:<level>：${s}`];
+    }
+    if (!/^\s*[+-]?\d+\s*$/.test(parts[2])) {
+      return [null, `保底技能等级不是整数：${s}`];
+    }
+    const lv = parseInt(parts[2], 10);
+    if (lv < 2 || lv > SKILL_LEVEL_CAP) {
+      return [null, `保底技能目标等级必须在 2..${SKILL_LEVEL_CAP}：${s}`];
+    }
+    return [{ type: 'skill', target: parts[1].trim(), target_level: lv }, null];
+  }
+  if (s.startsWith('kill:')) {
+    const parts = s.split(':').map(x => x.trim());
+    let target = null;
+    let monster = null;
+    let countText = null;
+    if (parts.length === 3) {
+      monster = parts[1];
+      countText = parts[2];
+    } else if (parts.length === 4) {
+      target = parts[1];
+      monster = parts[2];
+      countText = parts[3];
+    } else {
+      return [null, `保底 kill 格式应为 kill:<Monster>:<count> 或 ` +
+        `kill:<Skill>:<Monster>:<count>：${s}`];
+    }
+    if (!monster) return [null, `保底 kill 缺少怪物名：${s}`];
+    if (target !== null && !target) return [null, `保底 kill 缺少技能名：${s}`];
+    const [count, err] = parsePositiveCount(countText, '击杀数量', s);
+    if (err) return [null, err];
+    const node = { type: 'kill', monster, count };
+    if (target) node.target = target;
+    return [node, null];
+  }
+  if (s.startsWith('produce:')) {
+    const parts = s.split(':').map(x => x.trim());
+    let target = null;
+    let item = null;
+    let countText = null;
+    if (parts.length === 3) {
+      item = parts[1];
+      countText = parts[2];
+    } else if (parts.length === 4) {
+      target = parts[1];
+      item = parts[2];
+      countText = parts[3];
+    } else {
+      return [null, `保底 produce 格式应为 produce:<Skill>:<item>:<count> 或 ` +
+        `produce:<item>:<count>：${s}`];
+    }
+    if (!item) return [null, `保底 produce 缺少物品 ID：${s}`];
+    if (target !== null && !target) return [null, `保底 produce 缺少技能名：${s}`];
+    const [count, err] = parsePositiveCount(countText, '制作数量', s);
+    if (err) return [null, err];
+    const node = { type: 'produce', item, count };
+    if (target) node.target = target;
+    return [node, null];
+  }
+  return [null, `无法解析 --then 参数：${s}（格式：playbook:<name> / supply:<Skill>:<rule> / ` +
+    `skill:<Skill>:<level> / kill:<Monster>:<count> / kill:<Skill>:<Monster>:<count> / ` +
+    `produce:<Skill>:<item>:<count> / produce:<item>:<count>）`];
 }
 
 /** Parse --then values into fallback node specs (no validation yet). */
@@ -329,42 +623,14 @@ function parseThenSpecs(specs) {
   for (const raw of (specs || [])) {
     const s = String(raw || '').trim();
     if (!s) continue;
-    if (s.startsWith('playbook:')) {
-      const parts = s.slice('playbook:'.length).split(':');
-      const name = (parts[0] || '').trim();
-      const item = parts.slice(1).join(':').trim() || null;
-      if (!name) return [null, `保底 playbook 名字为空：${s}`];
-      const node = { type: 'playbook', playbook: name };
-      if (item) node.item = item;
-      nodes.push(node);
-    } else if (s.startsWith('supply:')) {
-      const parts = s.split(':');
-      if (parts.length !== 3 || !parts[1].trim() || !parts[2].trim()) {
-        return [null, `保底 supply 格式应为 supply:<Skill>:<rule>：${s}`];
-      }
-      nodes.push({ type: 'supply', skill: parts[1].trim(), rule: parts[2].trim() });
-    } else if (s.startsWith('skill:')) {
-      const parts = s.split(':');
-      if (parts.length !== 3 || !parts[1].trim()) {
-        return [null, `保底技能格式应为 skill:<Skill>:<level>：${s}`];
-      }
-      if (!/^\s*[+-]?\d+\s*$/.test(parts[2])) {
-        return [null, `保底技能等级不是整数：${s}`];
-      }
-      const lv = parseInt(parts[2], 10);
-      if (lv < 2 || lv > SKILL_LEVEL_CAP) {
-        return [null, `保底技能目标等级必须在 2..${SKILL_LEVEL_CAP}：${s}`];
-      }
-      nodes.push({ type: 'skill', target: parts[1].trim(), target_level: lv });
-    } else {
-      return [null, `无法解析 --then 参数：${s}（格式：playbook:<name> / ` +
-        `supply:<Skill>:<rule> / skill:<Skill>:<level>）`];
-    }
+    const [node, err] = parseStageSpec(s);
+    if (err) return [null, err];
+    nodes.push(node);
   }
   if (!nodes.length) return [null, '没有保底任务：--then 至少给出一个保底任务'];
   if (nodes[nodes.length - 1].type === 'skill') {
-    return [null, '保底链的最后一环必须是可执行的干活任务（playbook:... 或 supply:...），' +
-      '不能只写另一个练级目标'];
+    return [null, '保底链的最后一环必须是可执行任务（playbook:... / supply:...）' +
+      '或有限数量目标（kill:... / produce:...），不能只写另一个练级目标'];
   }
   for (const n of nodes.slice(0, -1)) {
     if (n.type === 'playbook' || n.type === 'supply') {
@@ -375,8 +641,28 @@ function parseThenSpecs(specs) {
   return [nodes, null];
 }
 
-/** Validate --then specs and build the nested fallback node. */
-function buildFallback(specs, state, plans, uiMap) {
+function defaultKillSkill(state) {
+  const weapon = String(((((state || {}).equipment || {}).Equipment || {}).Weapon) || '');
+  if (weaponTypes.isMagicWeapon(weapon)) return 'Magic';
+  if (weaponTypes.isRangedWeapon(weapon)) return 'Ranged';
+  if (weaponTypes.isMeleeWeapon(weapon)) return 'Attack';
+  return 'Ranged';
+}
+
+/** First calibrated non-combat skill whose playbook can produce `item`. */
+function findProduceSkillByItem(item, plans, uiMap) {
+  const pbs = (uiMap || {}).playbooks || {};
+  for (const [skill, plan] of Object.entries((plans || {}).skills || {})) {
+    const pbName = plan && plan.train && plan.train.playbook;
+    const pb = pbName ? pbs[pbName] : null;
+    if (!pb || !pb.actions || pb.handler === 'combat') continue;
+    if (skillPlaybooks.findEntryByItem(pb, item)) return skill;
+  }
+  return null;
+}
+
+/** Validate stage specs and build the nested fallback node. */
+function buildFallback(specs, state, plans, uiMap, options = {}) {
   const [nodes, err] = parseThenSpecs(specs);
   if (err) return [null, err];
   const pbs = (uiMap || {}).playbooks || {};
@@ -412,6 +698,55 @@ function buildFallback(specs, state, plans, uiMap) {
       n.label = plan.label || target;
       n.start_level = lvl ?? null;
       n.start_xp = xp ?? null;
+    } else if (n.type === 'kill') {
+      const gameData = require('./game_data_driver');
+      let target = n.target ? resolvedSkill(n.target) : defaultKillSkill(state);
+      if (!target) return [null, `无法识别的击杀技能：${n.target}`];
+      const plan = sk[target];
+      if (!plan) return [null, `击杀目标技能 ${target} 没有方案（data/plans.json）`];
+      const tr = plan.train || {};
+      const pb = tr.playbook ? pbs[tr.playbook] : null;
+      const combatOk = pb && pb.handler === 'combat' && pb._dynamic === true &&
+        !pb.train_fixed && (pb.skill === target || pb.recommend_skill === target);
+      if (!combatOk) {
+        return [null, `击杀目标需要 ${target} 有已校准的动态战斗 playbook` +
+          '（不能是固定目标、任务怪或非战斗 playbook）'];
+      }
+      const mon = gameData.resolveMonster(n.monster);
+      if (!mon) return [null, `官网怪物数据里没有：${n.monster}`];
+      if (!mon.monster_zh) {
+        return [null, `怪物 ${mon.monster_id} 缺少中文界面标签，无法在战斗选择器定位`];
+      }
+      n.target = target;
+      n.monster = mon.monster_id;
+      n.monster_name = mon.monster_name;
+      n.label = `击杀 ${mon.monster_zh}（${mon.monster_name}）×${n.count}`;
+      n.start_count = options.root ? monsterKillsOf(state, n.monster) : null;
+    } else if (n.type === 'produce') {
+      let target = n.target ? resolvedSkill(n.target) : null;
+      if (!target) {
+        target = findProduceSkillByItem(n.item, plans, uiMap);
+        if (!target) {
+          return [null, `找不到产出 ${n.item} 的已校准非战斗生产技能` +
+            '（战斗掉落请改用 kill 目标）；也可显式写成 produce:<Skill>:<item>:<count>'];
+        }
+      }
+      const plan = sk[target];
+      if (!plan) return [null, `制作目标技能 ${target} 没有方案（data/plans.json）`];
+      const tr = plan.train || {};
+      const pb = tr.playbook ? pbs[tr.playbook] : null;
+      if (!pb || !pb.actions) {
+        return [null, `技能 ${target} 没有可执行的已校准生产 playbook`];
+      }
+      if (pb.handler === 'combat') {
+        return [null, `制作目标只支持非战斗生产 playbook；${target} 通过战斗产出，` +
+          '请改用 kill 或技能等级目标'];
+      }
+      const found = skillPlaybooks.findEntryByItem(pb, n.item);
+      if (!found) return [null, `技能 ${target} 没有已校准的产出动作：${n.item}`];
+      n.target = target;
+      n.label = `制作 ${n.item} ×${n.count}（${target}）`;
+      n.start_count = options.root ? itemCountOf(state, n.item) : null;
     }
   }
   let fb = nodes[nodes.length - 1];
@@ -431,7 +766,7 @@ function matchesAction(action, words) {
 function completedTrainHit(state, plans, completed, entity, action) {
   const sk = (plans || {}).skills || {};
   for (const c of completed || []) {
-    if (c.kind !== 'skill') continue;
+    if (!c || !['skill', 'kill', 'produce'].includes(c.kind)) continue;
     const tr = ((sk[c.target] || {}).train) || {};
     const names = new Set([...(tr.actions || []), c.target || '']);
     if (names.has(entity) || names.has(action) || matchesAction(action, tr.actions || [])) {
@@ -449,7 +784,7 @@ function completedTrainHit(state, plans, completed, entity, action) {
 function staleFallbackHit(resolved, pbs, entity, action) {
   const active = resolved && resolved.active;
   const chain = (resolved && resolved.chain) || [];
-  if (!active || active.kind !== 'skill') return null;
+  if (!active || !['skill', 'kill', 'produce'].includes(active.kind)) return null;
   const idx = chain.indexOf(active);
   if (idx < 0) return null;
   const future = chain.slice(idx + 1);
@@ -461,7 +796,7 @@ function staleFallbackHit(resolved, pbs, entity, action) {
   while (stack.length) {
     const raw = stack.pop();
     if (!raw || typeof raw !== 'object') continue;
-    if (raw.type === 'skill' && raw.fallback) {
+    if (['skill', 'kill', 'produce'].includes(raw.type) && raw.fallback) {
       stack.push(raw.fallback);
       continue;
     }
@@ -707,6 +1042,14 @@ function loadoutRequirement(uiMap, playbookMeta, state) {
   };
 }
 
+/** Recommendation computed by the runner for the active combat skill, if any. */
+function combatRecommendationFor(uiMap, target) {
+  const map = (uiMap || {}).combatRecommendations || {};
+  if (map[target]) return map[target];
+  if (target === 'Ranged') return (uiMap || {}).rangedRecommendation || null;
+  return null;
+}
+
 function decide(state, goals, plans, uiMap = null, preferredMonster = null, recipes = null) {
   uiMap = uiMap || loadUiMap();
   const pbs = uiMap.playbooks || {};
@@ -740,7 +1083,9 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const node = resolved.failed_after || {};
     const why = resolved.error === 'missing_fallback' ? '缺少保底任务'
       : (resolved.error === 'bad_fallback' ? '保底任务配置无法解析' : '保底任务链过长/存在循环');
-    const msg = `目标 ${node.target ?? '?'} 已达标（lv${node.target_level ?? '?'}），但${why}；请重新 set-goals 并明确保底任务`;
+    const msg = (node.kind === 'kill' || node.kind === 'produce')
+      ? `${node.label || node.target || '?'} 已完成，但${why}；请重新 set-goals 并明确后续阶段`
+      : `目标 ${node.target ?? '?'} 已达标（lv${node.target_level ?? '?'}），但${why}；请重新 set-goals 并明确保底任务`;
     res.mode = 'blocked';
     res.blocked = { kind: 'fallback_config', message: msg };
     res.message = msg;
@@ -748,10 +1093,30 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   }
 
   const active = resolved.active || {};
+  if (resolved.done) {
+    const [cNode, cTr] = completedTrainHit(
+      state, plans, resolved.completed || [], res.active.entity, res.active.action);
+    if (cNode && res.active.action) {
+      const stopPb = cTr.stop_playbook;
+      if (stopPb && hasPb(stopPb)) {
+        const why = `${cNode.label || cNode.target} 已完成 → 停止当前动作，目标全部完成`;
+        res.mode = 'idle_action';
+        res.action = { type: 'playbook', playbook: stopPb, intent: 'stop', why };
+        res.pending = null;
+        res.message = why;
+        return res;
+      }
+    }
+    res.mode = 'goal_done';
+    res.message = '所有目标阶段已完成' +
+      (res.active.action ? `（当前仍在 ${res.active.entity} / ${res.active.action}，未干预）` : '');
+    return res;
+  }
   if (active.kind === 'playbook') {
     return decidePlaybookFallback(state, goals, active, resolved, plans, pbs, res);
   }
 
+  const activeKind = active.kind || '';
   const supplyOnly = active.kind === 'supply' ? active.rule : null;
   let target = supplyOnly ? active.skill : active.target;
   target = target || '';
@@ -772,8 +1137,18 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   const rules = [];
   const declaredSupplies = sk[target].supplies || [];
   const declaredItems = new Set(declaredSupplies.flatMap(recipeData.resolveSupplyItems));
+  // A produce stage consumes the ingredients of the chosen item's official
+  // recipe, not the current best training recipe. Scale the seed batches by
+  // the requested quantity so small orders do not gather 60 batches first.
+  let trainCfg = sk[target].train;
+  if (activeKind === 'produce') {
+    trainCfg = { ...((sk[target] || {}).train || {}), item: active.item, action_id: null };
+    const def = Math.max(1, Math.trunc(Number(trainCfg.supply_batches) || 60));
+    trainCfg.supply_batches = Math.max(1, Math.min(def,
+      Math.max(1, Math.trunc(Number(active.count) || 1))));
+  }
   const derivedTrainingInputs = supplyOnly ? [] : trainingInputRules(
-    state, sk[target].train, uiMap, recipes).filter(r =>
+    state, trainCfg, uiMap, recipes).filter(r =>
     !(r.items || []).some(item => declaredItems.has(item)));
   const expandedSupplies = recipeData.expandSupplyRules(
     [...declaredSupplies, ...derivedTrainingInputs], recipes, uiMap);
@@ -894,15 +1269,37 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   let trainReady = false;
   let trainManual = false;
   if (!supplyOnly) {
-    const tr = sk[target].train;
+    const tr = trainCfg;
     if (truthy(tr)) trains.push({ ...tr, target });
     trainInfo = trains.find(t => t.playbook && hasPb(t.playbook)) || null;
     if (trainInfo === null && trains.length) trainInfo = { ...trains[0] };
     trainReady = Boolean(trainInfo && trainInfo.playbook && hasPb(trainInfo.playbook));
     trainManual = Boolean(trainInfo && trainInfo.manual && !trainReady);
+    if (trainReady && trainInfo && activeKind === 'produce') {
+      // The requested item must be a calibrated action of this skill and the
+      // character must already meet the official action level requirement.
+      const selection = selectedTrainingAction(state, trainInfo, uiMap);
+      if (!selection) {
+        trainInfo.unavailable = true;
+        trainInfo.unavailableMessage =
+          `目标物品 ${active.item} 没有在 ${target} 中校准的产出动作`;
+        trainReady = false;
+      } else {
+        const official = ((skillPlaybooks.skillActions()[selection.meta.skill] || {})
+          .actions || []).find(a => a.id === selection.key);
+        const lvl = Math.trunc(Number((((state.skills || {})[target] || {}).level) || 1));
+        if (official && Number(official.level) > lvl) {
+          trainInfo.unavailable = true;
+          trainInfo.unavailableMessage =
+            `制作 ${active.item} 需要 ${target} Lv${official.level}（当前 Lv${lvl}）`;
+          trainReady = false;
+        }
+      }
+    }
     // Pin the data-selected skilling action for this tick so the training
     // request and the derived input requirements describe the same recipe.
-    if (trainReady && trainInfo && !trainInfo.item && !trainInfo.action_id) {
+    if (activeKind !== 'produce' && trainReady && trainInfo &&
+        !trainInfo.item && !trainInfo.action_id) {
       const meta = pbs[trainInfo.playbook];
       if (meta && meta.handler === 'skilling') {
         const selection = selectedTrainingAction(state, trainInfo, uiMap);
@@ -1189,18 +1586,53 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
     if (trainInfo && trainInfo.unavailable) {
       return ['blocked', {
-        kind: 'train_unavailable', target: trainInfo.target,
-        message: `${trainInfo.target} 当前没有已校准且满足官网等级门槛的训练动作` +
+        kind: activeKind === 'produce' ? 'produce_unavailable'
+          : (activeKind === 'kill' ? 'kill_unavailable' : 'train_unavailable'),
+        target: trainInfo.target,
+        message: trainInfo.unavailableMessage ||
+          `${trainInfo.target} 当前没有已校准且满足官网等级门槛的训练动作` +
           '（请提升等级、校准新动作，或检查 skill_actions.json 是否缺该技能动作）',
       }];
     }
+    if (activeKind === 'kill') {
+      const rec = combatRecommendationFor(uiMap, target);
+      if (!rec || !rec.best || rec.best.monster_id !== active.monster) {
+        return ['blocked', {
+          kind: 'kill_unavailable', target, monster: active.monster,
+          message: `无法用当前装备/等级挑战 ${active.monster_name || active.monster}：` +
+            `官方模拟没有给出能获得 ${target} 经验的可用目标` +
+            '（可能区域未解锁、武器类型不符或等级不足）',
+        }];
+      }
+    }
     if (trainReady) {
       const tier = trainInfo.tier;
+      const intent = activeKind === 'produce' ? 'produce' : 'train';
+      let why = `补给已满足，开始练 ${trainInfo.label ?? trainInfo.target}` +
+        `${tier ? `（${tier}）` : ''}`;
+      if (activeKind === 'produce') {
+        why = `补给已满足，开始制作 ${active.item}（目标 ${active.count} 个）`;
+      } else if (activeKind === 'kill') {
+        why = `补给已满足，开始击杀 ${active.monster_name || active.monster}` +
+          `（目标 ${active.count} 只）`;
+      }
       return ['train', {
         type: 'playbook', playbook: trainInfo.playbook,
-        item: trainInfo.item ?? null, action_id: trainInfo.action_id ?? null, intent: 'train',
-        why: `补给已满足，开始练 ${trainInfo.label ?? trainInfo.target}${tier ? `（${tier}）` : ''}`,
+        item: trainInfo.item ?? null, action_id: trainInfo.action_id ?? null, intent,
+        why,
         target: trainInfo.target,
+      }];
+    }
+    if (activeKind === 'produce') {
+      return ['blocked', {
+        kind: 'produce_unavailable', target,
+        message: `制作目标 ${active.item} 在 ${target} 没有可执行的已校准生产 playbook`,
+      }];
+    }
+    if (activeKind === 'kill') {
+      return ['blocked', {
+        kind: 'kill_unavailable', target, monster: active.monster,
+        message: `击杀目标需要 ${target} 有可执行的动态战斗 playbook`,
       }];
     }
     if (trainManual) {
@@ -1377,13 +1809,15 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   const [cNode, cTr] = completedTrainHit(state, plans, resolved.completed || [], entity, action);
   if (cNode !== null) {
     const label = cNode.label || cNode.target;
+    const doneTxt = (cNode.kind === 'kill' || cNode.kind === 'produce')
+      ? `${label} 已完成` : `${label} 已达到目标 lv${cNode.target_level}`;
     const stopPb = cTr.stop_playbook;
     const [kind, payload] = pendingStep();
     if (stopPb && hasPb(stopPb)) {
       const actionObj = {
         type: 'playbook', playbook: stopPb,
         intent: 'stop',
-        why: `${label} 已达到目标 lv${cNode.target_level} → 停止当前训练，转入下一阶段`,
+        why: `${doneTxt} → 停止当前动作，转入下一阶段`,
       };
       if (kind === 'supply' || kind === 'train') actionObj.then = payload;
       res.mode = 'idle_action';
@@ -1396,12 +1830,12 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       res.mode = 'idle_action';
       res.action = payload;
       res.pending = payload;
-      res.message = `${label} 已达到目标 lv${cNode.target_level} → 转入下一阶段：${payload.why}`;
+      res.message = `${doneTxt} → 转入下一阶段：${payload.why}`;
       return res;
     }
     if (kind === 'maintenance_ok') {
       res.mode = 'maintenance_ok';
-      res.message = `${label} 已达到目标 lv${cNode.target_level}，保底任务已达标：维持 ${target}`;
+      res.message = `${doneTxt}，保底任务已达标：维持 ${target}`;
       return res;
     }
     res.mode = 'blocked';
@@ -1466,6 +1900,30 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
   }
 
+  // ---------------- busy: a kill-count stage must fight the requested monster
+  if (activeKind === 'kill' && trainReady && entity === 'Combat' && action) {
+    const rec = combatRecommendationFor(uiMap, target);
+    if (!rec || !rec.best || rec.best.monster_id !== active.monster) {
+      const fleePb = (ammoCfg || {}).flee_playbook || trainInfo.stop_playbook;
+      if (fleePb && hasPb(fleePb)) {
+        const why = `官方模拟当前没有给出可用目标，无法定位 ${active.monster_name || active.monster}` +
+          ' → 先脱离当前战斗，下一轮再判断';
+        res.mode = 'idle_action';
+        res.action = { type: 'playbook', playbook: fleePb, intent: 'stop', why };
+        res.message = why;
+        return res;
+      }
+      res.mode = 'blocked';
+      res.blocked = {
+        kind: 'kill_unavailable', target, monster: active.monster,
+        message: `无法用当前装备/等级挑战 ${active.monster_name || active.monster}：` +
+          '官方模拟没有给出可用目标',
+      };
+      res.message = res.blocked.message;
+      return res;
+    }
+  }
+
   // ---------------- busy: training, but not the data-recommended monster?
   // preferred_monster comes from the official game-data simulator (not a
   // hardcoded table). If the current fight is a different monster, flee and
@@ -1502,7 +1960,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   // level-up or a state change makes another target better, stop the old
   // action first and let the next tick start the new one. This is deliberately
   // generic: no NPC/action preference is configured here.
-  if (trainReady && trainInfo && !trainInfo.item && !trainInfo.action_id && entity && action) {
+  if (activeKind === 'skill' && trainReady && trainInfo && !trainInfo.item &&
+      !trainInfo.action_id && entity && action) {
     const names = new Set([...(trainInfo.actions || []), trainInfo.target || '']);
     const meta = pbs[trainInfo.playbook];
     const selectableSkill = meta && meta.handler !== 'combat' && trainInfo.playbook !== 'ranged' &&
@@ -1545,6 +2004,17 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     if (names.has(entity) || names.has(action) || matchesAction(action, tr.actions || [])) {
       res.mode = 'busy_ok';
       const goal = res.goal || {};
+      if (activeKind === 'kill') {
+        res.message = `正在击杀目标怪物 ${active.monster_name || active.monster}：` +
+          `${entity} / ${action}（${goal.progress ?? 0}/${goal.count ?? 0}，` +
+          `累计 ${goal.kills ?? '?'}）${warn}`;
+        return res;
+      }
+      if (activeKind === 'produce') {
+        res.message = `正在制作目标物品 ${active.item}：${entity} / ${action}` +
+          `（完成 ${goal.progress ?? 0}/${goal.count ?? 0}，库存 ${goal.have ?? '?'}）${warn}`;
+        return res;
+      }
       let prog = '';
       if (goal.percent !== null && goal.percent !== undefined) {
         prog = `（lv${goal.level}/${goal.target_level}，进度 ${Number(goal.percent).toFixed(2)}%）`;
@@ -1560,8 +2030,13 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const [kind, payload] = pendingStep();
     const goal = res.goal || {};
     const fallbackLabel = staleFallback.label || staleFallback.playbook;
-    const why = `目标 ${goal.target || resolved.active.target} 尚未完成` +
-      `（Lv${goal.level ?? '?'}/${goal.target_level ?? '?'}），` +
+    const goalDesc = activeKind === 'kill'
+      ? `击杀 ${goal.monster || active.monster}（${goal.progress ?? 0}/${goal.count ?? 0}）尚未完成`
+      : (activeKind === 'produce'
+        ? `制作 ${goal.item || active.item}（${goal.progress ?? 0}/${goal.count ?? 0}）尚未完成`
+        : `目标 ${goal.target || resolved.active.target} 尚未完成` +
+          `（Lv${goal.level ?? '?'}/${goal.target_level ?? '?'}）`);
+    const why = `${goalDesc}，` +
       `当前却在执行后续保底任务 ${fallbackLabel} → 先停止保底并恢复目标`;
     res.mode = 'idle_action';
     res.action = {
@@ -1637,13 +2112,14 @@ function decidePlaybookFallback(state, goals, node, resolved, plans, pbs, res) {
   const cHit = cNode !== null;
   if (cHit) {
     const stopPb = cTr.stop_playbook;
+    const doneTxt = (cNode.kind === 'kill' || cNode.kind === 'produce')
+      ? `${cNode.label || cNode.target} 已完成` : `${cNode.label || cNode.target} 已达到目标 lv${cNode.target_level}`;
     if (stopPb && Object.prototype.hasOwnProperty.call(pbs, stopPb)) {
       res.mode = 'idle_action';
       res.action = {
         type: 'playbook', playbook: stopPb,
         intent: 'stop',
-        why: `${cNode.label || cNode.target} 已达到目标 lv${cNode.target_level} → ` +
-          `停止当前训练，转入保底任务：${label}`,
+        why: `${doneTxt} → 停止当前动作，转入保底任务：${label}`,
       };
       res.pending = fallbackAction(`目标阶段已完成，执行保底任务：${label}`);
       res.message = res.action.why;
@@ -1668,7 +2144,9 @@ module.exports = {
   SKILL_LEVEL_CAP, DATA_DIR, STATE_DIR, truthy,
   loadPlans, loadUiMap, loadGoals, progressInfo, saveProgress,
   fallbackNode, resolveGoal, supplyLabel, describeFallback, goalView,
-  activeSkillTarget, activeInjectTarget, parseThenSpecs, buildFallback,
+  activeSkillTarget, activeInjectTarget, activeInjectOptions, anchorGoalSnapshots,
+  monsterKillsOf, itemCountOf, rootNodeOf, parseStageSpec,
+  parseThenSpecs, buildFallback, findProduceSkillByItem,
   matchesAction, completedTrainHit, stockOf, evalFoodRule, decide,
   selectedTrainingAction, trainingInputRules,
   _skillOf: skillOf,

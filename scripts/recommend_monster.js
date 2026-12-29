@@ -27,6 +27,22 @@ function officialTables() {
   return [manifest, new Set(monsters.map(m => m.id)), new Set(areas.map(a => a.id))];
 }
 
+let monsterListCache = null;
+
+/** Official monster definitions embedded in the synced upstream combat module. */
+function officialMonsters() {
+  if (monsterListCache) return monsterListCache;
+  const manifest = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'manifest.json'), 'utf8'));
+  const src = fs.readFileSync(path.join(DATA_DIR, manifest.combat_module), 'utf8');
+  const blocks = [...src.matchAll(/JSON\.parse\(`(\[.*?\])`\)/gs)].map(m => JSON.parse(m[1]));
+  const monsters = blocks.find(b => b.length && b[0].combatLevel !== undefined) || [];
+  monsterListCache = monsters.map(m => ({
+    id: m.id, name: m.name, combat_level: m.combatLevel,
+    max_hp: m.maxHitpoints, demo_locked: Boolean(m.demoLocked),
+  }));
+  return monsterListCache;
+}
+
 /**
  * Extract (area, monster) kill-statistic pairs from the raw save as evidence
  * that an area has been reached (used only for non-level unlock gates).
@@ -70,6 +86,8 @@ function buildInput(target = 'Ranged', state = null, options = {}) {
       ? options.area_categories : null,
     area_ids: (Array.isArray(options.area_ids) && options.area_ids.length)
       ? options.area_ids : null,
+    monster_ids: (Array.isArray(options.monster_ids) && options.monster_ids.length)
+      ? options.monster_ids : null,
   };
 }
 
@@ -101,7 +119,7 @@ function recommend(target = 'Ranged', state = null, verbose = false, options = {
   return out;
 }
 
-module.exports = { DATA_DIR, officialTables, readKnownMonsters, buildInput, recommend };
+module.exports = { DATA_DIR, officialTables, officialMonsters, readKnownMonsters, buildInput, recommend };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

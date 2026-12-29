@@ -9,10 +9,13 @@
  *
  * stdin: JSON with the character state read from the local .sav file:
  *   { target, levels, equipment, ammo_count, ammo_stock?, ammo_min?, bank,
- *     food, stance?, known_monsters? }
+ *     food, stance?, known_monsters?, area_categories?, area_ids?,
+ *     monster_ids? }
  *   `ammo_stock` is the explicit total owned ammo for one simulated loadout
  *   (used by evaluateConsumables so bank + quiver are not counted twice).
  *   `ammo_min` is the refill floor from plans.json (config, not a game table).
+ *   `monster_ids` restricts the evaluation to an explicit monster goal
+ *   (kill-count stages); without it every unlocked area/monster is compared.
  * stdout: JSON with ranking + recommended monster.
  */
 import fs from 'node:fs';
@@ -98,6 +101,8 @@ export function evaluateMonsters(inp) {
   const equipment = inp.equipment || {};
   const bank = inp.bank || {};
   const known = new Set(inp.known_monsters || []);
+  const onlyMonsters = Array.isArray(inp.monster_ids) && inp.monster_ids.length
+    ? new Set(inp.monster_ids) : null;
 
   // Strip unknown equipment ids (e.g. entries not in this upstream build).
   const cleanEq = {};
@@ -144,6 +149,10 @@ export function evaluateMonsters(inp) {
     for (let idx = 0; idx < area.enemies.length; idx++) {
       const mon = monsterById.get(area.enemies[idx].enemy);
       if (!mon || mon.demoLocked) continue;
+      if (onlyMonsters && !onlyMonsters.has(mon.id)) {
+        skipped.push({ area: area.id, monster: mon.id, reason: 'monster-filter' });
+        continue;
+      }
       const build = {
         areaId: area.id,
         foodId,

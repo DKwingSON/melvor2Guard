@@ -9,6 +9,8 @@
  *
  * Commands (run with Node.js LTS, `npm ci` installed):
  *   set-goals <skill> [--to N] [--then FALLBACK]... [--interrupt] [--note TEXT]
+ *   set-goals --kill <Monster>:<count> [--then FALLBACK]...   (or kill:<Skill>:<Monster>:<count>)
+ *   set-goals --produce <Skill>:<item>:<count> [--then FALLBACK]...
  *   tick [--dry-run] [--quiet]                      one watcher iteration (+ summary file)
  *   repair                                          scan recent error logs and apply safe self-repairs
  *   status [--json]                                 human/agent readable current situation
@@ -486,8 +488,11 @@ function goalSummaryLines(goal, prefix = '- ') {
   const out = [];
   const completed = goal.completed || [];
   if (completed.length) {
-    out.push(prefix + '已完成     : ' + completed.map(
-      c => `${c.label || c.target} lv${c.level}/${c.target_level}`).join('；'));
+    out.push(prefix + '已完成     : ' + completed.map(c => {
+      if (c.kind === 'kill') return `${c.label || `击杀 ${c.monster}`}（已击杀 ${c.kills ?? '?'}）`;
+      if (c.kind === 'produce') return `${c.label || `制作 ${c.item}`}（库存 ${c.have ?? '?'}）`;
+      return `${c.label || c.target} lv${c.level}/${c.target_level}`;
+    }).join('；'));
   }
   const stage = goal.stage;
   if (stage === 'skill') {
@@ -517,6 +522,26 @@ function goalSummaryLines(goal, prefix = '- ') {
     out.push(`${prefix}保底任务   : 维持 ${goal.label || goal.rule}（${goal.target} / ${goal.rule}）${stateTxt}`);
   } else if (stage === 'playbook') {
     out.push(`${prefix}保底任务   : ${goal.label || goal.playbook}（playbook:${goal.playbook}）`);
+  } else if (stage === 'kill') {
+    const title = goal.is_fallback ? '保底目标' : '目标';
+    const pct = goal.percent !== null && goal.percent !== undefined
+      ? `（${Number(goal.percent).toFixed(2)}%）` : '';
+    out.push(`${prefix}${title}   : ${goal.label || `击杀 ${goal.monster}`}（${goal.target}）` +
+      `${goal.is_fallback ? ' [保底阶段]' : ''}`);
+    out.push(`${prefix}目标进度   : 击杀 ${goal.progress ?? 0}/${goal.count ?? 0}${pct}` +
+      `（累计 ${goal.kills ?? '?'}，起点 ${goal.start_count ?? '?'}）`);
+    if (goal.fallback) out.push(prefix + goal.fallback);
+  } else if (stage === 'produce') {
+    const title = goal.is_fallback ? '保底目标' : '目标';
+    const pct = goal.percent !== null && goal.percent !== undefined
+      ? `（${Number(goal.percent).toFixed(2)}%）` : '';
+    out.push(`${prefix}${title}   : ${goal.label || `制作 ${goal.item}`}（${goal.target}）` +
+      `${goal.is_fallback ? ' [保底阶段]' : ''}`);
+    out.push(`${prefix}目标进度   : 制作 ${goal.progress ?? 0}/${goal.count ?? 0}${pct}` +
+      `（库存 ${goal.have ?? '?'}，起点 ${goal.start_count ?? '?'}）`);
+    if (goal.fallback) out.push(prefix + goal.fallback);
+  } else if (stage === 'done') {
+    out.push(`${prefix}目标       : 已全部完成（当前无待执行阶段，值守待命）`);
   } else if (stage === 'error') {
     out.push(`${prefix}目标       : 目标阶段无法解析（${goal.error}）`);
   } else {
@@ -638,8 +663,9 @@ function preferredMonster(target = null) {
 function refreshDecisionView(st, goals) {
   const plans = planner.loadPlans();
   const uiMap = planner.loadUiMap();
-  const eff = planner.activeInjectTarget(st, goals, plans) || goals.target;
-  gameDataDriver.injectDynamicTrain(uiMap, st, eff);
+  const inj = planner.activeInjectOptions(st, goals, plans);
+  const eff = inj.target || goals.target;
+  gameDataDriver.injectDynamicTrain(uiMap, st, eff, R.STATE, { monster_ids: inj.monster_ids });
   const dec = planner.decide(st, goals, plans, uiMap, R.preferredMonster(eff));
   const goal = dec.goal || {};
   const skills = {};
@@ -796,12 +822,18 @@ function _tick(dry = false, quiet = false) {
     return 0;
   }
   let st = core.readState();
+  // Intermediate kill/produce stages store start_count:null until they become
+  // active; freeze the baseline on the first tick that reaches the stage.
+  if (planner.anchorGoalSnapshots(goals, st, plans)) writeJson(R.GOALS, goals);
   const injected = { target: null };
   const prepare = (state, force = false) => {
-    const eff = planner.activeInjectTarget(state, goals, plans) || goals.target;
-    if (force || eff !== injected.target) {
-      gameDataDriver.injectDynamicTrain(uiMap, state, eff);
-      injected.target = eff;
+    const inj = planner.activeInjectOptions(state, goals, plans);
+    const eff = inj.target || goals.target;
+    const kill = (inj.monster_ids || []).length > 0;
+    const key = eff + '|' + (inj.monster_ids || []).join(',');
+    if (force || kill || key !== injected.target) {
+      gameDataDriver.injectDynamicTrain(uiMap, state, eff, R.STATE, { monster_ids: inj.monster_ids });
+      injected.target = key;
     }
     return eff;
   };
@@ -921,10 +953,112 @@ function goalRequirementHint() {
   console.log('  node scripts/runner.js set-goals Ranged --to 60 --then playbook:cutting:NormalLog');
   console.log('  node scripts/runner.js set-goals Ranged --to 60 --then supply:Ranged:arrows');
   console.log('  node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then playbook:ranged:Feathers');
+  console.log('数量目标示例（可独立设置，也可作为 --then 阶段）：');
+  console.log('  node scripts/runner.js set-goals --kill Golbin:100');
+  console.log('  node scripts/runner.js set-goals --kill Ranged:Golbin:100 --then playbook:cutting:NormalLog');
+  console.log('  node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500');
+  console.log('  node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then supply:Ranged:arrows');
+}
+
+function printSchedulerState() {
+  const nativeSched = require('./scheduler').getStatus();
+  console.log(nativeSched.running
+    ? `脚本值守：运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动检查一次）。`
+    : '脚本值守：未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
+}
+
+function previewGoal(goals, plans, uiMap, fallbackTarget) {
+  // dry decision preview (live, read-only except persisting a pending baseline)
+  const st2 = core.readState();
+  if (planner.anchorGoalSnapshots(goals, st2, plans)) writeJson(R.GOALS, goals);
+  const inj = planner.activeInjectOptions(st2, goals, plans);
+  const eff = inj.target || goals.target || fallbackTarget;
+  gameDataDriver.injectDynamicTrain(uiMap, st2, eff, R.STATE, { monster_ids: inj.monster_ids });
+  const dec = planner.decide(st2, goals, plans, uiMap, R.preferredMonster(eff));
+  console.log(`当前判定：[${dec.mode}] ${dec.message}`);
+  for (const line of goalSummaryLines(dec.goal, '  ')) console.log(line);
+  for (const sp of dec.supplies) {
+    let extra = '';
+    if (sp.kind === 'food') {
+      extra = `  [食物槽 ${sp.food}，生料 ${sp.raw} ${sp.raw_have}/${sp.raw_min}]`;
+    }
+    console.log(`  - ${String(sp.id).padEnd(14)} ${sp.ok ? 'OK ' : '缺 '}  ` +
+      `${sp.have}/${sp.need}${extra}`);
+  }
 }
 
 function cmdSetGoals(args) {
   const skills = args.skills || [];
+  const wantsKill = Boolean(args.kill);
+  const wantsProduce = Boolean(args.produce);
+  if (wantsKill && wantsProduce) {
+    console.log('一次只能设置一个目标：--kill 与 --produce 只能二选一。');
+    return 2;
+  }
+  if ((wantsKill || wantsProduce) && skills.length) {
+    console.log('一次只能设置一个目标：使用 --kill/--produce 时不要再给技能名。');
+    return 2;
+  }
+  if ((wantsKill || wantsProduce) && args.level !== null && args.level !== undefined) {
+    console.log('--to 只能用于技能等级目标，不能和 --kill/--produce 一起使用。');
+    return 2;
+  }
+  const plans = planner.loadPlans();
+  const uiMap = planner.loadUiMap();
+  const st = core.readState();
+  const old = readJson(R.GOALS, {}) || {};
+
+  if (wantsKill || wantsProduce) {
+    const kind = wantsKill ? 'kill' : 'produce';
+    const spec = kind + ':' + String(wantsKill ? args.kill : args.produce).trim();
+    const [rootNode, rootErr] = planner.buildFallback([spec], st, plans, uiMap, { root: true });
+    if (rootErr) {
+      console.log(`目标不合法：${rootErr}`);
+      return 2;
+    }
+    let fb = null;
+    if (args.then && args.then.length) {
+      const [built, err] = planner.buildFallback(args.then, st, plans, uiMap);
+      if (err) {
+        console.log(`保底任务不合法：${err}`);
+        return 2;
+      }
+      fb = built;
+    }
+    const goals = kind === 'kill' ? {
+      target: rootNode.target, goal_type: 'kill',
+      label: rootNode.label, monster: rootNode.monster,
+      monster_name: rootNode.monster_name,
+      target_count: rootNode.count, start_count: rootNode.start_count,
+      created: now(), interrupt_unrelated: Boolean(args.interrupt),
+      note: args.note || '', fallback: fb,
+    } : {
+      target: rootNode.target, goal_type: 'produce',
+      label: rootNode.label, item: rootNode.item,
+      target_count: rootNode.count, start_count: rootNode.start_count,
+      created: now(), interrupt_unrelated: Boolean(args.interrupt),
+      note: args.note || '', fallback: fb,
+    };
+    writeJson(R.GOALS, goals);
+    if (fs.existsSync(R.FAIL)) fs.unlinkSync(R.FAIL);
+    const fbText = fb ? planner.describeFallback(fb, plans, uiMap) : '';
+    logEvent('set_goals', {
+      goal_type: kind, goal: goals.label, fallback: fbText,
+      previous: old.target || old.targets || null,
+      interrupt: goals.interrupt_unrelated,
+    });
+    console.log(kind === 'kill'
+      ? `目标已写入：击杀 ${goals.monster_name} ×${goals.target_count}` +
+        `（使用 ${goals.target}，起点累计击杀 ${goals.start_count}）`
+      : `目标已写入：制作 ${goals.item} ×${goals.target_count}` +
+        `（技能 ${goals.target}，起点库存 ${goals.start_count}）`);
+    if (fbText) console.log(fbText);
+    else console.log('未设置后续保底：数量目标完成后值守会停止当前动作并待命。');
+    printSchedulerState();
+    previewGoal(goals, plans, uiMap, goals.target);
+    return 0;
+  }
+
   if (skills.length !== 1) {
     console.log(`每次只练一个技能：请只给 1 个技能名（收到 ${skills.length} 个：${skills.join(' ')}）。` +
       '要换目标就用 set-goals <新技能> 覆盖。');
@@ -943,15 +1077,12 @@ function cmdSetGoals(args) {
     console.log(`目标等级必须在 2..${planner.SKILL_LEVEL_CAP}（游戏等级上限 ${planner.SKILL_LEVEL_CAP}）。`);
     return 2;
   }
-  const st = core.readState();
   const [curLevel, curXp] = planner._skillOf(st, s);
   if (curLevel !== null && curLevel !== undefined && curLevel >= args.level) {
     console.log(`目标等级必须高于当前等级：${s} 现在已是 lv${curLevel}，练到 lv${args.level} 不是有效的练级要求。`);
     console.log('请提高目标等级，或与用户确认另一个技能/保底任务。');
     return 2;
   }
-  const plans = planner.loadPlans();
-  const uiMap = planner.loadUiMap();
   const plan = (plans.skills || {})[s];
   if (!plan) {
     console.log(`plans.json 里没有技能 ${s} 的方案，先按 references/plan-authoring.md 添加。`);
@@ -962,7 +1093,6 @@ function cmdSetGoals(args) {
     console.log(`保底任务不合法：${err}`);
     return 2;
   }
-  const old = readJson(R.GOALS, {}) || {};
   const goals = {
     target: s, label: plan.label || core.SKILL_ZH[s] || s,
     target_level: args.level, start_level: curLevel ?? null, start_xp: curXp ?? null,
@@ -979,31 +1109,15 @@ function cmdSetGoals(args) {
   });
   console.log(`目标已写入：${s}（${goals.label}）lv${curLevel ?? '?'} → lv${args.level}（起点 XP ${curXp ?? '?'}）`);
   console.log(fbText);
-  const nativeSched = require('./scheduler').getStatus();
-  console.log(nativeSched.running
-    ? `脚本值守：运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动检查一次）。`
-    : '脚本值守：未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
-  // dry decision preview (live, read-only)
-  const st2 = core.readState();
-  const eff = planner.activeInjectTarget(st2, goals, plans) || s;
-  gameDataDriver.injectDynamicTrain(uiMap, st2, eff);
-  const dec = planner.decide(st2, goals, plans, uiMap, R.preferredMonster(eff));
-  console.log(`当前判定：[${dec.mode}] ${dec.message}`);
-  for (const line of goalSummaryLines(dec.goal, '  ')) console.log(line);
-  for (const sp of dec.supplies) {
-    let extra = '';
-    if (sp.kind === 'food') {
-      extra = `  [食物槽 ${sp.food}，生料 ${sp.raw} ${sp.raw_have}/${sp.raw_min}]`;
-    }
-    console.log(`  - ${String(sp.id).padEnd(14)} ${sp.ok ? 'OK ' : '缺 '}  ` +
-      `${sp.have}/${sp.need}${extra}`);
-  }
+  printSchedulerState();
+  previewGoal(goals, plans, uiMap, s);
   return 0;
 }
 
 function decisionNow(st, goals, plans, uiMap) {
-  const eff = planner.activeInjectTarget(st, goals, plans) || goals.target;
-  gameDataDriver.injectDynamicTrain(uiMap, st, eff);
+  const inj = planner.activeInjectOptions(st, goals, plans);
+  const eff = inj.target || goals.target;
+  gameDataDriver.injectDynamicTrain(uiMap, st, eff, R.STATE, { monster_ids: inj.monster_ids });
   return planner.decide(st, goals, plans, uiMap, R.preferredMonster(eff));
 }
 
@@ -1208,6 +1322,8 @@ function main(argv = process.argv.slice(2)) {
       let thens = [];
       let interrupt = false;
       let note = '';
+      let killSpec = null;
+      let produceSpec = null;
       for (let i = 0; i < rest.length; i++) {
         const a = rest[i];
         if (a === '--to' || a === '--level') {
@@ -1232,6 +1348,22 @@ function main(argv = process.argv.slice(2)) {
           thens.push(a.slice('--then='.length));
         } else if (a === '--interrupt') {
           interrupt = true;
+        } else if (a === '--kill') {
+          if (i + 1 >= rest.length) {
+            console.log('参数错误：--kill 需要 <Monster>:<count> 或 <Skill>:<Monster>:<count>');
+            return 2;
+          }
+          killSpec = rest[++i];
+        } else if (a.startsWith('--kill=')) {
+          killSpec = a.slice('--kill='.length);
+        } else if (a === '--produce') {
+          if (i + 1 >= rest.length) {
+            console.log('参数错误：--produce 需要 <Skill>:<item>:<count> 或 <item>:<count>');
+            return 2;
+          }
+          produceSpec = rest[++i];
+        } else if (a.startsWith('--produce=')) {
+          produceSpec = a.slice('--produce='.length);
         } else if (a === '--note') {
           note = rest[++i] ?? '';
         } else if (a.startsWith('--note=')) {
@@ -1243,7 +1375,10 @@ function main(argv = process.argv.slice(2)) {
           skills.push(a);
         }
       }
-      return cmdSetGoals({ skills, level, then: thens.length ? thens : null, interrupt, note });
+      return cmdSetGoals({
+        skills, level, then: thens.length ? thens : null, interrupt, note,
+        kill: killSpec, produce: produceSpec,
+      });
     }
     if (cmd === 'tick') {
       const dryRun = rest.includes('--dry-run');

@@ -33,6 +33,30 @@ function combatUiLabels() {
 }
 
 /**
+ * Resolve a monster goal argument (official id, localized UI label or English
+ * display name) against the synced official monster table. The returned UI
+ * label is what the combat selector OCR clicks; null means that monster card
+ * cannot be located safely.
+ */
+function resolveMonster(input) {
+  const want = String(input || '').trim();
+  if (!want) return null;
+  const labels = combatUiLabels().monsters || {};
+  const list = recommendMonster.officialMonsters();
+  let mon = list.find(x => x.id === want);
+  if (!mon) mon = list.find(x => labels[x.id] === want);
+  if (!mon) mon = list.find(x => String(x.name || '').toLowerCase() === want.toLowerCase());
+  if (!mon) return null;
+  return {
+    monster_id: mon.id,
+    monster_name: mon.name,
+    monster_zh: labels[mon.id] || null,
+    combat_level: mon.combat_level,
+    demo_locked: Boolean(mon.demo_locked),
+  };
+}
+
+/**
  * Build the combat-opening steps from the recommended monster. The area and
  * monster lists are ordered by the local UI (not by the official data arrays)
  * and vary in height when locked areas show requirements, so never derive a
@@ -220,8 +244,11 @@ function buildEquipPlaybook(selected, base, searchText) {
  * from that recommendation by scripts/skill_playbook_driver.js at execution
  * time; this function never replaces a top-level playbook.
  */
-function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE) {
+function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE, options = {}) {
   const pbs = (uiMap || {}).playbooks || {};
+  const onlyMonsters = options && Array.isArray(options.monster_ids)
+    ? options.monster_ids.map(String).filter(Boolean) : [];
+  const filtered = onlyMonsters.length > 0;
   if (uiMap) {
     uiMap.consumableChoice = null;
     uiMap.rangedRecommendation = null;
@@ -240,11 +267,19 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE) {
     pb && pb.handler === 'combat' && pb._dynamic && pb.skill === target);
   const supported = target === 'Ranged' || Boolean(combatMeta && combatMeta.recommend_skill === target);
   if (!supported) return [uiMap, null];
+  const writeRec = (rec) => {
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(path.join(stateDir, 'recommendation.json'),
+      JSON.stringify(rec, null, 2), 'utf8');
+    return rec;
+  };
   try {
-    // Deliberately no area whitelist/category filter: the official simulator
-    // must compare every unlocked combat area, exactly like melvor-advisor.
-    const out = recommendMonster.recommend(target, st, false, {});
-    const best = out.best;
+    // Deliberately no area whitelist/category filter for ordinary training:
+    // the official simulator compares every unlocked combat area. A kill-count
+    // stage passes its explicit monster filter instead.
+    const out = recommendMonster.recommend(target, st, false,
+      filtered ? { monster_ids: onlyMonsters } : {});
+    const best = out.best || null;
     if (best) {
       if (target === 'Ranged' && out.consumable_choice) out.consumable_choice.target = target;
       const selected = target === 'Ranged' &&
@@ -270,26 +305,41 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE) {
       }
       if (uiMap) {
         if (target === 'Ranged') uiMap.consumableChoice = out.consumable_choice || null;
-        uiMap.combatRecommendations[target] = out;
-        if (target === 'Ranged') uiMap.rangedRecommendation = out;
       }
-      const rec = {
-        updated: nowStr(), source: out.source, build: out.build, target,
-        stance: out.stance, weapon_stances: out.weapon_stances || [], best,
-        ranking: out.ranking.slice(0, 10), evaluated: out.evaluated,
-        consumable_choice: out.consumable_choice || null,
-      };
-      fs.mkdirSync(stateDir, { recursive: true });
-      fs.writeFileSync(path.join(stateDir, 'recommendation.json'), JSON.stringify(rec, null, 2), 'utf8');
+    }
+    if (uiMap && (best || filtered)) {
+      uiMap.combatRecommendations[target] = out;
+      if (best && target === 'Ranged') uiMap.rangedRecommendation = out;
+    }
+    const rec = {
+      updated: nowStr(), source: out.source, build: out.build, target,
+      stance: out.stance, weapon_stances: out.weapon_stances || [], best,
+      ranking: Array.isArray(out.ranking) ? out.ranking.slice(0, 10) : [],
+      evaluated: out.evaluated,
+      consumable_choice: out.consumable_choice || null,
+    };
+    if (best || filtered) {
+      writeRec(rec);
       return [uiMap, rec];
     }
   } catch (e) {
     console.error('[WARN] dynamic train recommendation failed: %s', e && e.message ? e.message : e);
+    if (filtered) {
+      // A kill-count stage must not inherit a previous stage's recommendation
+      // file when the filtered evaluation fails.
+      const rec = {
+        updated: nowStr(), target, best: null, ranking: [], evaluated: 0,
+        error: String(e && e.message ? e.message : e),
+      };
+      writeRec(rec);
+      return [uiMap, rec];
+    }
   }
   return [uiMap, null];
 }
 
 module.exports = {
   officialTables, buildTrainPlaybook, buildEquipPlaybook,
+  resolveMonster,
   chineseNameForItem, searchTextForItem, injectDynamicTrain,
 };
