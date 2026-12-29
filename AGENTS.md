@@ -75,7 +75,7 @@ node scripts/runner.js set-goals Ranged --to 60 --then skill:Fletching:40 --then
 | `scripts/food_policy.js` | 动态选食：官网食物疗效 + 当前等级 + 已校准烹饪/钓鱼动作 + 库存，计算目标食物与候选 |
 | `scripts/skill_playbook_driver.js` | 技能级 playbook 解析：按 intent/item + 官网数据 + 存档等级/工具带解析为具体动作、停止或装弹模板；不固定训练 NPC |
 | `scripts/thieving_policy.js` | 盗窃策略层：官网目标/装备数据 + 当前存档工具带/隐匿计算期望 XP/h，动态选优（无固定 NPC） |
-| `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标 |
+| `scripts/ui_templates.js` | 运行时 UI 模板缓存：成功后增量采样、缓存优先匹配、缺失/低分回退到已校准坐标；不决定训练目标，也不缓存随武器重排的战斗姿态按钮（姿态由 `ui_map` 的 `train_stance_texts` OCR 选择） |
 | `scripts/core.js`、`scripts/winio.js` | 只读存档解析（含技能工具带）；窗口截图、后台输入与图标选格 |
 | `scripts/item_icons.js` | 官方道具图标下载、构建号/有效期缓存、多尺度 RGBA 模板匹配 |
 | `scripts/game_data_driver.js`、`recommend_monster.js`、`choose_monster.mjs` | 官网数据评估怪物与消耗品候选；`choose_monster.mjs` 加载时内存修正上游护甲减伤公式；按 OCR 本地化标签动态生成开战/装弹 playbook |

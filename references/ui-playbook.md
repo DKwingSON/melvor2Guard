@@ -196,6 +196,7 @@
 - 采样时机：`scripts/runner.js` 在动作步骤执行到最后一个 click 前保留一张截图，等点击后**存档严格匹配** `expect_entity` 且 `match` 中至少一个动作关键词后才调用 `scripts/ui_templates.js` 写入样本。`verify()` 的“实体正确但动作名不一致”宽松回退不算成功，不会污染模板；`dry-run`、失败或普通空闲轮不采样。
 - 运行时优先缓存：`runPlaybook` 先执行 click 之前的导航步骤（例如切到盗窃页并选地点），再用当前截图在样本区域附近按 `observe.search_margin` 搜索。灰度指纹 NCC 分数达到 `observe.min_score` 时采用缓存样本的匹配锚点；缓存缺失、文件损坏或低分时退回 `data/ui_map.json` 的已审查坐标，成功后继续补采样。相同裁剪按 SHA-256 去重，最多保留 8 个样本（按置信度和最近时间）。
 - 边界：模板层只回答“这个控件在哪里、画面是否匹配”，并提供观察区域裁剪；策略层才决定练哪个目标。读取/匹配流程永远不会改写 `plans.json` 的训练目标，也不会改变 `actions` 候选顺序。
+- **战斗姿态按钮不进入像素模板缓存**：近战姿态会随武器类型重排（SteelSword 与 Steel2HSword 布局不同），不是稳定控件。`attack`/`strength` 在开战前由 `data/ui_map.json → playbooks.<attack|strength>.train_stance_texts` + `train_stance_region` 做 OCR：Attack 依次尝试「戳刺」→「劈砍」；Strength 依次尝试「打击（Crush）」→「劈砍（Slash）」，全部不可见时直接报错。记录见 `data/ui_map.json` 的 `_stance_comment`；旧 `[448,755]` 在 Steel2HSword 下会点中无法练力量的「格挡」，已修复。后续改 UI 模板时不得把姿态改为固定坐标或写入 `.runtime/ui_templates` 的锚点缓存。
 - 所有通过 `actions.<id>` 解析出的动作都有观察区域：有显式 `observe` 用显式值，否则自动取最终 click 附近的小块控件。`thieving.actions.Farmer` 与 `thieving.actions.Herbalist` 使用更大的 NPC 卡片区域。没有 `steps`/click 的动作无法采样，这是模板结构限制，不影响其执行。
 
 ## 6. 已知限制

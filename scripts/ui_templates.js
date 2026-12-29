@@ -11,6 +11,12 @@
  * Only successful actions whose post-click save matches the expected
  * entity/action are recorded by the caller (scripts/runner.js). All files live
  * under .runtime/ui_templates/<skill>/<action>/ and are gitignored.
+ *
+ * Combat stance buttons are intentionally outside this pixel-template cache:
+ * their positions change with the equipped weapon type. They are OCR controls
+ * declared by data/ui_map.json playbooks.<attack|strength>.train_stance_texts
+ * (Attack: 戳刺 -> 劈砍; Strength: 打击 -> 劈砍); never replace that lookup with
+ * a cached/fixed stance coordinate. See references/ui-playbook.md.
  */
 const fs = require('node:fs');
 const path = require('node:path');
