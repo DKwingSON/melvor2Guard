@@ -4,8 +4,10 @@
 
 ## 调度
 
-- 调度：由多条 DSH 原生定时任务组成。空闲时段每 30 分钟一次（每天 00:00–08:30、12:00–13:30、18:00–23:30；周末 09:00–11:30、14:00–17:30）；工作日高峰 09:00、11:00、14:00、16:00 每 2 小时一次。时区为 Asia/Shanghai。
-- 工作日高峰任务绑定 `dsh-cn-workday-schedule` 的 `every_workday` 规则，自动跳过中国法定节假日；调休补班周末由任务提示词静默跳过。空闲时段的周末/法定节假日白天由周末任务与 2027 年节假日任务覆盖；后续年份需按官方节假日安排补充对应节假日任务。
+- 调度：由 3 条 DSH 原生定时任务组成，只按星期区分工作日（周一至周五）与非工作日（周六、周日），不考虑中国法定节假日与调休。时区为 Asia/Shanghai。
+  - 空闲时段基准：每天 00:00–08:30、12:00–13:30、18:00–23:30，每 30 分钟一次。
+  - 周末白天：周六、周日 09:00–11:30、14:00–17:30，每 30 分钟一次。
+  - 工作日高峰：周一至周五 09:00、11:00、14:00、16:00，每 2 小时一次。
 - 会话：本会话。
 - 工具入口：仓库根目录的 CLI 脚本。`node scripts/hourly_report.js context|save`（读取上下文、保存汇报）；`node scripts/runner.js status|tick --dry-run|play <name> --dry-run`（核实状态、只读预演）；`node scripts/scheduler.js status`（查看值守）；仅在第 3 步的授权条件且非用户主动停止时运行 `node scripts/scheduler.js start`。排障用 `melvor-troubleshoot` skill，汇报流程用 `melvor-report` skill；修复按 [hourly-report.md](hourly-report.md) 与 `AGENTS.md` 的数据驱动约束、测试与本地提交规则。
 - 读写边界：
