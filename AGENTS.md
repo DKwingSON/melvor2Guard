@@ -2,7 +2,7 @@
 
 本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，每 30 分钟检查并保存汇报；按用户明确授权，在值守被异常停止且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick），其余时间只读。发现其他异常时按 `melvor-troubleshoot` skill 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
-**Agent 操作入口**：所有 Melvor 操作通过仓库根目录的 CLI 脚本完成（`node scripts/runner.js ...`、`node scripts/scheduler.js ...`、`node scripts/hourly_report.js ...`、`node scripts/global_report.js ...`、`node scripts/advisor.mjs ...`、`node scripts/sync_game_data.js`、`node scripts/sync_completion_data.js`、`node scripts/sync_thieving_loot.js`）。按对应 skill 的流程执行，不要手改 `.runtime/` 或写游戏存档。
+**Agent 操作入口**：所有 Melvor 操作通过仓库根目录的 CLI 脚本完成（`node scripts/runner.js ...`、`node scripts/scheduler.js ...`、`node scripts/hourly_report.js ...`、`node scripts/global_report.js ...`、`node scripts/advisor.mjs ...`、`node scripts/sync_game_data.js`、`node scripts/sync_completion_data.js`、`node scripts/sync_thieving_loot.js`、`node scripts/sync_survival_data.js`）。按对应 skill 的流程执行，不要手改 `.runtime/` 或写游戏存档。
 
 ## 速览
 
@@ -23,6 +23,7 @@
 - **消耗品贪心、整套配装切换**：消耗品（当前已校准 Ranged 的弹药槽）由官网模拟器在“当前已拥有且等级达标”的候选中按目标技能 XP/h 贪心选择；库存为 0 或等级不够的候选被排除，平局取更低消耗。银行有更优候选时，即使箭袋高于 `ammo.min` 也先执行 `ranged` 的 stop 动作再切换；箭袋低于 `ammo.min` 且当前候选无法续装时选下一个可装候选。装弹必须通过官方图标模板匹配选中精确物品格，并由存档校验 `Equipment.Ammo == expect_item`、数量增加、其他装备槽不变。武器、工具、护甲等非消耗装备不逐个切换；战斗训练需要时只允许按 `data/ui_map.json → loadouts` 的 UI 模板整套切换「射手/战士/法师」配装（用 OCR 动态识别目标配装名，不写死下拉行号，切换后用存档武器类型校验结果），模板缺失或校验失败时阻塞，不能盲点其他装备。`equip_item`/`equip_playbook` 只是无动态推荐时的安全回退；不能把不同箭种混入同一个补给统计里冒充目标物品。
 - **用户人工约束（不可移除）**：用户明确要求“不自动更换单件武器、护甲、饰品”。可以自动切换整套 `loadout`（射手/战士/法师），可以自动选择并装填 Ranged 弹药，也可以自动切换食物槽；但任何脚本都不得新增或执行单件武器/护甲/饰品替换。当前自动装备仅两条路径：`ui_map.loadouts` 整套配装切换与 `playbook.equip` 的弹药装填（`expect_ammo:true`）；修改策略时必须保留，不能把这条人工约束当作可优化项删除。
 - **战斗与掉血技能必须有食物安全逻辑**：Attack/Strength/Defence/Hitpoints/Ranged/Magic/Prayer/Slayer 全部战斗技能，以及会掉血的 Thieving、Agility，其 `data/plans.json → skills.<Skill>.supplies` 必须配置 `kind:"food"` 规则，含 `min`、`raw_min` 与 `combat_min`。训练中熟食低于 `combat_min` 时必须先停止当前目标，沿官网配方烹饪/钓鱼补足后再恢复训练；空闲检测到“你阵亡了”弹窗必须自动点击“重生”，不能因弹窗或失败一直卡在空闲。新增会掉血的技能时同时补食物规则和回归断言。
+- **生存门槛（所有掉血技能）**：任何可能受伤的自动训练都必须先通过 `scripts/survival_policy.js`：单次最大伤害严格低于自动进食阈值（默认 `Hitpoints` 等级 ×10 ×25% 取整），且对应食物槽的成品数量覆盖至少 `data/survival.json` 的 `min_food_minutes`（默认 3 分钟）按预计消耗速度算出的储备。战斗只接受官方模拟器 `canIdle===true`（`idleVerdict==='safe'`）且食物足够的怪，**不得回退到不安全怪**；盗窃只选官方 `ThievingRecipe.Damage` 低于阈值的已校准目标；灵巧按官方 `AgilityObstacle.Damage` 校验路线（`ui_map` 灵巧动作用 `path_id` 关联）。食物低于动态安全线先停止训练补料。伤害数据由 `scripts/sync_survival_data.js` 从已安装游戏包生成到 `scripts/game_data/survival.json`，不得手改。Slayer 的固定任务怪跳转无法在开战前验证时默认阻塞（`block_unverified_combat`）。
 - **食物动态选食**：食物规则只声明 `selection:"auto"` 与阈值，禁止写死 `recipes`、`action_match` 或 `raw`。`scripts/food_policy.js` 从官网 `food.healing`/`bonuses`、当前 Cooking/Fishing 等级、已校准的烹饪/钓鱼动作和银行库存计算可稳定补给的候选，按疗效降序选优；只有没有可持续候选时才使用库存只够消耗的食物。规划结果区分 `food`（计算出的目标）与 `slot_food`（存档实际槽），并带 `healing`、`selection_reason`、`food_candidates`。钓鱼动作必须显式选择地点卡、子钓点再开始，不能依赖上次子钓点。**烹饪动作必须显式恢复类别与滚动位置**：烹饪页会记住上次类别和配方列表滚动位置；当前四个已校准动作都在「基础食物」类别，必须先点该类别 **(269,194)**、在配方列表 **(800,500)** 滚轮 `+20` 回顶，再点各自配方卡和「制作」。不得假设页面停在基础食物；否则页面停在「中级食物 / 草莓蛋糕」时会反复启动错误配方，导致补料死循环（2026-12-29 修复）。
 - **自动切换食物槽**：空闲或正在训练目标时，若 `slot_food !== food`，planner 输出 `food_select`（模板在 `ui_map.food_select`，按 combat/Agility/Thieving 页面分别校准），搜索官方中文食物名、选择后等待存档校验 `core.selectedFood()`。战斗与 Agility 槽位的人工切换已验证并落盘，Thieving 模板已定位面板但尚待人工切换复验；新增掉血技能时必须同时提供对应模板和回归。运行期间若正在烹饪/钓鱼的动作不符合当前动态目标，先停止错误补料再按 `cook_action_match`/`fish_action_match` 重做。
 - **战斗消耗品同样要有安全守卫**：Ranged 走 `ammo` 守卫；Magic 必须守当前法术的符文消耗（当前水系法术为 `WaterRune`，`min:500`、`combat_min:100`）。`RuneEssence` 由官网 WaterRune 配方自动展开，不需要手写中间规则，但必须保留已校准的 `runecrafting:WaterRune` 与 `mining:RuneEssence` 生产动作。普通 supply 规则同样支持 `combat_min`：低于安全线先停止当前训练，再走递归补料链，不能空耗消耗品。新增会消耗库存的战斗技能时必须补同类规则与测试。
@@ -78,6 +79,8 @@ node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then suppl
 | `scripts/global_report.js`、`scripts/completion.js` | 按需的“全局状态”汇报（全体 25 项技能等级 + 官方六项完成度）；只读解析存档组件，用 `scripts/game_data/completion.json` 计算，不写运行态 |
 | `scripts/sync_completion_data.js` | 从已安装游戏的 `MelvorBase.json` 生成 `scripts/game_data/completion.json`（完成度分母、精通公会任务与条件元数据）；只读游戏包，不写游戏目录 |
 | `scripts/sync_thieving_loot.js` | 从已安装游戏的 `MelvorBase.json` 生成 `scripts/game_data/thieving_loot.json`（每个盗窃目标的 common/rare/completion 掉落表）；只读游戏包，不写游戏目录 |
+| `scripts/sync_survival_data.js` | 从已安装游戏的 `MelvorBase.json` 生成 `scripts/game_data/survival.json`（盗窃目标伤害与灵巧障碍伤害）；只读游戏包，不写游戏目录 |
+| `scripts/survival_policy.js` | 统一的生存门槛：自动进食阈值、单次最大伤害限制、食物安全储备估算，供盗窃、灵巧与战斗选怪共用 |
 | `scripts/self_repair.js` | 按需 tick 的日志预检、官方图标装弹方案恢复（禁止固定首格盲选和旧蓝格启发式） |
 | `scripts/planner.js`、`scripts/recipe_data.js` | 决策与递归补料；从官网配方推导依赖 |
 | `scripts/food_policy.js` | 动态选食：官网食物疗效 + 当前等级 + 已校准烹饪/钓鱼动作 + 库存，计算目标食物与候选 |

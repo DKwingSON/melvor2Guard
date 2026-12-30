@@ -2207,6 +2207,7 @@
         "Jump1Easy": {
           "label": "跳跃1·简单路径",
           "item": null,
+          "path_id": "Jump1SimplePath",
           "match": [
             "Jump 1"
           ],
@@ -2232,6 +2233,7 @@
         "Jump1Hard": {
           "label": "跳跃1·高级路径",
           "item": null,
+          "path_id": "Jump1AdvancedPath",
           "match": [
             "Jump 1"
           ],

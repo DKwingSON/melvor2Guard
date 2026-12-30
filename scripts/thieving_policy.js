@@ -18,6 +18,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const survivalPolicy = require('./survival_policy');
 
 const DATA = path.join(__dirname, 'game_data', 'thieving.json');
 const LOOT_DATA = path.join(__dirname, 'game_data', 'thieving_loot.json');
@@ -178,7 +179,7 @@ function evaluateTarget(target, stats, state, options = {}) {
   const quest = /quest/i.test(String(target.category || ''));
   const eligible = level >= Number(target.level) && req.ok && req.verified && !quest &&
     Number(target.base_interval_ms) > 0 && Number(target.perception) > 0 && !stats.unknown_items.length;
-  return {
+  const evaluation = {
     id: target.id,
     name: target.name,
     name_zh: target.name_zh || null,
@@ -215,6 +216,9 @@ function evaluateTarget(target, stats, state, options = {}) {
     missing_loot: loot.missing,
     ui_calibrated: options.calibrated ? options.calibrated.has(target.id) : undefined,
   };
+  evaluation.survival = survivalPolicy.thievingVerdict(state, evaluation);
+  evaluation.food_per_hour = evaluation.survival.food_per_hour;
+  return evaluation;
 }
 
 function rankTargets(state, options = {}) {
@@ -251,13 +255,37 @@ function pickBest(evaluations) {
  */
 function pickTrainingTarget(evaluations) {
   const eligible = (evaluations || []).filter(e => e.eligible);
-  const incomplete = eligible.filter(e => e.loot_known === true && e.loot_complete === false);
-  return pickBest(incomplete.length ? incomplete : eligible);
+  const survivable = eligible.filter(e => e.survival && e.survival.safe === true);
+  const incomplete = survivable.filter(e => e.loot_known === true && e.loot_complete === false);
+  return pickBest(incomplete.length ? incomplete : survivable);
+}
+
+/**
+ * Human-readable reason when no eligible calibrated target passes the
+ * survival gate. Returns null when a safe target exists (or when the generic
+ * level/calibration path should report the failure instead).
+ */
+function unavailableMessage(state, calibrated) {
+  const rows = rankTargets(state, { calibrated })
+    .filter(row => row.ui_calibrated);
+  const eligible = rows.filter(row => row.eligible);
+  if (!eligible.length) return null;
+  if (eligible.some(row => row.survival && row.survival.safe)) return null;
+  const sorted = eligible.slice().sort((a, b) => b.xp_per_hour - a.xp_per_hour);
+  const first = sorted[0].survival || {};
+  const details = sorted.slice(0, 4).map(row => {
+    const v = row.survival || {};
+    const why = (v.reasons || []).map(r => survivalPolicy.describeReason(r, v)).join('；');
+    return `${row.name}（最大伤害 ${(v.max_hit ?? row.max_hit) ?? '?'}，${why || '未知'}）`;
+  }).join('；');
+  return `盗窃生存门槛：没有同时满足生存条件的已校准目标（单次最大伤害必须低于自动进食阈值 ` +
+    `${first.auto_eat_threshold ?? '?'} HP，并保留至少 ${first.min_food_minutes ?? '?'} 分钟的食物储备）。` +
+    `候选：${details}`;
 }
 
 module.exports = {
   DATA, LOOT_DATA, BONUS_KEYS, data, lootData, reload, effectiveStats, evaluateTarget,
-  rankTargets, pickBest, pickTrainingTarget, lootFor, lootStatus,
+  rankTargets, pickBest, pickTrainingTarget, unavailableMessage, lootFor, lootStatus,
 };
 
 if (require.main === module) {

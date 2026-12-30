@@ -48,7 +48,10 @@ function baseState({ bank = null, active = null, quiver = 300, ammoItem = 'Coppe
       Loadout1: {}, Loadout2: {},
     },
     equipment_counts: { Equipment: { Ammo: quiver } },
-    skills: { Ranged: { level: 20, xp: 5000.0 } },
+    skills: {
+      Ranged: { level: 20, xp: 5000.0 },
+      Hitpoints: { level: 43, xp: 0.0 },
+    },
     food: { default: 'Perch', loadouts: {} },
   };
 }
@@ -1144,7 +1147,7 @@ function test_all_hp_consuming_skills_have_food_safety() {
   assert.equal(d.mode, 'idle_action');
   assert.equal(d.action.playbook, 'thieving');
   assert.equal(d.action.intent, 'stop');
-  assert.ok(d.action.why.includes('安全线 20'), d.action.why);
+  assert.ok(d.action.why.includes('生存门槛') || d.action.why.includes('安全线'), d.action.why);
 
   const agility = baseState({ bank: { Perch: 10, RawPerch: 200 } });
   agility.active = { entity: 'Agility', action: 'Jump 1' };
@@ -3400,9 +3403,14 @@ function test_thieving_prefers_incomplete_loot_targets() {
 
   const belt = { Thieving: { Helmet: 'Balaclava', Tool: 'Lockpick', Utility1: 'ThugChiefRing' } };
   const st = {
-    skills: { Thieving: { level: 57, xp: 0 } },
+    skills: {
+      Thieving: { level: 57, xp: 0 },
+      Hitpoints: { level: 43, xp: 0 },
+    },
     toolbelts: belt,
     thieving_item_gained: {},
+    bank: { MoonlightMinnow: 1000 },
+    food: { default: 'MoonlightMinnow', loadouts: {}, skills: { Thieving: 'MoonlightMinnow' } },
   };
   const gained = {};
   for (const id of [...loot.targets.Farmer.all, ...loot.targets.Herbalist.all]) gained[id] = 1;
@@ -3412,42 +3420,55 @@ function test_thieving_prefers_incomplete_loot_targets() {
     thievingPolicy.rankTargets(state, { calibrated }).filter(r => r.ui_calibrated));
 
   let best = pick(st);
-  assert.equal(best.id, 'BanditLeader',
-    'an eligible calibrated target with incomplete loot must beat completed-loot targets');
+  assert.equal(best.id, 'BanditFletcher',
+    'the safe calibrated target with incomplete loot must beat completed-loot targets');
   assert.equal(best.loot_complete, false);
   assert.ok(best.missing_loot.length > 0);
 
-  // Once the highest-XP target completes its loot, the next-best incomplete
-  // target must win even though the completed target still has higher XP/h.
-  for (const id of loot.targets.BanditLeader.all) gained[id] = 2;
-  best = pick(st);
-  assert.equal(best.id, 'BanditWoodcutter');
+  // High-damage targets are excluded by the survival gate even when their loot
+  // is incomplete and their raw expected XP/h is higher.
+  const ranked = thievingPolicy.rankTargets(st, { calibrated }).filter(r => r.ui_calibrated);
+  for (const id of ['BanditLeader', 'BanditWoodcutter']) {
+    const row = ranked.find(r => r.id === id);
+    assert.equal(row.survival.safe, false, `${id} must be rejected by the survival gate`);
+    assert.ok(row.survival.reasons.includes('one_hit_exceeds_auto_eat'),
+      JSON.stringify(row.survival));
+  }
+  assert.ok(ranked.find(r => r.id === 'BanditLeader').xp_per_hour > best.xp_per_hour,
+    'Bandit Leader still has the highest raw XP/h; only survival excludes it');
 
-  // Without the lifetime gained map the legacy pure-XP ordering remains.
+  // Once BanditFletcher's loot completes, every safe calibrated target is
+  // complete; the fallback is the best safe target, never an unsafe one.
+  for (const id of loot.targets.BanditFletcher.all) gained[id] = 2;
+  best = pick(st);
+  assert.equal(best.id, 'Farmer');
+  assert.equal(best.loot_complete, true);
+  assert.equal(best.survival.safe, true);
+
+  // Without the lifetime gained map the legacy pure-XP ordering remains,
+  // but still only among targets that pass the survival gate.
   const legacy = { ...st };
   delete legacy.thieving_item_gained;
   const legacyBest = pick(legacy);
-  assert.equal(legacyBest.id, 'BanditLeader');
+  assert.equal(legacyBest.id, 'Farmer');
   assert.equal(legacyBest.loot_known, false);
+  assert.equal(legacyBest.survival.safe, true);
 
-  // If every calibrated target's loot is complete, fall back to the ordinary
-  // expected-XP/hour winner.
-  for (const id of [...loot.targets.BanditWoodcutter.all, ...loot.targets.BanditFletcher.all]) {
-    gained[id] = 2;
-  }
-  best = pick(st);
-  assert.equal(best.id, 'BanditLeader');
-  assert.equal(best.loot_complete, true);
+  // Higher Hitpoints raises the auto-eat threshold above Bandit Leader's 165
+  // damage (25% of 670 = 168), so the same target becomes selectable again.
+  const tough = structuredClone(st);
+  tough.skills.Hitpoints = { level: 67, xp: 0 };
+  tough.thieving_item_gained = {};
+  const toughBest = pick(tough);
+  assert.equal(toughBest.id, 'BanditLeader');
+  assert.equal(toughBest.survival.safe, true);
+  assert.equal(toughBest.survival.auto_eat_threshold, 168);
 
-  // Reset to an incomplete BanditLeader for the action-resolution assertions.
+  // Reset to all incomplete at normal HP for the action-resolution assertions.
   st.thieving_item_gained = {};
-  for (const id of [...loot.targets.Farmer.all, ...loot.targets.Herbalist.all]) {
-    st.thieving_item_gained[id] = 1;
-  }
   const pb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'train' }, st);
-  assert.equal(pb.source.action, 'BanditLeader');
-  assert.deepEqual(pb.match, ['Bandit Leader']);
-  assert.equal(pb.steps.some(s => s.op === 'wheel' && s.notches === -4), true);
+  assert.equal(pb.source.action, 'Farmer');
+  assert.deepEqual(pb.match, ['Farmer']);
 
   const stopState = { ...st, active: { entity: 'Thieving', action: 'Bandit Leader' } };
   const stopPb = skillPlaybooks.resolve(UI, 'thieving', { intent: 'stop' }, stopState);
@@ -3463,6 +3484,7 @@ function test_global_completion_report() {
 }
 
 const TESTS = {
+  ...require(path.join(ROOT, 'tests', 'test_survival')),
   test_global_completion_report,
   test_thieving_prefers_incomplete_loot_targets,
   test_monster_kill_statistic_parser,

@@ -1,0 +1,3194 @@
+{
+ "schema": 1,
+ "source": "Data/Packages/MelvorBase.json (Melvor Idle 2 game package)",
+ "synced_at": "2026-12-31 01:54:44",
+ "thieving": {
+  "Citizen": 25,
+  "Thug": 32,
+  "LockedThugChest": 45,
+  "ThugChief": 52,
+  "CookingStall": 37,
+  "Craftsman": 57,
+  "Fisherman": 62,
+  "Chef": 82,
+  "Farmer": 72,
+  "LockedRanchersChest": 97,
+  "MarketSeedStall": 67,
+  "Herbalist": 100,
+  "WizardScholar": 80,
+  "Runecrafter": 117,
+  "Wizard": 156,
+  "ForbiddenLibrary": 177,
+  "Bandit": 90,
+  "BanditFletcher": 107,
+  "BanditWoodcutter": 147,
+  "BanditLeader": 165,
+  "StolenGoods": 207,
+  "Blacksmith": 156,
+  "CraftingStall": 111,
+  "LockedBankChest": 198,
+  "CapitalCitizen": 183,
+  "CapitalSeedStall": 132,
+  "Miner": 174,
+  "StoneMason": 186,
+  "Carpenter": 201,
+  "OreStall": 182,
+  "DeepMine": 237,
+  "PalaceCitizen": 255,
+  "GemStall": 192,
+  "PalaceGuard": 283,
+  "PalaceBattlemage": 290,
+  "PalaceVault": 353,
+  "LockedBeastChest": 315,
+  "Hunter": 297,
+  "Chieftain": 304,
+  "Astrologer": 95,
+  "CapitalGuard": 100,
+  "Archivist": 140,
+  "LowerFloors": 177,
+  "AbyssalVaultDoor": 189
+ },
+ "agility": {
+  "paths": {
+   "Climb1SimplePath": {
+    "id": "Climb1SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 2,
+    "max_damage": 25,
+    "total_damage": 50,
+    "obstacles": [
+     {
+      "id": "Climb1SimpleObstacle1",
+      "damage": 25,
+      "interval_ms": 2000,
+      "difficulty": 2,
+      "is_trap": false
+     },
+     {
+      "id": "Climb1SimpleObstacle2",
+      "damage": 25,
+      "interval_ms": 3000,
+      "difficulty": 3,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb2SimplePath": {
+    "id": "Climb2SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 3,
+    "max_damage": 32,
+    "total_damage": 96,
+    "obstacles": [
+     {
+      "id": "Climb2SimpleObstacle1",
+      "damage": 32,
+      "interval_ms": 2000,
+      "difficulty": 5,
+      "is_trap": false
+     },
+     {
+      "id": "Climb2SimpleObstacle2",
+      "damage": 32,
+      "interval_ms": 2000,
+      "difficulty": 4,
+      "is_trap": false
+     },
+     {
+      "id": "Climb2SimpleObstacle3",
+      "damage": 32,
+      "interval_ms": 2000,
+      "difficulty": 5,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb3SimplePath": {
+    "id": "Climb3SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 3,
+    "max_damage": 42,
+    "total_damage": 126,
+    "obstacles": [
+     {
+      "id": "Climb3SimpleObstacle1",
+      "damage": 42,
+      "interval_ms": 4000,
+      "difficulty": 6,
+      "is_trap": false
+     },
+     {
+      "id": "Climb3SimpleObstacle2",
+      "damage": 42,
+      "interval_ms": 2000,
+      "difficulty": 7,
+      "is_trap": false
+     },
+     {
+      "id": "Climb3SimpleObstacle3",
+      "damage": 42,
+      "interval_ms": 4000,
+      "difficulty": 8,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb3AdvancedPath": {
+    "id": "Climb3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 3,
+    "max_damage": 42,
+    "total_damage": 126,
+    "obstacles": [
+     {
+      "id": "Climb3AdvancedObstacle1",
+      "damage": 42,
+      "interval_ms": 3000,
+      "difficulty": 7,
+      "is_trap": false
+     },
+     {
+      "id": "Climb3AdvancedObstacle2",
+      "damage": 42,
+      "interval_ms": 3000,
+      "difficulty": 8,
+      "is_trap": false
+     },
+     {
+      "id": "Climb3AdvancedObstacle3",
+      "damage": 42,
+      "interval_ms": 3000,
+      "difficulty": 7,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb4SimplePath": {
+    "id": "Climb4SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 4,
+    "max_damage": 82,
+    "total_damage": 328,
+    "obstacles": [
+     {
+      "id": "Climb4SimpleObstacle1",
+      "damage": 82,
+      "interval_ms": 5000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4SimpleObstacle2",
+      "damage": 82,
+      "interval_ms": 5000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4SimpleObstacle3",
+      "damage": 82,
+      "interval_ms": 6000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4SimpleObstacle4",
+      "damage": 82,
+      "interval_ms": 4000,
+      "difficulty": 18,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb4AdvancedPath": {
+    "id": "Climb4AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 4,
+    "max_damage": 82,
+    "total_damage": 328,
+    "obstacles": [
+     {
+      "id": "Climb4AdvancedObstacle1",
+      "damage": 82,
+      "interval_ms": 5000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4AdvancedObstacle2",
+      "damage": 82,
+      "interval_ms": 5000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4AdvancedObstacle3",
+      "damage": 82,
+      "interval_ms": 5000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Climb4AdvancedObstacle4",
+      "damage": 82,
+      "interval_ms": 6000,
+      "difficulty": 19,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb5SimplePath": {
+    "id": "Climb5SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 6,
+    "max_damage": 147,
+    "total_damage": 882,
+    "obstacles": [
+     {
+      "id": "Climb5SimpleObstacle1",
+      "damage": 147,
+      "interval_ms": 7000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5SimpleObstacle2",
+      "damage": 147,
+      "interval_ms": 4000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5SimpleObstacle3",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5SimpleObstacle4",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5SimpleObstacle5",
+      "damage": 147,
+      "interval_ms": 4000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5SimpleObstacle6",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 24,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb5AdvancedPath": {
+    "id": "Climb5AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 6,
+    "max_damage": 147,
+    "total_damage": 882,
+    "obstacles": [
+     {
+      "id": "Climb5AdvancedObstacle1",
+      "damage": 147,
+      "interval_ms": 4000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5AdvancedObstacle2",
+      "damage": 147,
+      "interval_ms": 7000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5AdvancedObstacle3",
+      "damage": 147,
+      "interval_ms": 7000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5AdvancedObstacle4",
+      "damage": 147,
+      "interval_ms": 5000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5AdvancedObstacle5",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Climb5AdvancedObstacle6",
+      "damage": 147,
+      "interval_ms": 4000,
+      "difficulty": 22,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb6SimplePath": {
+    "id": "Climb6SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 7,
+    "max_damage": 195,
+    "total_damage": 1365,
+    "obstacles": [
+     {
+      "id": "Climb6SimpleObstacle1",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle2",
+      "damage": 195,
+      "interval_ms": 5000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle3",
+      "damage": 195,
+      "interval_ms": 5000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle4",
+      "damage": 195,
+      "interval_ms": 5000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle5",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle6",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6SimpleObstacle7",
+      "damage": 195,
+      "interval_ms": 6000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb6AdvancedPath": {
+    "id": "Climb6AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 7,
+    "max_damage": 195,
+    "total_damage": 1365,
+    "obstacles": [
+     {
+      "id": "Climb6AdvancedObstacle1",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle2",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle3",
+      "damage": 195,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle4",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle5",
+      "damage": 195,
+      "interval_ms": 5000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle6",
+      "damage": 195,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Climb6AdvancedObstacle7",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 26,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb7SimplePath": {
+    "id": "Climb7SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 8,
+    "max_damage": 283,
+    "total_damage": 2264,
+    "obstacles": [
+     {
+      "id": "Climb7SimpleObstacle1",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle2",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle3",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle4",
+      "damage": 283,
+      "interval_ms": 5000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle5",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle6",
+      "damage": 283,
+      "interval_ms": 5000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle7",
+      "damage": 283,
+      "interval_ms": 5000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7SimpleObstacle8",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 36,
+      "is_trap": false
+     }
+    ]
+   },
+   "Climb7AdvancedPath": {
+    "id": "Climb7AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 283,
+    "total_damage": 2264,
+    "obstacles": [
+     {
+      "id": "Climb7AdvancedObstacle1",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle2",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle3",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle4",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle5",
+      "damage": 283,
+      "interval_ms": 11000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle6",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle7",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Climb7AdvancedObstacle8",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump1SimplePath": {
+    "id": "Jump1SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 2,
+    "max_damage": 42,
+    "total_damage": 84,
+    "obstacles": [
+     {
+      "id": "Jump1SimpleObstacle1",
+      "damage": 42,
+      "interval_ms": 2000,
+      "difficulty": 3,
+      "is_trap": false
+     },
+     {
+      "id": "Jump1SimpleObstacle2",
+      "damage": 42,
+      "interval_ms": 4000,
+      "difficulty": 4,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump1AdvancedPath": {
+    "id": "Jump1AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 2,
+    "max_damage": 42,
+    "total_damage": 84,
+    "obstacles": [
+     {
+      "id": "Jump1AdvancedObstacle1",
+      "damage": 42,
+      "interval_ms": 4000,
+      "difficulty": 6,
+      "is_trap": false
+     },
+     {
+      "id": "Jump1AdvancedObstacle2",
+      "damage": 42,
+      "interval_ms": 3000,
+      "difficulty": 6,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump2SimplePath": {
+    "id": "Jump2SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 3,
+    "max_damage": 72,
+    "total_damage": 216,
+    "obstacles": [
+     {
+      "id": "Jump2SimpleObstacle1",
+      "damage": 72,
+      "interval_ms": 4000,
+      "difficulty": 13,
+      "is_trap": false
+     },
+     {
+      "id": "Jump2SimpleObstacle2",
+      "damage": 72,
+      "interval_ms": 5000,
+      "difficulty": 14,
+      "is_trap": false
+     },
+     {
+      "id": "Jump2SimpleObstacle3",
+      "damage": 72,
+      "interval_ms": 5000,
+      "difficulty": 14,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump2AdvancedPath": {
+    "id": "Jump2AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 3,
+    "max_damage": 72,
+    "total_damage": 216,
+    "obstacles": [
+     {
+      "id": "Jump2AdvancedObstacle1",
+      "damage": 72,
+      "interval_ms": 3000,
+      "difficulty": 14,
+      "is_trap": false
+     },
+     {
+      "id": "Jump2AdvancedObstacle2",
+      "damage": 72,
+      "interval_ms": 3000,
+      "difficulty": 15,
+      "is_trap": false
+     },
+     {
+      "id": "Jump2AdvancedObstacle3",
+      "damage": 72,
+      "interval_ms": 5000,
+      "difficulty": 12,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump3SimplePath": {
+    "id": "Jump3SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 4,
+    "max_damage": 112,
+    "total_damage": 448,
+    "obstacles": [
+     {
+      "id": "Jump3SimpleObstacle1",
+      "damage": 112,
+      "interval_ms": 5000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3SimpleObstacle2",
+      "damage": 112,
+      "interval_ms": 4000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3SimpleObstacle3",
+      "damage": 112,
+      "interval_ms": 5000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3SimpleObstacle4",
+      "damage": 112,
+      "interval_ms": 7000,
+      "difficulty": 16,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump3AdvancedPath": {
+    "id": "Jump3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 4,
+    "max_damage": 112,
+    "total_damage": 448,
+    "obstacles": [
+     {
+      "id": "Jump3AdvancedObstacle1",
+      "damage": 112,
+      "interval_ms": 4000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3AdvancedObstacle2",
+      "damage": 112,
+      "interval_ms": 6000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3AdvancedObstacle3",
+      "damage": 112,
+      "interval_ms": 7000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Jump3AdvancedObstacle4",
+      "damage": 112,
+      "interval_ms": 5000,
+      "difficulty": 17,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump4SimplePath": {
+    "id": "Jump4SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 6,
+    "max_damage": 183,
+    "total_damage": 1098,
+    "obstacles": [
+     {
+      "id": "Jump4SimpleObstacle1",
+      "damage": 183,
+      "interval_ms": 8000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4SimpleObstacle2",
+      "damage": 183,
+      "interval_ms": 6000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4SimpleObstacle3",
+      "damage": 183,
+      "interval_ms": 7000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4SimpleObstacle4",
+      "damage": 183,
+      "interval_ms": 8000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4SimpleObstacle5",
+      "damage": 183,
+      "interval_ms": 6000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4SimpleObstacle6",
+      "damage": 183,
+      "interval_ms": 6000,
+      "difficulty": 28,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump4AdvancedPath": {
+    "id": "Jump4AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 6,
+    "max_damage": 183,
+    "total_damage": 1098,
+    "obstacles": [
+     {
+      "id": "Jump4AdvancedObstacle1",
+      "damage": 183,
+      "interval_ms": 7000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4AdvancedObstacle2",
+      "damage": 183,
+      "interval_ms": 6000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4AdvancedObstacle3",
+      "damage": 183,
+      "interval_ms": 7000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4AdvancedObstacle4",
+      "damage": 183,
+      "interval_ms": 8000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4AdvancedObstacle5",
+      "damage": 183,
+      "interval_ms": 9000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Jump4AdvancedObstacle6",
+      "damage": 183,
+      "interval_ms": 4000,
+      "difficulty": 23,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump5SimplePath": {
+    "id": "Jump5SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 7,
+    "max_damage": 269,
+    "total_damage": 1883,
+    "obstacles": [
+     {
+      "id": "Jump5SimpleObstacle1",
+      "damage": 269,
+      "interval_ms": 7000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle2",
+      "damage": 269,
+      "interval_ms": 6000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle3",
+      "damage": 269,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle4",
+      "damage": 269,
+      "interval_ms": 7000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle5",
+      "damage": 269,
+      "interval_ms": 5000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle6",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5SimpleObstacle7",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 30,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump5AdvancedPath": {
+    "id": "Jump5AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 7,
+    "max_damage": 269,
+    "total_damage": 1883,
+    "obstacles": [
+     {
+      "id": "Jump5AdvancedObstacle1",
+      "damage": 269,
+      "interval_ms": 5000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle2",
+      "damage": 269,
+      "interval_ms": 8000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle3",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle4",
+      "damage": 269,
+      "interval_ms": 5000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle5",
+      "damage": 269,
+      "interval_ms": 9000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle6",
+      "damage": 269,
+      "interval_ms": 5000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Jump5AdvancedObstacle7",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 26,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump6SimplePath": {
+    "id": "Jump6SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 8,
+    "max_damage": 290,
+    "total_damage": 2320,
+    "obstacles": [
+     {
+      "id": "Jump6SimpleObstacle1",
+      "damage": 290,
+      "interval_ms": 11000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle2",
+      "damage": 290,
+      "interval_ms": 6000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle3",
+      "damage": 290,
+      "interval_ms": 6000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle4",
+      "damage": 290,
+      "interval_ms": 10000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle5",
+      "damage": 290,
+      "interval_ms": 7000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle6",
+      "damage": 290,
+      "interval_ms": 5000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle7",
+      "damage": 290,
+      "interval_ms": 7000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6SimpleObstacle8",
+      "damage": 290,
+      "interval_ms": 7000,
+      "difficulty": 37,
+      "is_trap": false
+     }
+    ]
+   },
+   "Jump6AdvancedPath": {
+    "id": "Jump6AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 290,
+    "total_damage": 2320,
+    "obstacles": [
+     {
+      "id": "Jump6AdvancedObstacle1",
+      "damage": 290,
+      "interval_ms": 6000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle2",
+      "damage": 290,
+      "interval_ms": 7000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle3",
+      "damage": 290,
+      "interval_ms": 8000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle4",
+      "damage": 290,
+      "interval_ms": 10000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle5",
+      "damage": 290,
+      "interval_ms": 6000,
+      "difficulty": 39,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle6",
+      "damage": 290,
+      "interval_ms": 7000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle7",
+      "damage": 290,
+      "interval_ms": 11000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Jump6AdvancedObstacle8",
+      "damage": 290,
+      "interval_ms": 5000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade1SimplePath": {
+    "id": "Evade1SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 2,
+    "max_damage": 72,
+    "total_damage": 144,
+    "obstacles": [
+     {
+      "id": "Evade1SimpleObstacle1",
+      "damage": 72,
+      "interval_ms": 3000,
+      "difficulty": 3,
+      "is_trap": false
+     },
+     {
+      "id": "Evade1SimpleObstacle2",
+      "damage": 72,
+      "interval_ms": 4000,
+      "difficulty": 4,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade1AdvancedPath": {
+    "id": "Evade1AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 2,
+    "max_damage": 72,
+    "total_damage": 144,
+    "obstacles": [
+     {
+      "id": "Evade1AdvancedObstacle1",
+      "damage": 72,
+      "interval_ms": 3000,
+      "difficulty": 6,
+      "is_trap": false
+     },
+     {
+      "id": "Evade1AdvancedObstacle2",
+      "damage": 72,
+      "interval_ms": 3000,
+      "difficulty": 6,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade2SimplePath": {
+    "id": "Evade2SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 4,
+    "max_damage": 102,
+    "total_damage": 408,
+    "obstacles": [
+     {
+      "id": "Evade2SimpleObstacle1",
+      "damage": 102,
+      "interval_ms": 4000,
+      "difficulty": 15,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2SimpleObstacle2",
+      "damage": 102,
+      "interval_ms": 4000,
+      "difficulty": 12,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2SimpleObstacle3",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 14,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2SimpleObstacle4",
+      "damage": 102,
+      "interval_ms": 5000,
+      "difficulty": 14,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade2AdvancedPath": {
+    "id": "Evade2AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 4,
+    "max_damage": 102,
+    "total_damage": 408,
+    "obstacles": [
+     {
+      "id": "Evade2AdvancedObstacle1",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2AdvancedObstacle2",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 13,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2AdvancedObstacle3",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 12,
+      "is_trap": false
+     },
+     {
+      "id": "Evade2AdvancedObstacle4",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 15,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade3SimplePath": {
+    "id": "Evade3SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 5,
+    "max_damage": 171,
+    "total_damage": 855,
+    "obstacles": [
+     {
+      "id": "Evade3SimpleObstacle1",
+      "damage": 171,
+      "interval_ms": 7000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3SimpleObstacle2",
+      "damage": 171,
+      "interval_ms": 8000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3SimpleObstacle3",
+      "damage": 171,
+      "interval_ms": 7000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3SimpleObstacle4",
+      "damage": 171,
+      "interval_ms": 5000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3SimpleObstacle5",
+      "damage": 171,
+      "interval_ms": 5000,
+      "difficulty": 21,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade3AdvancedPath": {
+    "id": "Evade3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 5,
+    "max_damage": 171,
+    "total_damage": 855,
+    "obstacles": [
+     {
+      "id": "Evade3AdvancedObstacle1",
+      "damage": 171,
+      "interval_ms": 8000,
+      "difficulty": 23,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3AdvancedObstacle2",
+      "damage": 171,
+      "interval_ms": 4000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3AdvancedObstacle3",
+      "damage": 171,
+      "interval_ms": 8000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3AdvancedObstacle4",
+      "damage": 171,
+      "interval_ms": 6000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Evade3AdvancedObstacle5",
+      "damage": 171,
+      "interval_ms": 5000,
+      "difficulty": 22,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade4SimplePath": {
+    "id": "Evade4SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 7,
+    "max_damage": 255,
+    "total_damage": 1785,
+    "obstacles": [
+     {
+      "id": "Evade4SimpleObstacle1",
+      "damage": 255,
+      "interval_ms": 10000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle2",
+      "damage": 255,
+      "interval_ms": 7000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle3",
+      "damage": 255,
+      "interval_ms": 6000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle4",
+      "damage": 255,
+      "interval_ms": 10000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle5",
+      "damage": 255,
+      "interval_ms": 5000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle6",
+      "damage": 255,
+      "interval_ms": 5000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4SimpleObstacle7",
+      "damage": 255,
+      "interval_ms": 6000,
+      "difficulty": 25,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade4AdvancedPath": {
+    "id": "Evade4AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 7,
+    "max_damage": 255,
+    "total_damage": 1785,
+    "obstacles": [
+     {
+      "id": "Evade4AdvancedObstacle1",
+      "damage": 255,
+      "interval_ms": 10000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle2",
+      "damage": 255,
+      "interval_ms": 7000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle3",
+      "damage": 255,
+      "interval_ms": 5000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle4",
+      "damage": 255,
+      "interval_ms": 6000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle5",
+      "damage": 255,
+      "interval_ms": 7000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle6",
+      "damage": 255,
+      "interval_ms": 9000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Evade4AdvancedObstacle7",
+      "damage": 255,
+      "interval_ms": 7000,
+      "difficulty": 26,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade5SimplePath": {
+    "id": "Evade5SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 8,
+    "max_damage": 294,
+    "total_damage": 2352,
+    "obstacles": [
+     {
+      "id": "Evade5SimpleObstacle1",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle2",
+      "damage": 294,
+      "interval_ms": 8000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle3",
+      "damage": 294,
+      "interval_ms": 8000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle4",
+      "damage": 294,
+      "interval_ms": 6000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle5",
+      "damage": 294,
+      "interval_ms": 5000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle6",
+      "damage": 294,
+      "interval_ms": 10000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle7",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5SimpleObstacle8",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 36,
+      "is_trap": false
+     }
+    ]
+   },
+   "Evade5AdvancedPath": {
+    "id": "Evade5AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 294,
+    "total_damage": 2352,
+    "obstacles": [
+     {
+      "id": "Evade5AdvancedObstacle1",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle2",
+      "damage": 294,
+      "interval_ms": 7000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle3",
+      "damage": 294,
+      "interval_ms": 8000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle4",
+      "damage": 294,
+      "interval_ms": 9000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle5",
+      "damage": 294,
+      "interval_ms": 8000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle6",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle7",
+      "damage": 294,
+      "interval_ms": 5000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Evade5AdvancedObstacle8",
+      "damage": 294,
+      "interval_ms": 11000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance1SimplePath": {
+    "id": "Balance1SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 2,
+    "max_damage": 159,
+    "total_damage": 318,
+    "obstacles": [
+     {
+      "id": "Balance1SimpleObstacle1",
+      "damage": 159,
+      "interval_ms": 6000,
+      "difficulty": 4,
+      "is_trap": false
+     },
+     {
+      "id": "Balance1SimpleObstacle2",
+      "damage": 159,
+      "interval_ms": 6000,
+      "difficulty": 5,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance1AdvancedPath": {
+    "id": "Balance1AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 2,
+    "max_damage": 159,
+    "total_damage": 318,
+    "obstacles": [
+     {
+      "id": "Balance1AdvancedObstacle1",
+      "damage": 159,
+      "interval_ms": 8000,
+      "difficulty": 5,
+      "is_trap": false
+     },
+     {
+      "id": "Balance1AdvancedObstacle2",
+      "damage": 159,
+      "interval_ms": 5000,
+      "difficulty": 5,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance2SimplePath": {
+    "id": "Balance2SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 5,
+    "max_damage": 207,
+    "total_damage": 1035,
+    "obstacles": [
+     {
+      "id": "Balance2SimpleObstacle1",
+      "damage": 207,
+      "interval_ms": 8000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2SimpleObstacle2",
+      "damage": 207,
+      "interval_ms": 5000,
+      "difficulty": 17,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2SimpleObstacle3",
+      "damage": 207,
+      "interval_ms": 9000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2SimpleObstacle4",
+      "damage": 207,
+      "interval_ms": 10000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2SimpleObstacle5",
+      "damage": 207,
+      "interval_ms": 8000,
+      "difficulty": 16,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance2AdvancedPath": {
+    "id": "Balance2AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 5,
+    "max_damage": 207,
+    "total_damage": 1035,
+    "obstacles": [
+     {
+      "id": "Balance2AdvancedObstacle1",
+      "damage": 207,
+      "interval_ms": 8000,
+      "difficulty": 17,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2AdvancedObstacle2",
+      "damage": 207,
+      "interval_ms": 10000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2AdvancedObstacle3",
+      "damage": 207,
+      "interval_ms": 10000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2AdvancedObstacle4",
+      "damage": 207,
+      "interval_ms": 10000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Balance2AdvancedObstacle5",
+      "damage": 207,
+      "interval_ms": 5000,
+      "difficulty": 17,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance3SimplePath": {
+    "id": "Balance3SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 7,
+    "max_damage": 276,
+    "total_damage": 1932,
+    "obstacles": [
+     {
+      "id": "Balance3SimpleObstacle1",
+      "damage": 276,
+      "interval_ms": 6000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle2",
+      "damage": 276,
+      "interval_ms": 6000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle3",
+      "damage": 276,
+      "interval_ms": 9000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle4",
+      "damage": 276,
+      "interval_ms": 6000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle5",
+      "damage": 276,
+      "interval_ms": 7000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle6",
+      "damage": 276,
+      "interval_ms": 5000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3SimpleObstacle7",
+      "damage": 276,
+      "interval_ms": 11000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance3AdvancedPath": {
+    "id": "Balance3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 7,
+    "max_damage": 276,
+    "total_damage": 1932,
+    "obstacles": [
+     {
+      "id": "Balance3AdvancedObstacle1",
+      "damage": 276,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle2",
+      "damage": 276,
+      "interval_ms": 10000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle3",
+      "damage": 276,
+      "interval_ms": 8000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle4",
+      "damage": 276,
+      "interval_ms": 9000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle5",
+      "damage": 276,
+      "interval_ms": 5000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle6",
+      "damage": 276,
+      "interval_ms": 9000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Balance3AdvancedObstacle7",
+      "damage": 276,
+      "interval_ms": 11000,
+      "difficulty": 26,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance4SimplePath": {
+    "id": "Balance4SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 8,
+    "max_damage": 297,
+    "total_damage": 2376,
+    "obstacles": [
+     {
+      "id": "Balance4SimpleObstacle1",
+      "damage": 297,
+      "interval_ms": 8000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle2",
+      "damage": 297,
+      "interval_ms": 6000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle3",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle4",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle5",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle6",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle7",
+      "damage": 297,
+      "interval_ms": 7000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4SimpleObstacle8",
+      "damage": 297,
+      "interval_ms": 7000,
+      "difficulty": 35,
+      "is_trap": false
+     }
+    ]
+   },
+   "Balance4AdvancedPath": {
+    "id": "Balance4AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 297,
+    "total_damage": 2376,
+    "obstacles": [
+     {
+      "id": "Balance4AdvancedObstacle1",
+      "damage": 297,
+      "interval_ms": 7000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle2",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle3",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle4",
+      "damage": 297,
+      "interval_ms": 6000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle5",
+      "damage": 297,
+      "interval_ms": 11000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle6",
+      "damage": 297,
+      "interval_ms": 11000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle7",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Balance4AdvancedObstacle8",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell1SimplePath": {
+    "id": "Rappell1SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 2,
+    "max_damage": 195,
+    "total_damage": 390,
+    "obstacles": [
+     {
+      "id": "Rappell1SimpleObstacle1",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 4,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell1SimpleObstacle2",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 5,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell1AdvancedPath": {
+    "id": "Rappell1AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 2,
+    "max_damage": 195,
+    "total_damage": 390,
+    "obstacles": [
+     {
+      "id": "Rappell1AdvancedObstacle1",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 5,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell1AdvancedObstacle2",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 6,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell2SimplePath": {
+    "id": "Rappell2SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 5,
+    "max_damage": 266,
+    "total_damage": 1330,
+    "obstacles": [
+     {
+      "id": "Rappell2SimpleObstacle1",
+      "damage": 266,
+      "interval_ms": 10000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2SimpleObstacle2",
+      "damage": 266,
+      "interval_ms": 8000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2SimpleObstacle3",
+      "damage": 266,
+      "interval_ms": 9000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2SimpleObstacle4",
+      "damage": 266,
+      "interval_ms": 6000,
+      "difficulty": 18,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2SimpleObstacle5",
+      "damage": 266,
+      "interval_ms": 8000,
+      "difficulty": 18,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell2AdvancedPath": {
+    "id": "Rappell2AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 5,
+    "max_damage": 266,
+    "total_damage": 1330,
+    "obstacles": [
+     {
+      "id": "Rappell2AdvancedObstacle1",
+      "damage": 266,
+      "interval_ms": 10000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2AdvancedObstacle2",
+      "damage": 266,
+      "interval_ms": 9000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2AdvancedObstacle3",
+      "damage": 266,
+      "interval_ms": 6000,
+      "difficulty": 16,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2AdvancedObstacle4",
+      "damage": 266,
+      "interval_ms": 5000,
+      "difficulty": 19,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell2AdvancedObstacle5",
+      "damage": 266,
+      "interval_ms": 8000,
+      "difficulty": 19,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell3SimplePath": {
+    "id": "Rappell3SimplePath",
+    "display_name": "Simple Path",
+    "obstacle_count": 8,
+    "max_damage": 297,
+    "total_damage": 2376,
+    "obstacles": [
+     {
+      "id": "Rappell3SimpleObstacle1",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle2",
+      "damage": 297,
+      "interval_ms": 7000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle3",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle4",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle5",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle6",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle7",
+      "damage": 297,
+      "interval_ms": 8000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3SimpleObstacle8",
+      "damage": 297,
+      "interval_ms": 8000,
+      "difficulty": 37,
+      "is_trap": false
+     }
+    ]
+   },
+   "Rappell3AdvancedPath": {
+    "id": "Rappell3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 297,
+    "total_damage": 2376,
+    "obstacles": [
+     {
+      "id": "Rappell3AdvancedObstacle1",
+      "damage": 297,
+      "interval_ms": 11000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle2",
+      "damage": 297,
+      "interval_ms": 9000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle3",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle4",
+      "damage": 297,
+      "interval_ms": 10000,
+      "difficulty": 39,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle5",
+      "damage": 297,
+      "interval_ms": 8000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle6",
+      "damage": 297,
+      "interval_ms": 11000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle7",
+      "damage": 297,
+      "interval_ms": 7000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "Rappell3AdvancedObstacle8",
+      "damage": 297,
+      "interval_ms": 8000,
+      "difficulty": 31,
+      "is_trap": false
+     }
+    ]
+   },
+   "Arena1AdvancedPath": {
+    "id": "Arena1AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 6,
+    "max_damage": 62,
+    "total_damage": 372,
+    "obstacles": [
+     {
+      "id": "Arena1AdvancedObstacle1",
+      "damage": 62,
+      "interval_ms": 5000,
+      "difficulty": 13,
+      "is_trap": false
+     },
+     {
+      "id": "Arena1AdvancedObstacle2",
+      "damage": 62,
+      "interval_ms": 6000,
+      "difficulty": 11,
+      "is_trap": false
+     },
+     {
+      "id": "Arena1AdvancedObstacle3",
+      "damage": 62,
+      "interval_ms": 6000,
+      "difficulty": 11,
+      "is_trap": false
+     },
+     {
+      "id": "Arena1AdvancedObstacle4",
+      "damage": 62,
+      "interval_ms": 6000,
+      "difficulty": 10,
+      "is_trap": true
+     },
+     {
+      "id": "Arena1AdvancedObstacle5",
+      "damage": 62,
+      "interval_ms": 5000,
+      "difficulty": 11,
+      "is_trap": false
+     },
+     {
+      "id": "Arena1AdvancedObstacle6",
+      "damage": 62,
+      "interval_ms": 5000,
+      "difficulty": 10,
+      "is_trap": false
+     }
+    ]
+   },
+   "Arena2AdvancedPath": {
+    "id": "Arena2AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 7,
+    "max_damage": 102,
+    "total_damage": 714,
+    "obstacles": [
+     {
+      "id": "Arena2AdvancedObstacle1",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "Arena2AdvancedObstacle2",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Arena2AdvancedObstacle3",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Arena2AdvancedObstacle4",
+      "damage": 102,
+      "interval_ms": 8000,
+      "difficulty": 18,
+      "is_trap": true
+     },
+     {
+      "id": "Arena2AdvancedObstacle5",
+      "damage": 102,
+      "interval_ms": 5000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "Arena2AdvancedObstacle6",
+      "damage": 102,
+      "interval_ms": 5000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "Arena2AdvancedObstacle7",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 21,
+      "is_trap": false
+     }
+    ]
+   },
+   "Arena3AdvancedPath": {
+    "id": "Arena3AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 8,
+    "max_damage": 195,
+    "total_damage": 1560,
+    "obstacles": [
+     {
+      "id": "Arena3AdvancedObstacle1",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "Arena3AdvancedObstacle2",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "Arena3AdvancedObstacle3",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "Arena3AdvancedObstacle4",
+      "damage": 195,
+      "interval_ms": 11000,
+      "difficulty": 32,
+      "is_trap": true
+     },
+     {
+      "id": "Arena3AdvancedObstacle5",
+      "damage": 195,
+      "interval_ms": 11000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "Arena3AdvancedObstacle6",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "Arena3AdvancedObstacle7",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 33,
+      "is_trap": true
+     },
+     {
+      "id": "Arena3AdvancedObstacle8",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 34,
+      "is_trap": false
+     }
+    ]
+   },
+   "Arena4AdvancedPath": {
+    "id": "Arena4AdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 283,
+    "total_damage": 2830,
+    "obstacles": [
+     {
+      "id": "Arena4AdvancedObstacle1",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle2",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 40,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle3",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle4",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle5",
+      "damage": 283,
+      "interval_ms": 12000,
+      "difficulty": 36,
+      "is_trap": true
+     },
+     {
+      "id": "Arena4AdvancedObstacle6",
+      "damage": 283,
+      "interval_ms": 12000,
+      "difficulty": 40,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle7",
+      "damage": 283,
+      "interval_ms": 13000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle8",
+      "damage": 283,
+      "interval_ms": 11000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "Arena4AdvancedObstacle9",
+      "damage": 283,
+      "interval_ms": 13000,
+      "difficulty": 38,
+      "is_trap": true
+     },
+     {
+      "id": "Arena4AdvancedObstacle10",
+      "damage": 283,
+      "interval_ms": 13000,
+      "difficulty": 38,
+      "is_trap": false
+     }
+    ]
+   },
+   "AshenLandsTrailAdvancedPath": {
+    "id": "AshenLandsTrailAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 9,
+    "max_damage": 195,
+    "total_damage": 1755,
+    "obstacles": [
+     {
+      "id": "AshenLandsTrailAdvancedObstacle1",
+      "damage": 195,
+      "interval_ms": 11000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle2",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle3",
+      "damage": 195,
+      "interval_ms": 11000,
+      "difficulty": 27,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle4",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 29,
+      "is_trap": true
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle5",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle6",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle7",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 26,
+      "is_trap": true
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle8",
+      "damage": 195,
+      "interval_ms": 11000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "AshenLandsTrailAdvancedObstacle9",
+      "damage": 195,
+      "interval_ms": 10000,
+      "difficulty": 30,
+      "is_trap": true
+     }
+    ]
+   },
+   "DenseCaveTrailAdvancedPath": {
+    "id": "DenseCaveTrailAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 255,
+    "total_damage": 2550,
+    "obstacles": [
+     {
+      "id": "DenseCaveTrailAdvancedObstacle1",
+      "damage": 255,
+      "interval_ms": 9000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle2",
+      "damage": 255,
+      "interval_ms": 11000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle3",
+      "damage": 255,
+      "interval_ms": 12000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle4",
+      "damage": 255,
+      "interval_ms": 10000,
+      "difficulty": 31,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle5",
+      "damage": 255,
+      "interval_ms": 8000,
+      "difficulty": 33,
+      "is_trap": true
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle6",
+      "damage": 255,
+      "interval_ms": 12000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle7",
+      "damage": 255,
+      "interval_ms": 9000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle8",
+      "damage": 255,
+      "interval_ms": 11000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle9",
+      "damage": 255,
+      "interval_ms": 12000,
+      "difficulty": 33,
+      "is_trap": true
+     },
+     {
+      "id": "DenseCaveTrailAdvancedObstacle10",
+      "damage": 255,
+      "interval_ms": 9000,
+      "difficulty": 28,
+      "is_trap": false
+     }
+    ]
+   },
+   "ToragGroundsTrailAdvancedPath": {
+    "id": "ToragGroundsTrailAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 269,
+    "total_damage": 2690,
+    "obstacles": [
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle1",
+      "damage": 269,
+      "interval_ms": 12000,
+      "difficulty": 31,
+      "is_trap": true
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle2",
+      "damage": 269,
+      "interval_ms": 11000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle3",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle4",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 37,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle5",
+      "damage": 269,
+      "interval_ms": 8000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle6",
+      "damage": 269,
+      "interval_ms": 8000,
+      "difficulty": 35,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle7",
+      "damage": 269,
+      "interval_ms": 12000,
+      "difficulty": 36,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle8",
+      "damage": 269,
+      "interval_ms": 10000,
+      "difficulty": 32,
+      "is_trap": true
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle9",
+      "damage": 269,
+      "interval_ms": 8000,
+      "difficulty": 38,
+      "is_trap": false
+     },
+     {
+      "id": "ToragGroundsTrailAdvancedObstacle10",
+      "damage": 269,
+      "interval_ms": 8000,
+      "difficulty": 36,
+      "is_trap": true
+     }
+    ]
+   },
+   "NightClimbAdvancedPath": {
+    "id": "NightClimbAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 147,
+    "total_damage": 1470,
+    "obstacles": [
+     {
+      "id": "NightClimbAdvancedObstacle1",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle2",
+      "damage": 147,
+      "interval_ms": 7000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle3",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle4",
+      "damage": 147,
+      "interval_ms": 7000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle5",
+      "damage": 147,
+      "interval_ms": 5000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle6",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle7",
+      "damage": 147,
+      "interval_ms": 5000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle8",
+      "damage": 147,
+      "interval_ms": 4000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle9",
+      "damage": 147,
+      "interval_ms": 8000,
+      "difficulty": 24,
+      "is_trap": false
+     },
+     {
+      "id": "NightClimbAdvancedObstacle10",
+      "damage": 147,
+      "interval_ms": 6000,
+      "difficulty": 26,
+      "is_trap": false
+     }
+    ]
+   },
+   "MoonlightDashAdvancedPath": {
+    "id": "MoonlightDashAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 12,
+    "max_damage": 195,
+    "total_damage": 2340,
+    "obstacles": [
+     {
+      "id": "MoonlightDashAdvancedObstacle1",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle2",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle3",
+      "damage": 195,
+      "interval_ms": 6000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle4",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle5",
+      "damage": 195,
+      "interval_ms": 9000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle6",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle7",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle8",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle9",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 32,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle10",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 34,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle11",
+      "damage": 195,
+      "interval_ms": 7000,
+      "difficulty": 33,
+      "is_trap": false
+     },
+     {
+      "id": "MoonlightDashAdvancedObstacle12",
+      "damage": 195,
+      "interval_ms": 8000,
+      "difficulty": 32,
+      "is_trap": false
+     }
+    ]
+   },
+   "MidnightEscapeAdvancedPath": {
+    "id": "MidnightEscapeAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 15,
+    "max_damage": 283,
+    "total_damage": 4245,
+    "obstacles": [
+     {
+      "id": "MidnightEscapeAdvancedObstacle1",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle2",
+      "damage": 283,
+      "interval_ms": 7000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle3",
+      "damage": 283,
+      "interval_ms": 7000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle4",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle5",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle6",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle7",
+      "damage": 283,
+      "interval_ms": 6000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle8",
+      "damage": 283,
+      "interval_ms": 7000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle9",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle10",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle11",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle12",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle13",
+      "damage": 283,
+      "interval_ms": 10000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle14",
+      "damage": 283,
+      "interval_ms": 9000,
+      "difficulty": 41,
+      "is_trap": false
+     },
+     {
+      "id": "MidnightEscapeAdvancedObstacle15",
+      "damage": 283,
+      "interval_ms": 8000,
+      "difficulty": 41,
+      "is_trap": false
+     }
+    ]
+   },
+   "AbyssalVaultEscapeAdvancedPath": {
+    "id": "AbyssalVaultEscapeAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 102,
+    "total_damage": 1020,
+    "obstacles": [
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle1",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle2",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle3",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle4",
+      "damage": 102,
+      "interval_ms": 8000,
+      "difficulty": 18,
+      "is_trap": true
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle5",
+      "damage": 102,
+      "interval_ms": 5000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle6",
+      "damage": 102,
+      "interval_ms": 5000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle7",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 21,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle8",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 20,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle9",
+      "damage": 102,
+      "interval_ms": 6000,
+      "difficulty": 22,
+      "is_trap": false
+     },
+     {
+      "id": "AbyssalVaultEscapeAdvancedObstacle10",
+      "damage": 102,
+      "interval_ms": 7000,
+      "difficulty": 22,
+      "is_trap": false
+     }
+    ]
+   },
+   "FleshboundPassageAdvancedPath": {
+    "id": "FleshboundPassageAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 10,
+    "max_damage": 171,
+    "total_damage": 1710,
+    "obstacles": [
+     {
+      "id": "FleshboundPassageAdvancedObstacle1",
+      "damage": 171,
+      "interval_ms": 10000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle2",
+      "damage": 171,
+      "interval_ms": 9000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle3",
+      "damage": 171,
+      "interval_ms": 7000,
+      "difficulty": 28,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle4",
+      "damage": 171,
+      "interval_ms": 10000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle5",
+      "damage": 171,
+      "interval_ms": 10000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle6",
+      "damage": 171,
+      "interval_ms": 7000,
+      "difficulty": 29,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle7",
+      "damage": 171,
+      "interval_ms": 9000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle8",
+      "damage": 171,
+      "interval_ms": 9000,
+      "difficulty": 25,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle9",
+      "damage": 171,
+      "interval_ms": 6000,
+      "difficulty": 30,
+      "is_trap": false
+     },
+     {
+      "id": "FleshboundPassageAdvancedObstacle10",
+      "damage": 171,
+      "interval_ms": 6000,
+      "difficulty": 28,
+      "is_trap": false
+     }
+    ]
+   },
+   "SinewChasmAdvancedPath": {
+    "id": "SinewChasmAdvancedPath",
+    "display_name": "Advanced Path",
+    "obstacle_count": 6,
+    "max_damage": 171,
+    "total_damage": 1026,
+    "obstacles": [
+     {
+      "id": "SinewChasmAdvancedObstacle1",
+      "damage": 171,
+      "interval_ms": 6000,
+      "difficulty": 28,
+      "is_trap": true
+     },
+     {
+      "id": "SinewChasmAdvancedObstacle2",
+      "damage": 171,
+      "interval_ms": 5000,
+      "difficulty": 29,
+      "is_trap": true
+     },
+     {
+      "id": "SinewChasmAdvancedObstacle3",
+      "damage": 171,
+      "interval_ms": 8000,
+      "difficulty": 30,
+      "is_trap": true
+     },
+     {
+      "id": "SinewChasmAdvancedObstacle4",
+      "damage": 171,
+      "interval_ms": 6000,
+      "difficulty": 31,
+      "is_trap": true
+     },
+     {
+      "id": "SinewChasmAdvancedObstacle5",
+      "damage": 171,
+      "interval_ms": 8000,
+      "difficulty": 32,
+      "is_trap": true
+     },
+     {
+      "id": "SinewChasmAdvancedObstacle6",
+      "damage": 171,
+      "interval_ms": 7000,
+      "difficulty": 33,
+      "is_trap": true
+     }
+    ]
+   }
+  }
+ }
+}

@@ -280,6 +280,7 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE, options 
     const out = recommendMonster.recommend(target, st, false,
       filtered ? { monster_ids: onlyMonsters } : {});
     const best = out.best || null;
+    const survival = out.survival || null;
     if (best) {
       if (target === 'Ranged' && out.consumable_choice) out.consumable_choice.target = target;
       const selected = target === 'Ranged' &&
@@ -307,9 +308,9 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE, options 
         if (target === 'Ranged') uiMap.consumableChoice = out.consumable_choice || null;
       }
     }
-    if (uiMap && (best || filtered)) {
+    if (uiMap && (best || filtered || survival)) {
       uiMap.combatRecommendations[target] = out;
-      if (best && target === 'Ranged') uiMap.rangedRecommendation = out;
+      if ((best || survival) && target === 'Ranged') uiMap.rangedRecommendation = out;
     }
     const rec = {
       updated: nowStr(), source: out.source, build: out.build, target,
@@ -317,8 +318,9 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE, options 
       ranking: Array.isArray(out.ranking) ? out.ranking.slice(0, 10) : [],
       evaluated: out.evaluated,
       consumable_choice: out.consumable_choice || null,
+      survival,
     };
-    if (best || filtered) {
+    if (best || filtered || survival) {
       writeRec(rec);
       return [uiMap, rec];
     }

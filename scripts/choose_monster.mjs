@@ -28,6 +28,18 @@ const DATA_DIR = path.join(HERE, 'game_data');
 const manifest = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'manifest.json'), 'utf8'));
 const COMBAT_PATH = path.join(DATA_DIR, manifest.combat_module);
 const OFFICIAL_SOURCE = fs.readFileSync(COMBAT_PATH, 'utf8');
+let survivalConfigCache = null;
+function survivalConfig() {
+  if (!survivalConfigCache) {
+    try {
+      survivalConfigCache = JSON.parse(
+        fs.readFileSync(path.join(HERE, '..', 'data', 'survival.json'), 'utf8'));
+    } catch (e) {
+      survivalConfigCache = {};
+    }
+  }
+  return survivalConfigCache;
+}
 
 /**
  * The synced site build (27559172) has the Armour subtraction condition
@@ -103,6 +115,12 @@ export function evaluateMonsters(inp) {
   const known = new Set(inp.known_monsters || []);
   const onlyMonsters = Array.isArray(inp.monster_ids) && inp.monster_ids.length
     ? new Set(inp.monster_ids) : null;
+  const enforceSafety = inp.enforce_safety !== false;
+  const cfgMinutes = Number(survivalConfig().min_food_minutes);
+  const minFoodHours = Number.isFinite(Number(inp.min_food_hours)) &&
+    inp.min_food_hours !== null && inp.min_food_hours !== undefined
+    ? Math.max(0, Number(inp.min_food_hours))
+    : (Number.isFinite(cfgMinutes) && cfgMinutes > 0 ? cfgMinutes / 60 : 0);
 
   // Strip unknown equipment ids (e.g. entries not in this upstream build).
   const cleanEq = {};
@@ -206,11 +224,44 @@ export function evaluateMonsters(inp) {
     }
   }
 
+  // Survival gate: a candidate is usable only when the official simulator
+  // says it is safe to idle (a single enemy hit cannot cross the auto-eat
+  // threshold) AND the selected food stock covers the reserve window. When
+  // enforcement is on, never fall back to an unsafe monster.
+  for (const row of rows) {
+    const reasons = [];
+    if (!row.can_idle) reasons.push('official_' + (row.idle_verdict || 'unsafe'));
+    if (row.enemy_max_hit > 0 && minFoodHours > 0 &&
+        (row.food_hours === null || row.food_hours === undefined ||
+          Number(row.food_hours) < minFoodHours)) {
+      reasons.push('food_reserve_low');
+    }
+    row.survival_reasons = reasons;
+    row.survival_safe = reasons.length === 0;
+  }
   rows.sort((a, b) => b.xp_per_hour - a.xp_per_hour || a.enemy_dps - b.enemy_dps);
-  const unsafe = rows.filter(r => !r.can_idle);
-  const safe = rows.filter(r => r.can_idle);
-  const ranked = safe.length ? safe : rows;
+  const officialSafe = rows.filter(r => r.can_idle);
+  const safe = enforceSafety ? rows.filter(r => r.survival_safe) : officialSafe;
+  const unsafe = enforceSafety
+    ? rows.filter(r => !r.survival_safe)
+    : rows.filter(r => !r.can_idle);
+  const ranked = enforceSafety ? safe : (officialSafe.length ? officialSafe : rows);
   const best = ranked[0] || null;
+  const minFoodMinutes = Math.round(minFoodHours * 60);
+  const survivalBlocked = Boolean(enforceSafety && rows.length > 0 && safe.length === 0);
+  const survival = {
+    enforced: enforceSafety,
+    safe_count: safe.length,
+    rejected_count: rows.length - safe.length,
+    evaluated: rows.length,
+    min_food_hours: minFoodHours,
+    min_food_minutes: minFoodMinutes,
+    blocked: survivalBlocked,
+    message: survivalBlocked
+      ? `生存门槛：${rows.length} 个候选怪物均不安全（官方 idleVerdict 必须为 safe，` +
+        `且食物库存需覆盖至少 ${minFoodMinutes} 分钟；不会退回不安全目标）`
+      : null,
+  };
   return {
     source: manifest.source,
     build: manifest.build,
@@ -223,6 +274,7 @@ export function evaluateMonsters(inp) {
     unsafe: unsafe.slice(0, 10),
     evaluated: rows.length,
     skipped_count: skipped.length,
+    survival,
   };
 }
 
@@ -286,6 +338,11 @@ export function evaluateConsumables(inp) {
     try {
       out = evaluateMonsters({
         ...inp,
+        // Ammunition ranking uses the same simulator, but when no food is
+        // supplied (synthetic/legacy inputs) keep the historical ranking so
+        // the ammo guard can still choose a usable stack. Real combat target
+        // selection above is always survival-gated.
+        enforce_safety: Boolean(inp.food),
         equipment: { ...equipment, Ammo: it.id },
         // Inventory is explicit here so bank stock is counted exactly once.
         ammo_stock: total,

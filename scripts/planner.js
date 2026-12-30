@@ -13,6 +13,8 @@ const recipeData = require('./recipe_data');
 const foodPolicy = require('./food_policy');
 const skillPlaybooks = require('./skill_playbook_driver');
 const weaponTypes = require('./weapon_types');
+const survivalPolicy = require('./survival_policy');
+const thievingPolicy = require('./thieving_policy');
 
 const HERE = __dirname;
 const SKILL_DIR = path.dirname(HERE);
@@ -1311,6 +1313,71 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
         }
       }
     }
+    // Survival gate for every HP-draining skill: refuse dangerous targets
+    // instead of only warning. Thieving picks among calibrated safe targets,
+    // Agility checks official obstacle damage, and dynamic combat only fights
+    // monsters the official simulator marked safe. No fallback to unsafe.
+    if (activeKind !== 'produce' && trainReady && trainInfo) {
+      const meta = pbs[trainInfo.playbook] || null;
+      if (target === 'Thieving' && meta) {
+        const calibrated = new Set(Object.keys(meta.actions || {}));
+        const safeTarget = thievingPolicy.pickTrainingTarget(
+          thievingPolicy.rankTargets(state, { calibrated })
+            .filter(row => row.ui_calibrated));
+        if (!safeTarget) {
+          const message = thievingPolicy.unavailableMessage(state, calibrated) ||
+            '盗窃生存门槛：没有满足安全条件的已校准目标';
+          trainInfo.survival_blocked = true;
+          trainInfo.survival = { skill: 'Thieving', message };
+          if (activeKind === 'skill') {
+            trainInfo.unavailable = true;
+            trainInfo.unavailableMessage = message;
+            trainReady = false;
+          }
+        }
+      } else if (target === 'Agility' && meta) {
+        const actionKey = trainInfo.action_id || trainInfo.item ||
+          ((selectedTrainingAction(state, trainInfo, uiMap) || {}).key) || null;
+        const verdict = survivalPolicy.agilityVerdict(state, actionKey, uiMap);
+        if (!verdict.safe) {
+          trainInfo.survival_blocked = true;
+          trainInfo.survival = verdict;
+          if (activeKind === 'skill') {
+            trainInfo.unavailable = true;
+            trainInfo.unavailableMessage = verdict.message;
+            trainReady = false;
+          }
+        }
+      } else if (meta && meta.handler === 'combat' && (meta._dynamic || meta.train_fixed)) {
+        if (meta.train_fixed) {
+          if (target === 'Slayer' &&
+              survivalPolicy.config().block_unverified_combat !== false) {
+            const message = '屠杀者（Slayer）使用「跳转至任务敌人」固定入口，' +
+              '开战前无法从存档/官方模拟核对当前任务怪的最大伤害；生存门槛暂不允许自动开战';
+            trainInfo.survival_blocked = true;
+            trainInfo.survival = { skill: 'Slayer', message };
+            if (activeKind === 'skill') {
+              trainInfo.unavailable = true;
+              trainInfo.unavailableMessage = message;
+              trainReady = false;
+            }
+          }
+        } else {
+          const rec = combatRecommendationFor(uiMap, target);
+          if (rec && !rec.best && rec.survival && rec.survival.blocked) {
+            const message = rec.survival.message ||
+              '战斗生存门槛：没有满足安全条件的怪物';
+            trainInfo.survival_blocked = true;
+            trainInfo.survival = rec.survival;
+            if (activeKind === 'skill') {
+              trainInfo.unavailable = true;
+              trainInfo.unavailableMessage = message;
+              trainReady = false;
+            }
+          }
+        }
+      }
+    }
   }
 
   // ammo guard (e.g. Ranged quiver): combat training stage only
@@ -1599,9 +1666,11 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (!rec || !rec.best || rec.best.monster_id !== active.monster) {
         return ['blocked', {
           kind: 'kill_unavailable', target, monster: active.monster,
-          message: `无法用当前装备/等级挑战 ${active.monster_name || active.monster}：` +
-            `官方模拟没有给出能获得 ${target} 经验的可用目标` +
-            '（可能区域未解锁、武器类型不符或等级不足）',
+          message: (rec && rec.survival && rec.survival.blocked && rec.survival.message)
+            ? rec.survival.message
+            : `无法用当前装备/等级挑战 ${active.monster_name || active.monster}：` +
+              `官方模拟没有给出能获得 ${target} 经验的可用目标` +
+              '（可能区域未解锁、武器类型不符或等级不足）',
         }];
       }
     }
@@ -1700,6 +1769,29 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   // ---------------- busy: is it a supply action of the plan?
   // (checked before training: combat-based supplies such as hunting Giant
   //  Chickens are entity=Combat and would otherwise look like Ranged training)
+  // Survival: raise the food stop-line for fast-consuming targets so the next
+  // tick always has enough stock to stop before the food can reach zero.
+  const guardFood = activeRules.find(r => r.kind === 'food');
+  if (guardFood) {
+    let fph = null;
+    const guardMeta = trainInfo ? pbs[trainInfo.playbook] : null;
+    if (target === 'Thieving') {
+      const calibrated = new Set(Object.keys((pbs.thieving && pbs.thieving.actions) || {}));
+      const ev = thievingPolicy.pickTrainingTarget(
+        thievingPolicy.rankTargets(state, { calibrated })
+          .filter(row => row.ui_calibrated));
+      if (ev) fph = ev.food_per_hour;
+    } else if (guardMeta && guardMeta.handler === 'combat') {
+      const rec = combatRecommendationFor(uiMap, target);
+      if (rec && rec.best) fph = Number(rec.best.food_per_hour);
+    }
+    const needFloor = survivalPolicy.foodFloor(fph);
+    if (needFloor > 0) {
+      const cap = guardFood.need > 0 ? guardFood.need : needFloor;
+      guardFood.combat_min = Math.max(Number(guardFood.combat_min) || 0,
+        Math.min(needFloor, cap));
+    }
+  }
   let warn = '';
   const fr = activeRules.find(r => r.kind === 'food' && !r.ok) || null;
   if (fr) {
@@ -1718,6 +1810,18 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
   const isTargetTraining = Boolean(trainInfo) &&
     (trainNames.has(entity) || trainNames.has(action) ||
       matchesAction(action, trainInfo.actions || []));
+  if (trainInfo && trainInfo.survival_blocked && isTargetTraining &&
+      trainInfo.stop_playbook && hasPb(trainInfo.stop_playbook)) {
+    const why = (trainInfo.survival && trainInfo.survival.message) ||
+      '生存门槛未满足 → 先停止当前训练';
+    res.mode = 'idle_action';
+    res.action = {
+      type: 'playbook', playbook: trainInfo.stop_playbook, intent: 'stop', why,
+    };
+    res.pending = null;
+    res.message = why;
+    return res;
+  }
   const criticalSupply = activeRules.find(r =>
     r.combat_min > 0 && (Number(r.have) || 0) < r.combat_min) || null;
   if (criticalSupply && trainReady && trainInfo &&

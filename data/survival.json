@@ -1,0 +1,5 @@
+{
+  "auto_eat_hp_fraction": 0.25,
+  "min_food_minutes": 3,
+  "block_unverified_combat": true
+}
