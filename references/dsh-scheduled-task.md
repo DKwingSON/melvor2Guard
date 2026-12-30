@@ -1,11 +1,12 @@
-# 定时Agent汇报与异常自修复（DSH 原生，每 30 分钟）
+# 定时Agent汇报与异常自修复（DSH 原生定时）
 
-本文件是仓库内保存的 **定时Agent汇报** 提示词与操作说明，与当前 DSH 原生任务保持一致。它每 30 分钟检查脚本值守进度并保存汇报，并在**用户明确授权且非用户主动停止**的条件下恢复被异常停止的脚本值守（`node scripts/scheduler.js start`，会立即执行一轮真实 tick）。用户明确要求停止值守，或 `.runtime/scheduler.json` 的 `status` 为 `stopped`（正常停止）时，不得自动恢复，保持停止。其余时间保持只读；发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。实际调度由 DSH 的 `schedule_edit` 修改；调整提示词时需同时更新本文件与 DSH 任务。
+本文件是仓库内保存的 **定时Agent汇报** 提示词与操作说明，与当前 DSH 原生定时任务保持一致。它在定时调度触发时检查脚本值守进度并保存汇报，并在**用户明确授权且非用户主动停止**的条件下恢复被异常停止的脚本值守（`node scripts/scheduler.js start`，会立即执行一轮真实 tick）。用户明确要求停止值守，或 `.runtime/scheduler.json` 的 `status` 为 `stopped`（正常停止）时，不得自动恢复，保持停止。其余时间保持只读；发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。实际调度由 DSH 的 `schedule_edit` 修改；调整提示词时需同时更新本文件与 DSH 任务。
 
 ## 调度
 
-- 周期：每 30 分钟，在 Asia/Shanghai 时区的每小时 `:00` 与 `:30` 触发。
-- 会话：专用巡检会话。
+- 调度：由多条 DSH 原生定时任务组成。空闲时段每 30 分钟一次（每天 00:00–08:30、12:00–13:30、18:00–23:30；周末 09:00–11:30、14:00–17:30）；工作日高峰 09:00、11:00、14:00、16:00 每 2 小时一次。时区为 Asia/Shanghai。
+- 工作日高峰任务绑定 `dsh-cn-workday-schedule` 的 `every_workday` 规则，自动跳过中国法定节假日；调休补班周末由任务提示词静默跳过。空闲时段的周末/法定节假日白天由周末任务与 2027 年节假日任务覆盖；后续年份需按官方节假日安排补充对应节假日任务。
+- 会话：本会话。
 - 工具入口：仓库根目录的 CLI 脚本。`node scripts/hourly_report.js context|save`（读取上下文、保存汇报）；`node scripts/runner.js status|tick --dry-run|play <name> --dry-run`（核实状态、只读预演）；`node scripts/scheduler.js status`（查看值守）；仅在第 3 步的授权条件且非用户主动停止时运行 `node scripts/scheduler.js start`。排障用 `melvor-troubleshoot` skill，汇报流程用 `melvor-report` skill；修复按 [hourly-report.md](hourly-report.md) 与 `AGENTS.md` 的数据驱动约束、测试与本地提交规则。
 - 读写边界：
   - 默认只读；不得运行 `runner.js tick` / `runner.js play`，不点击或修改游戏，不改游戏内目标，不直接编辑运行态文件。唯一例外是非用户主动停止时的值守恢复：`.runtime/scheduler.json` 的 `status` 不是 `stopped`（通常是 `running` 但进程/心跳已异常），`scheduler.running=false`、目标存在、游戏在线，且当前空闲或明确正在训练该目标时，运行 `node scripts/scheduler.js start`。若用户明确要求停止值守或 `status=stopped`，禁止自动恢复。若当前动作属于其他技能/校准任务，不抢占。`.runtime/` 的写入仅限该恢复所写调度状态和 `hourly_report.js save` 追加 `.runtime/hourly_reports.jsonl`。
@@ -16,7 +17,7 @@
 ## 提示词
 
 ```text
-每 30 分钟执行一次 Melvor Idle 2 定时 Agent 汇报，并仅在非用户主动停止且用户已明确授权的条件下恢复被异常停止的脚本值守。所有 Melvor 操作使用仓库根目录的 CLI 脚本（node scripts/...），不要使用 MCP 工具。
+执行一次 Melvor Idle 2 定时 Agent 汇报，并仅在非用户主动停止且用户已明确授权的条件下恢复被异常停止的脚本值守。所有 Melvor 操作使用仓库根目录的 CLI 脚本（node scripts/...），不要使用 MCP 工具。
 
 1. 加载 melvor-report skill（仓库 .agents/skills/melvor-report/SKILL.md），严格按该流程执行。
 2. 运行 node scripts/hourly_report.js context 获取上下文，并运行 node scripts/runner.js status 核实当前动作、目标与 scheduler 状态；读取 .runtime/scheduler.json 的 status 判断是否正常停止。
