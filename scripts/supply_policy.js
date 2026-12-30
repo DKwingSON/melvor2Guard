@@ -12,13 +12,16 @@
 const recipeData = require('./recipe_data');
 const thievingPolicy = require('./thieving_policy');
 
+const DEFAULT_TARGET_MINUTES = 60;
+const MAX_RECIPE_DEPTH = 16;
+
 function targetMinutes(plans) {
   const cfg = ((plans || {}).supply_policy || {});
   const minutes = Number(cfg.target_minutes);
   if (Number.isFinite(minutes) && minutes >= 5) {
     return Math.min(1440, Math.trunc(minutes));
   }
-  return 60; // default buffer: one hour of the measured consumption
+  return DEFAULT_TARGET_MINUTES;
 }
 
 function combatRec(uiMap, target) {
@@ -81,10 +84,13 @@ function findRecipe(rule, recipes) {
   }
 }
 
-/** Batch yield of the calibrated producer for `item` (defaults to 1). */
+/**
+ * Batch yield of the calibrated producer for `item`. Returns null when the
+ * calibrated action has no recorded yield; callers must not invent a default.
+ */
 function producerYield(uiMap, rule, item) {
   const meta = (((uiMap || {}).playbooks || {})[rule.playbook]) || null;
-  if (!meta) return 1;
+  if (!meta) return null;
   let found = null;
   for (const entry of Object.values(meta.actions || {})) {
     if (!entry || entry.item !== item) continue;
@@ -96,9 +102,9 @@ function producerYield(uiMap, rule, item) {
     }
     if (!found) found = entry;
   }
-  if (!found) return 1;
+  if (!found) return null;
   const y = Number(found.yield);
-  return Number.isFinite(y) && y > 0 ? Math.trunc(y) : 1;
+  return Number.isFinite(y) && y > 0 ? Math.trunc(y) : null;
 }
 
 /**
@@ -116,11 +122,21 @@ function applyItemRules(rules, uiMap, recipes, ctx) {
   const propagate = (rule, need, depth = 0) => {
     const eff = Math.max(1, Math.trunc(Number(need) || 1));
     rule.effectiveNeed = Math.max(Math.trunc(Number(rule.effectiveNeed) || 0), eff);
-    if (depth > 16) return;
+    if (depth > MAX_RECIPE_DEPTH) return;
     const rec = findRecipe(rule, recipes);
     if (!rec) return;
     const item = rec.output || (rule.items || [])[0];
-    const y = producerYield(uiMap, rule, item) || 1;
+    const y = producerYield(uiMap, rule, item);
+    if (!(y > 0)) {
+      // An uncalibrated producer was never executable anyway; a calibrated
+      // producer without a recorded batch yield is a configuration error and
+      // must fail loudly instead of silently assuming 1 output per action.
+      if (rule.playbook) {
+        rule.water_level_error = `已校准生产动作缺少每批产量 yield：` +
+          `${rule.playbook}/${item}`;
+      }
+      return;
+    }
     const actions = Math.ceil(rule.effectiveNeed / y);
     if ((propagatedActions.get(rule.id) || 0) >= actions) return;
     propagatedActions.set(rule.id, actions);
@@ -150,9 +166,9 @@ function applyItemRules(rules, uiMap, recipes, ctx) {
         break;
       }
     }
-    r.effectiveNeed = need;
+    r.effectiveNeed = Math.max(Math.trunc(Number(r.effectiveNeed) || 0), need);
     if (basis) r.dynamic_basis = basis;
-    propagate(r, need);
+    propagate(r, r.effectiveNeed);
   }
 }
 
@@ -174,8 +190,8 @@ function applyFoodRule(rule, uiMap, recipes, ctx) {
       const y = producerYield(uiMap, {
         playbook: 'cooking', items: [cooked],
         action_match: rule.cook_action_match || [],
-      }, cooked) || 1;
-      rawMin = Math.max(rawMin, Math.ceil(need * qty / y));
+      }, cooked);
+      if (y > 0) rawMin = Math.max(rawMin, Math.ceil(need * qty / y));
     }
   }
   rule.need = need;

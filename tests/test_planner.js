@@ -2192,6 +2192,29 @@ function test_dynamic_supply_water_levels() {
   // Food: 467/h × 1h = 467 cooked; 1 raw -> 1 cooked means 467 raw.
   assert.equal(byId.food.need, 467, JSON.stringify(byId.food));
   assert.equal(byId.food.raw_min, 467);
+  assert.ok(!d.supplies.some(s => s.water_level_error),
+    JSON.stringify(d.supplies.filter(s => s.water_level_error)));
+
+  // The same recursive policy covers the Magic rune chain: the official
+  // simulator's rune consumption drives WaterRune and then its RuneEssence
+  // ingredient (1 essence -> 1 rune), with no hardcoded SupplyRune level.
+  const uiMagic = structuredClone(UI);
+  uiMagic.combatRecommendations = {
+    Magic: { best: {
+      food_per_hour: 416.3,
+      runes_per_hour: [{ item: 'WaterRune', per_hour: 3786.25 }],
+    } },
+  };
+  const magicGoals = {
+    target: 'Magic', target_level: 60, start_level: 29, start_xp: 0,
+    interrupt_unrelated: true,
+    fallback: { type: 'playbook', playbook: 'fishing', item: 'PebbleBank' },
+  };
+  const md = planner.decide(st, magicGoals, PLANS, uiMagic);
+  const m = Object.fromEntries(md.supplies.map(s => [s.id, s]));
+  assert.equal(m.water_rune.need, 3787, JSON.stringify(m.water_rune));
+  assert.equal(m.rune_essence.need, 3787, JSON.stringify(m.rune_essence));
+  assert.equal(m.food.need, 417, JSON.stringify(m.food));
 }
 
 function test_auto_ammo_supply_selection() {

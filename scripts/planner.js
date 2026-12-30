@@ -1189,6 +1189,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       ui_uncalibrated: Boolean(r.ui_uncalibrated),
       recipe_id: r.recipe_id || null,
       recipe_skill: r.recipe_skill || null,
+      water_level_error: r.water_level_error || null,
       note: r.note ?? '',
     };
     if (rule.kind === 'food') {
@@ -1247,6 +1248,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     }
     if (r.derived) item.derived = true;
     if (r.dynamic_basis) item.dynamic_basis = r.dynamic_basis;
+    if (r.water_level_error) item.water_level_error = r.water_level_error;
     res.supplies.push(item);
   }
 
@@ -1535,6 +1537,12 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
 
   const ruleAction = (r) => {
     if (r.kind === 'food') return foodAction(r);
+    if (r.water_level_error) {
+      return ['blocked', {
+        kind: 'supply_yield_missing', rule: r.id,
+        message: `${r.label}：${r.water_level_error}`,
+      }];
+    }
     if (r.playbook && hasPb(r.playbook)) {
       return ['supply', {
         type: 'playbook', playbook: r.playbook,
