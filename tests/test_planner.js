@@ -50,6 +50,11 @@ function baseState({ bank = null, active = null, quiver = 300, ammoItem = 'Coppe
     equipment_counts: { Equipment: { Ammo: quiver } },
     skills: {
       Ranged: { level: 20, xp: 5000.0 },
+      // Below the Steel tier: the shared fixture keeps exercising the Copper
+      // chain; the dedicated auto-ammo test raises these to Lv25+.
+      Fletching: { level: 24, xp: 0.0 },
+      Smithing: { level: 24, xp: 0.0 },
+      Mining: { level: 24, xp: 0.0 },
       Hitpoints: { level: 43, xp: 0.0 },
     },
     food: { default: 'Perch', loadouts: {} },
@@ -205,10 +210,13 @@ function test_remaining_explicit_choices_are_allowlisted() {
   // documented data gap. New deps should be derived automatically instead.
   assert.deepEqual(supplyItems.sort(), [
     'Magic:water_rune:WaterRune',
-    'Ranged:arrows:CopperArrows',
   ]);
   assert.deepEqual(trainItems.sort(), ['Agility:Jump1Easy', 'Fishing:RawPerch']);
-  assert.deepEqual(ammoFallbacks, ['Ranged:CopperArrows']);
+  assert.deepEqual(ammoFallbacks, []);
+  const arrows = PLANS.skills.Ranged.supplies.find(r => r.id === 'arrows');
+  assert.equal(arrows.kind, 'ammo');
+  assert.equal(arrows.selection, 'auto');
+  assert.equal(arrows.items, undefined, 'ammo supply must not hardcode an arrow item');
   const bow = PLANS.skills.Ranged.supplies.find(r => r.id === 'bow');
   assert.equal(bow.items, undefined);
   assert.equal(bow.items_from, 'weapon:Bow');
@@ -558,7 +566,7 @@ function test_training_inputs_are_derived_from_selected_recipe() {
   goals = levelGoals({ type: 'playbook', playbook: 'mining', item: 'Topaz' }, 'Smithing', 99);
   d = planner.decide(st, goals, PLANS, UI);
   assert.equal(d.action.playbook, 'mining');
-  assert.equal(d.action.item, 'CopperOre');
+  assert.equal(d.action.item, 'IronOre');
 
   // Herblore has no official action_ms, but its calibrated action is still
   // selected from the official level table and the inputs come from its recipe.
@@ -2136,6 +2144,62 @@ function test_self_repair_archives_one_time_legacy_equip_failure() {
   }
 }
 
+function test_auto_ammo_supply_selection() {
+  const ammoPolicy = require(path.join(ROOT, 'scripts', 'ammo_policy'));
+  const recipes = recipeData.loadRecipes();
+  const st = baseState({
+    bank: {
+      ...GOOD_BANK, IronOre: 600, Coal: 900, SteelBar: 50, SteelArrowtips: 80,
+    },
+    quiver: 300, ammoItem: 'CopperArrows',
+  });
+  st.skills.Fletching = { level: 25, xp: 0 };
+  st.skills.Smithing = { level: 36, xp: 0 };
+  st.skills.Mining = { level: 60, xp: 0 };
+  st.skills.Ranged = { level: 36, xp: 25000 };
+  const ui = structuredClone(UI);
+  ui.consumableChoice = {
+    target: 'Ranged',
+    required_ammo_type: 'Arrows',
+    ammo_min: 200,
+    candidates: [
+      { item: 'SteelArrows', name: 'Steel Arrows', xp_per_hour: 22655,
+        ammo_per_hour: 1129.2, inventory: 0, owned: false, craftable_candidate: true },
+      { item: 'CopperArrows', name: 'Copper Arrows', xp_per_hour: 20511,
+        ammo_per_hour: 1135.9, inventory: 300, owned: true },
+    ],
+    preferred: null, selected: null,
+  };
+  // Current levels + calibrated producers make Steel Arrow production feasible;
+  // it wins on official XP/h even with zero Steel Arrows currently owned.
+  let sel = ammoPolicy.selectSupply(st, ui, recipes, PLANS, 'Ranged');
+  assert.equal(sel.item, 'SteelArrows', JSON.stringify(sel));
+  assert.deepEqual(sel.candidates.map(c => c.item), ['SteelArrows', 'CopperArrows']);
+
+  const goals = {
+    target: 'Ranged', target_level: 50, start_level: 36, start_xp: 25000,
+    interrupt_unrelated: true,
+    fallback: { type: 'playbook', playbook: 'fishing', item: 'PebbleBank' },
+  };
+  const d = planner.decide(st, goals, PLANS, ui);
+  assert.equal(d.ammo_supply.item, 'SteelArrows', JSON.stringify(d.ammo_supply));
+  assert.deepEqual(d.supplies.find(s => s.id === 'arrows').needs,
+    ['steel_arrowtips', 'headless_arrows']);
+  assert.ok(d.supplies.some(s => s.id === 'steel_bar'), 'SteelBar dependency must be derived');
+  assert.ok(d.supplies.some(s => s.id === 'iron_ore'), 'IronOre dependency must be derived');
+  assert.ok(d.supplies.some(s => s.id === 'coal'), 'Coal dependency must be derived');
+
+  // Remove the Steel Arrowtips producer: Steel stops being a viable supply
+  // candidate and the policy automatically falls back to Copper, without a
+  // hardcoded arrow choice.
+  const uiNoSteelTips = structuredClone(ui);
+  delete uiNoSteelTips.playbooks.smithing.actions.SteelArrowtips;
+  sel = ammoPolicy.selectSupply(st, uiNoSteelTips, recipes, PLANS, 'Ranged');
+  assert.equal(sel.item, 'CopperArrows', JSON.stringify(sel));
+  assert.ok(sel.rejected.some(r => r.item === 'SteelArrows' &&
+    r.missing.includes('SteelArrowtips:producer')), JSON.stringify(sel.rejected));
+}
+
 async function test_consumable_greedy_uses_official_simulation() {
   const { evaluateConsumables } = await import(
     pathToFileURL(path.join(ROOT, 'scripts', 'choose_monster.mjs')).href);
@@ -2188,6 +2252,18 @@ async function test_consumable_greedy_uses_official_simulation() {
   const none = evaluateConsumables(empty);
   assert.equal(none.candidates.length, 0);
   assert.equal(none.selected, null);
+
+  // Unowned but calibrated-producer candidates can be evaluated for supply
+  // planning; they get virtual stock for XP/h only and never become `selected`.
+  const supply = makeInput();
+  supply.ammo_candidate_ids = ['SteelArrows'];
+  const withExtra = evaluateConsumables(supply);
+  const steel = withExtra.candidates.find(c => c.item === 'SteelArrows');
+  assert.ok(steel && steel.craftable_candidate === true && steel.owned === false,
+    JSON.stringify(withExtra.candidates));
+  assert.equal(withExtra.preferred.item, 'SteelArrows');
+  assert.equal(withExtra.selected.item, 'IronArrows',
+    'only owned usable ammunition may be selected for equipping');
 }
 
 function test_consumable_greedy_planner_and_icon_equip_playbook() {
@@ -3500,6 +3576,7 @@ const TESTS = {
   test_busy_supply_actions,
   test_consumable_greedy_planner_and_icon_equip_playbook,
   test_consumable_greedy_uses_official_simulation,
+  test_auto_ammo_supply_selection,
   test_equip_ammo_uses_official_icon_selection,
   test_fallback_skill_chain,
   test_food_uses_skill_specific_slot,

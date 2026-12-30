@@ -300,6 +300,11 @@ function requiredAmmoType(equipment) {
  * official level requirements. "Selected" is the highest-XP/h candidate that
  * can actually be used now: either it has bank stock to equip, or it is the
  * current stack and still has at least `ammo_min` rounds.
+ * `ammo_candidate_ids` may add currently-unowned items for XP/h evaluation
+ * only (the supply-chain policy decides whether they are craftable). They are
+ * simulated with a virtual stock so they receive a comparable XP/h value, but
+ * `selected` (the item that can actually be equipped right now) still only
+ * uses owned stock or the current stack above `ammo_min`.
  */
 export function evaluateConsumables(inp) {
   const levels = inp.levels || {};
@@ -308,6 +313,8 @@ export function evaluateConsumables(inp) {
   const currentItem = equipment.Ammo || null;
   const currentEquipped = currentItem ? Math.max(0, Math.trunc(Number(inp.ammo_count) || 0)) : 0;
   const ammoMin = Math.max(0, Math.trunc(Number(inp.ammo_min) || 0));
+  const extraSupplyIds = new Set(Array.isArray(inp.ammo_candidate_ids)
+    ? inp.ammo_candidate_ids.map(String) : []);
   const ammoType = requiredAmmoType(equipment);
   const base = {
     slot: 'Ammo',
@@ -333,7 +340,8 @@ export function evaluateConsumables(inp) {
     const equipped = it.id === currentItem ? currentEquipped : 0;
     const bankStock = Math.max(0, Math.trunc(Number(bank[it.id]) || 0));
     const total = equipped + bankStock;
-    if (total <= 0) continue;
+    const supplyCandidate = total <= 0 && extraSupplyIds.has(it.id);
+    if (total <= 0 && !supplyCandidate) continue;
     let out;
     try {
       out = evaluateMonsters({
@@ -345,7 +353,9 @@ export function evaluateConsumables(inp) {
         enforce_safety: Boolean(inp.food),
         equipment: { ...equipment, Ammo: it.id },
         // Inventory is explicit here so bank stock is counted exactly once.
-        ammo_stock: total,
+        // Unowned craftable candidates get virtual stock for the XP/h estimate;
+        // they are never marked as currently equippable.
+        ammo_stock: supplyCandidate ? Math.max(100000, ammoMin * 10) : total,
       });
     } catch (e) {
       base.skipped.push({ item: it.id, reason: 'sim:' + (e.message || e) });
@@ -364,6 +374,8 @@ export function evaluateConsumables(inp) {
       equipped,
       bank: bankStock,
       inventory: total,
+      owned: total > 0,
+      craftable_candidate: supplyCandidate,
       can_equip_from_bank: bankStock > 0,
       xp_per_hour: Number(best.xp_per_hour) || 0,
       ammo_per_hour: Number(best.ammo_per_hour) || 0,

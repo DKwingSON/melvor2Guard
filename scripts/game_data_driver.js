@@ -277,8 +277,21 @@ function injectDynamicTrain(uiMap, st, target = null, stateDir = STATE, options 
     // Deliberately no area whitelist/category filter for ordinary training:
     // the official simulator compares every unlocked combat area. A kill-count
     // stage passes its explicit monster filter instead.
-    const out = recommendMonster.recommend(target, st, false,
-      filtered ? { monster_ids: onlyMonsters } : {});
+    const recOptions = filtered ? { monster_ids: onlyMonsters } : {};
+    if (target === 'Ranged') {
+      // Give the official simulator every item that currently has a calibrated
+      // producer. choose_monster.mjs keeps only real ammunition of the required
+      // type whose requirements are met; the supply policy then decides which
+      // of those have a viable recipe/production route. No arrow is hardcoded.
+      const ids = new Set();
+      for (const pb of Object.values(pbs)) {
+        for (const entry of Object.values((pb && pb.actions) || {})) {
+          if (entry && entry.item) ids.add(String(entry.item));
+        }
+      }
+      if (ids.size) recOptions.ammo_candidate_ids = [...ids];
+    }
+    const out = recommendMonster.recommend(target, st, false, recOptions);
     const best = out.best || null;
     const survival = out.survival || null;
     if (best) {

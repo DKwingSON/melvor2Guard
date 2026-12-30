@@ -16,10 +16,9 @@
       },
       "ammo": {
         "min": 200,
-        "equip_item": "CopperArrows",
         "equip_playbook": "ranged",
         "flee_playbook": "ranged",
-        "note": "运行时由官网模拟器比较已拥有且等级达标的同类型弹药：按 XP/h 贪心选最高且可立即装备者，用官方图标模板定位银行物品格，装后存档精确校验；非消耗武器/护甲不动。equip_item=CopperArrows 仅是无动态推荐/需补货时的安全回退；没有可装候选才按 arrows 官配依赖链造铜箭。"
+        "note": "运行时由官网模拟器比较同类型弹药：已拥有且等级达标的按 XP/h 贪心选择装备；自动补给目标由 ammo_policy 按当前等级、已校准生产动作、官方配方图与库存从所有可补给弹药中动态选出，再用官方图标模板定位银行物品格并校验存档；非消耗武器/护甲不动。"
       },
       "supplies": [
         {
@@ -41,18 +40,12 @@
         },
         {
           "id": "arrows",
-          "label": "铜制箭矢（箭头+无头箭）",
-          "items": [
-            "CopperArrows"
-          ],
+          "kind": "ammo",
+          "selection": "auto",
+          "label": "远程弹药（自动选择可补给箭种）",
           "min": 300,
           "include_equipment": true,
-          "playbook": "fletching",
-          "action_match": [
-            "Copper Arrows"
-          ],
-          "stop_playbook": "fletching",
-          "note": "只认 CopperArrows（含箭袋）；少于 300 时常驻自动：先补齐无头箭与铜制箭头再合成铜箭。"
+          "note": "不写死箭种：由官网弹药候选、当前等级、库存、已校准生产动作和官方配方图自动选出可执行的最优箭种并展开补给链；没有可行路线时明确阻塞，不回退到写死的箭种。"
         },
         {
           "id": "bow",

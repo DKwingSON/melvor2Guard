@@ -1137,7 +1137,24 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
 
   // 1) supply rules, top-down
   const rules = [];
-  const declaredSupplies = sk[target].supplies || [];
+  let declaredSupplies = sk[target].supplies || [];
+  let ammoSupply = null;
+  if (target === 'Ranged' && declaredSupplies.some(r =>
+      r && r.kind === 'ammo' && r.selection === 'auto')) {
+    ammoSupply = require('./ammo_policy').selectSupply(state, uiMap, recipes, plans, target);
+    res.ammo_supply = ammoSupply ? {
+      item: ammoSupply.item, reason: ammoSupply.reason,
+      candidates: ammoSupply.candidates, rejected: ammoSupply.rejected,
+    } : { item: null, reason: '没有可执行的已校准弹药补给路线', candidates: [], rejected: [] };
+    if (ammoSupply && ammoSupply.item) {
+      declaredSupplies = declaredSupplies.map(r =>
+        r && r.kind === 'ammo' && r.selection === 'auto'
+          ? { ...r, items: [ammoSupply.item] } : r);
+    } else {
+      declaredSupplies = declaredSupplies.filter(r =>
+        !(r && r.kind === 'ammo' && r.selection === 'auto'));
+    }
+  }
   const declaredItems = new Set(declaredSupplies.flatMap(recipeData.resolveSupplyItems));
   // A produce stage consumes the ingredients of the chosen item's official
   // recipe, not the current best training recipe. Scale the seed batches by
@@ -1412,7 +1429,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (!usable) selected = null;
       else selected.bank_available = selectedBank;
     }
-    const targetItem = selected ? selected.item : (ammoCfg.equip_item || 'CopperArrows');
+    const supplyItem = ammoSupply && ammoSupply.item ? ammoSupply.item : null;
+    const targetItem = selected ? selected.item : (supplyItem || ammoCfg.equip_item || null);
     const bankHave = Math.max(0, Number((state.bank || {})[targetItem]) || 0);
     const needsEquip = selected
       ? (selected.item !== ammoItem || ammoCount < minAmmo)
@@ -1421,7 +1439,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     const eqPbObj = ((uiMap || {}).playbooks || {})[eqPb] || null;
     ammoGuard = {
       choice: choiceForTarget, selected, targetItem, bankHave, needsEquip,
-      eqPb, eqPbObj, minAmmo,
+      eqPb, eqPbObj, minAmmo, supplyItem,
     };
     res.ammo = {
       item: ammoItem, count: ammoCount, min: minAmmo,
@@ -1432,20 +1450,33 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       selected_monster: selected ? selected.monster_name : null,
       greedy_preferred: choiceForTarget && choiceForTarget.preferred
         ? choiceForTarget.preferred.item : null,
+      supply_item: supplyItem,
     };
   }
 
-  // The old configured ammo supply rule (e.g. CopperArrows) must not force
-  // crafting/priority over an actively selected better consumable. Keep it
-  // available when that item is selected again or no usable alternative exists.
-  if (ammoCfg && ammoGuard && ammoGuard.selected &&
-      ammoGuard.selected.item !== (ammoCfg.equip_item || 'CopperArrows')) {
-    const legacyItem = ammoCfg.equip_item || 'CopperArrows';
-    const chosenItem = ammoGuard.selected.item;
-    const suppressed = new Set(activeRules.filter(r =>
-      r.kind === 'item' &&
-      (r.items || []).includes(legacyItem) && !(r.items || []).includes(chosenItem)
-    ).map(r => r.id));
+  // A better currently-usable owned stack may temporarily outrank the chosen
+  // auto-supply target. Suppress only the auto-supply rule of that lower-ranked
+  // target while the better owned stack is available. When no simulator choice
+  // exists, retain the legacy configured-fallback suppression behaviour.
+  if (ammoCfg && ammoGuard) {
+    let suppressItem = null;
+    if (ammoGuard.supplyItem) {
+      const sel = ammoGuard.selected;
+      const supplyXp = Number(ammoSupply && ammoSupply.candidate &&
+        ammoSupply.candidate.xp_per_hour);
+      if (sel && sel.item !== ammoGuard.supplyItem &&
+          Number(sel.xp_per_hour || 0) > (Number.isFinite(supplyXp) ? supplyXp : 0)) {
+        suppressItem = ammoGuard.supplyItem;
+      }
+    } else if (ammoGuard.selected && ammoCfg.equip_item &&
+        ammoGuard.selected.item !== ammoCfg.equip_item) {
+      suppressItem = ammoCfg.equip_item;
+    }
+    const chosenItem = ammoGuard.selected ? ammoGuard.selected.item : null;
+    const suppressed = suppressItem ? new Set(activeRules.filter(r =>
+      r.kind !== 'food' &&
+      (r.items || []).includes(suppressItem) && !(r.items || []).includes(chosenItem)
+    ).map(r => r.id)) : new Set();
     if (suppressed.size) {
       activeRules = activeRules.filter(r => !suppressed.has(r.id));
       if (pendingRule && suppressed.has(pendingRule.id)) {
@@ -1602,7 +1633,14 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       }
       // No usable dynamic selection (e.g. recommendation unavailable): retain
       // the calibrated legacy refill/craft chain and never switch other slots.
-      const eqItem = ammoCfg.equip_item || 'CopperArrows';
+      const eqItem = g.supplyItem || ammoCfg.equip_item || null;
+      if (!eqItem) {
+        return ['blocked', {
+          kind: 'ammo_no_supply_candidate', rule: 'ammo',
+          message: `箭袋弹药 ${ammoItem || '空'} ×${ammoCount} 低于 ${minAmmo}，` +
+            '但当前既没有可装备的已拥有弹药，也没有已校准的自动补给路线',
+        }];
+      }
       const eqPb = g.eqPb;
       const bankHave = Math.max(0, Number((state.bank || {})[eqItem]) || 0);
       if (g.eqPbObj && g.eqPbObj._dynamic_equip && g.eqPbObj.expect_item !== eqItem) {
