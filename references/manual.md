@@ -12,7 +12,7 @@
 
 - 用户问“现在在干嘛 / 进度多少 / 目标到哪了”时，先运行 `node scripts/runner.js status`（机器可读加 `--json`），用真实输出回答：当前动作（entity / action）、当前阶段（主练 / 保底 / 旧目标）、目标等级与 XP 进度、已完成阶段、技能总等级进度、判定与补给水位。不要靠猜，也不要只读可能过期的摘要。
 - `target_progress`（`goal.percent`）是当前练级节点从设置目标时的 XP 快照到目标等级所需 XP 的进度；`save_progress` 是技能总等级 / (技能数×99)，只对应官方六项完成度的 Skills 项，**不是**六项总完成度。
-- 用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时，运行 `node scripts/global_report.js render`（机器读取用 `context`），按 [report-template-global.md](report-template-global.md) 只输出全体 25 项技能等级与官方六项完成度。该模板是按需的独立汇报，**不写入** `.runtime/hourly_reports.jsonl`，也不用于每 30 分钟定时任务或普通“汇报当前状态”（后者仍用 `melvor-report` 的五字段模板）。六项完成度由存档 + `scripts/game_data/completion.json` 计算；可能无法解析的精通公会条件会在正文中注明。
+- 用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时，运行 `node scripts/global_report.js render`（机器读取用 `context`），按 [report-template-global.md](report-template-global.md) 只输出全体 25 项技能等级与官方六项完成度。该模板是按需的独立汇报，**不写入** `.runtime/hourly_reports.jsonl`，也不用于定时任务或普通“汇报当前状态”（后者仍用 `melvor-report` 的五字段模板）。六项完成度由存档 + `scripts/game_data/completion.json` 计算；可能无法解析的精通公会条件会在正文中注明。
 
 ### 查询某个训练目标“现在什么最有效率”
 
@@ -38,7 +38,7 @@
    - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `.runtime/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
 4. **启动/确认脚本值守**：用户明确要求启动自动运行时，运行 `node scripts/scheduler.js start` 启动（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行用 `node scripts/runner.js tick` 或 `node scripts/runner.js play <name>`（真实点击，只在用户明确要求时使用）。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生每 30 分钟）独立运行；默认不操作游戏，但已获用户明确授权在值守停止且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick），其他技能/校准占用游戏时不抢占并汇报原因。其他异常按 [hourly-report.md](hourly-report.md) 用 `melvor-troubleshoot` skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生分时调度）独立运行；默认不操作游戏，但已获用户明确授权在值守停止且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick），其他技能/校准占用游戏时不抢占并汇报原因。其他异常按 [hourly-report.md](hourly-report.md) 用 `melvor-troubleshoot` skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
 
 ## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 

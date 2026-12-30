@@ -10,7 +10,7 @@ description: 只读查询 Melvor Idle 2 脚本值守的当前状态与进度。�
 1. 运行 `node scripts/runner.js status`（机器读取可加 `--json`），获取实时目标、阶段、等级/XP、当前动作、判定、补给与下一动作。
 2. 用户只问“现在在干嘛 / 进度多少”时，直接把 `status` 的真实结果告诉用户：目标与等级/XP 进度、当前动作、判定（在练/在补货/空闲已开始/阻塞）、补给水位、下一动作，以及脚本值守是否运行；不要保存汇报，也不强制套用五字段模板。需要补充历史动作或补给变化时再运行 `node scripts/hourly_report.js context`。
 3. 用户要求“汇报 / 报告当前状态”时，改走 `melvor-report` 流程：先用 `hourly_report.js context` 与 `runner.js status` 取上下文，按 [references/report-template.md](../../../references/report-template.md) 的五个字段输出并用 `hourly_report.js save` 保存，最终只输出已保存的五字段正文。
-4. 用户明确说“看全局状态”“看全体技能等级”“看游戏完成度”或类似话语时，运行 `node scripts/global_report.js render`（需要机器读取细节时用 `context`）；最终只输出渲染出的两段正文（模板见 [references/report-template-global.md](../../../references/report-template-global.md)）。这是按需的独立模板：不套用五字段、不保存汇报，也不用于每 30 分钟的定时汇报。
+4. 用户明确说“看全局状态”“看全体技能等级”“看游戏完成度”或类似话语时，运行 `node scripts/global_report.js render`（需要机器读取细节时用 `context`）；最终只输出渲染出的两段正文（模板见 [references/report-template-global.md](../../../references/report-template-global.md)）。这是按需的独立模板：不套用五字段、不保存汇报，也不用于定时汇报。
 
 口径：
 

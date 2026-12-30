@@ -33,7 +33,7 @@ node tests/test_advisor.mjs           # 效率顾问回归
 
 - **脚本值守**（Node.js 原生调度）负责实际操作游戏：没有 Windows 计划任务，[scheduler.js](scripts/scheduler.js) 用 Node.js 内置 `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，PID/心跳/上次结果/下次运行时间写入 `.runtime/scheduler.json`，输出追加到 `.runtime/tick.log`。不依赖 `schtasks`、CMD 或 VBS。
 - 用 `node scripts/scheduler.js start|status|stop` 启停与查询脚本值守。调度器是独立 Node.js 进程，不会自动开机自启；终端/DSH 关闭后它继续运行。`start` 会立即真实执行一轮，只在用户明确要求时使用（定时汇报的授权恢复除外）。
-- **定时Agent汇报**（DSH 原生，每 30 分钟）通过 CLI 执行：运行 `node scripts/hourly_report.js context` 与 `node scripts/runner.js status`，按 `melvor-report` 流程生成固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”），用 `node scripts/hourly_report.js save --summary ...` 记录。默认只读；按用户明确授权的值守恢复条件，在 `scheduler.running=false` 且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick）；当前是其他技能/校准任务、未设目标或游戏离线时不抢占并汇报原因。发现其他异常时按 `melvor-troubleshoot` skill 排障；确认为系统设计问题后直接在本地 `main` 工作区修复并运行 `node tests/test_planner.js`，精确暂存后本地提交 Commit（不推送远端、不创建 MR）。除授权的值守恢复外，不改游戏内目标、运行态或脚本值守调度器。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
+- **定时Agent汇报**（DSH 原生分时调度：Asia/Shanghai 工作日 09:00–12:00、14:00–18:00 每 2 小时一次，其余时间含周末每 30 分钟一次；只看工作日/周末，不处理中国法定节假日与调休）通过 CLI 执行：运行 `node scripts/hourly_report.js context` 与 `node scripts/runner.js status`，按 `melvor-report` 流程生成固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”），用 `node scripts/hourly_report.js save --summary ...` 记录。默认只读；按用户明确授权的值守恢复条件，在 `scheduler.running=false` 且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick）；当前是其他技能/校准任务、未设目标或游戏离线时不抢占并汇报原因。发现其他异常时按 `melvor-troubleshoot` skill 排障；确认为系统设计问题后直接在本地 `main` 工作区修复并运行 `node tests/test_planner.js`，精确暂存后本地提交 Commit（不推送远端、不创建 MR）。除授权的值守恢复外，不改游戏内目标、运行态或脚本值守调度器。提示词副本与流程见 [references/dsh-scheduled-task.md](references/dsh-scheduled-task.md) 与 [references/hourly-report.md](references/hourly-report.md)。
 
 ## 目录结构
 
@@ -48,7 +48,7 @@ node tests/test_advisor.mjs           # 效率顾问回归
 | `.agents/skills/` | 仓库操作 skill（9 个 `melvor-*`）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `.runtime/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
 | `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 Commit”段，没有修复提交时填“无”），被汇报流程、脚本与文档直接引用 |
-| `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
+| `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生分时调度；只按工作日/周末，不管法定节假日）的提示词、流程与用户调度偏好 |
 | `.runtime/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `.runtime/` 被 gitignore；由 `hourly_report.js save` 追加） |
 | `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`、`@opentui/core`，`node_modules/` 不入库） |
 

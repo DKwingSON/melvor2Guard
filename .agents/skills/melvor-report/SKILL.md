@@ -1,11 +1,11 @@
 ---
 name: melvor-report
-description: 执行 Melvor Idle 2 的定时Agent汇报（DSH 原生定时，检查并保存固定五字段汇报，含必选“修复 Commit”段，没有修复提交时填“无”）。用于每 30 分钟的定时Agent汇报，或用户明确要求“汇报/报告当前状态、保存汇报/写一份汇报记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 .runtime/hourly_reports.jsonl。若用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语，改用按需全局模板（scripts/global_report.js render，不写入五字段记录）。正常时只读；仅在非用户主动停止且用户已授权条件下可用 node scripts/scheduler.js start 恢复异常停止的值守（用户要求停止或 scheduler.json status=stopped 时禁止自动恢复）；发现其他异常时用 melvor-troubleshoot skill 排障，确认为系统设计问题时在本地 main 工作区修复、运行 node tests/test_planner.js 并本地提交 Commit（不推送、不创建 MR）。仅需即时查询进度、不保存记录时用 melvor-status。
+description: 执行 Melvor Idle 2 的定时Agent汇报（DSH 原生定时，检查并保存固定五字段汇报，含必选“修复 Commit”段，没有修复提交时填“无”）。用于按 `references/dsh-scheduled-task.md` 当前分时调度触发的定时Agent汇报，或用户明确要求“汇报/报告当前状态、保存汇报/写一份汇报记录”时；运行 scripts/hourly_report.js context，读取 references/report-template.md，写中文汇报后用 hourly_report.js save 写入 .runtime/hourly_reports.jsonl。若用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语，改用按需全局模板（scripts/global_report.js render，不写入五字段记录）。正常时只读；仅在非用户主动停止且用户已授权条件下可用 node scripts/scheduler.js start 恢复异常停止的值守（用户要求停止或 scheduler.json status=stopped 时禁止自动恢复）；发现其他异常时用 melvor-troubleshoot skill 排障，确认为系统设计问题时在本地 main 工作区修复、运行 node tests/test_planner.js 并本地提交 Commit（不推送、不创建 MR）。仅需即时查询进度、不保存记录时用 melvor-status。
 ---
 
 # 定时Agent汇报与异常自修复
 
-**定时Agent汇报**由 DSH 原生定时任务每 30 分钟触发，检查 [脚本值守](../melvor-scheduler/SKILL.md) 上报的状态并保存汇报。正常时只读；唯一允许的真实操作是用户已明确授权时恢复被异常停止的脚本值守：`scheduler.running=false`、目标存在、游戏在线，且当前空闲或明确正在训练该目标时运行 `node scripts/scheduler.js start`（会立即执行一轮 tick），其余时间不驱动脚本值守、不点击游戏。**用户主动停止的保护**：若用户已明确要求停止值守，或 `.runtime/scheduler.json` 的 `status` 为 `stopped`（正常停止），不得运行 `start` 自动恢复；保持停止并在汇报中说明“用户主动停止，未自动恢复”。其他异常按需使用 `melvor-troubleshoot` skill 只读排障；确认为系统设计问题时直接在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）。命令都在仓库根执行。
+**定时Agent汇报**由 DSH 原生定时任务按当前分时调度触发（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休，详见 `references/dsh-scheduled-task.md`），检查 [脚本值守](../melvor-scheduler/SKILL.md) 上报的状态并保存汇报。正常时只读；唯一允许的真实操作是用户已明确授权时恢复被异常停止的脚本值守：`scheduler.running=false`、目标存在、游戏在线，且当前空闲或明确正在训练该目标时运行 `node scripts/scheduler.js start`（会立即执行一轮 tick），其余时间不驱动脚本值守、不点击游戏。**用户主动停止的保护**：若用户已明确要求停止值守，或 `.runtime/scheduler.json` 的 `status` 为 `stopped`（正常停止），不得运行 `start` 自动恢复；保持停止并在汇报中说明“用户主动停止，未自动恢复”。其他异常按需使用 `melvor-troubleshoot` skill 只读排障；确认为系统设计问题时直接在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）。命令都在仓库根执行。
 
 1. 运行 `node scripts/hourly_report.js context`，读取上次汇报时间、自上次汇报以来的等级/经验/补给/历史变化、当前状态与 `problems`。若出现 `status_stale`、`idle`、`game_offline`、`blocked`、`failure`、`no_goal` 等异常，或需要最新动作，再运行 `node scripts/runner.js status` 核实。汇报与排障阶段只读。
 2. **值守恢复（用户已授权给定时汇报流程的唯一真实操作）**：查看 `node scripts/runner.js status`、`context` 与 `.runtime/scheduler.json` 的 `status`。**先判断是否主动停止**：若用户已明确要求停止值守（例如对话中说“停止值守”），或 `.runtime/scheduler.json` 的 `status` 为 `stopped`，则视为主动停止，禁止运行 `start`，保持停止并在汇报中写明“用户主动停止，未自动恢复”。仅当值守属于非预期停止（例如 `status` 仍为 `running` 但进程不存活/心跳过期）且用户没有要求保持停止时，才在 `scheduler.running=false`、目标存在、游戏在线（`game_alive=true`）、当前空闲或明确正在训练该目标的情况下运行 `node scripts/scheduler.js start`（会立即真实执行一轮 tick），再用 `node scripts/scheduler.js status` 或 `node scripts/runner.js status` 确认。若目标为空、游戏离线，或当前动作属于其他技能/校准任务，则不抢占，在汇报第 4 段写明未恢复原因。不要运行 `scheduler.js stop`，不运行真实的 `tick`/`play`。
@@ -25,7 +25,7 @@ node scripts/hourly_report.js save --summary "<汇报正文>"
 
 7. 保存后确认命令输出。最终回复只输出与已保存内容完全一致的五字段汇报正文（含“修复 Commit”段）；不要输出任何前言、过程说明、检查步骤、工具或命令输出、标题或结尾总结。不要省略保存步骤。
 
-**独立按需的“全局状态”模板**：如果用户明确说“看全局状态”“看全体技能等级”“看游戏完成度”或类似话语，这不是五字段定时汇报。运行 `node scripts/global_report.js render`，最终只输出它的正文（模板见 [report-template-global.md](../../../references/report-template-global.md)）；不要套用五字段、不要保存到 `.runtime/hourly_reports.jsonl`、也不要用于每 30 分钟的定时任务。普通“汇报 / 报告当前状态”和定时任务始终仍按上面的五字段流程执行。
+**独立按需的“全局状态”模板**：如果用户明确说“看全局状态”“看全体技能等级”“看游戏完成度”或类似话语，这不是五字段定时汇报。运行 `node scripts/global_report.js render`，最终只输出它的正文（模板见 [report-template-global.md](../../../references/report-template-global.md)）；不要套用五字段、不要保存到 `.runtime/hourly_reports.jsonl`、也不要用于定时任务。普通“汇报 / 报告当前状态”和定时任务始终仍按上面的五字段流程执行。
 
 记录位置为 `.runtime/hourly_reports.jsonl`（随 `.runtime/` 被 gitignore）。流程说明见 [references/hourly-report.md](../../../references/hourly-report.md)。实际 DSH 任务的提示词与摘要流程副本见 [references/dsh-scheduled-task.md](../../../references/dsh-scheduled-task.md)。
 

@@ -1,6 +1,6 @@
-# 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）
+# 定时Agent汇报与异常自修复（DSH 原生分时调度）
 
-Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行。**定时Agent汇报**由 DSH 原生任务每 30 分钟触发：检查并保存汇报（固定五字段，含必选“修复 Commit”段；没有修复提交时该段填“无”），默认只读；**按用户明确授权的值守恢复**是唯一允许的真实操作：仅在非用户主动停止（`.runtime/scheduler.json` 的 `status` 不是 `stopped` 且用户未要求停止）且 `scheduler.running=false`、目标存在、游戏在线、当前空闲或明确正在训练该目标时，运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick）；若用户主动停止（`status=stopped` 或用户明确说停止值守），保持停止、不自动恢复并在汇报中说明；若当前是其他技能/校准任务、未设目标或游戏离线，则不抢占并写明原因。发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在主工作区修复并本地提交到 `main`（不推送远端、不创建 MR）。脚本与记录文件名沿用 `hourly_report` 前缀。
+Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行。**定时Agent汇报**由 DSH 原生任务按当前分时调度触发（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休，详见 [dsh-scheduled-task.md](dsh-scheduled-task.md)）：检查并保存汇报（固定五字段，含必选“修复 Commit”段；没有修复提交时该段填“无”），默认只读；**按用户明确授权的值守恢复**是唯一允许的真实操作：仅在非用户主动停止（`.runtime/scheduler.json` 的 `status` 不是 `stopped` 且用户未要求停止）且 `scheduler.running=false`、目标存在、游戏在线、当前空闲或明确正在训练该目标时，运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick）；若用户主动停止（`status=stopped` 或用户明确说停止值守），保持停止、不自动恢复并在汇报中说明；若当前是其他技能/校准任务、未设目标或游戏离线，则不抢占并写明原因。发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在主工作区修复并本地提交到 `main`（不推送远端、不创建 MR）。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
@@ -15,7 +15,7 @@ Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使�
 
 ## 按需的“全局状态”汇报（不属于定时流程）
 
-- 与上面的定时五字段汇报完全独立，**仅当用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时使用**；普通“汇报 / 报告当前状态”和每 30 分钟定时任务仍只用上面的五字段模板。
+- 与上面的定时五字段汇报完全独立，**仅当用户明确说“看全局状态 / 全体技能等级 / 游戏完成度”或类似话语时使用**；普通“汇报 / 报告当前状态”和定时任务仍只用上面的五字段模板。
 - 运行 `node scripts/global_report.js render`（机器读取用 `node scripts/global_report.js context`），按 [report-template-global.md](report-template-global.md) 只输出全体 25 项技能等级与官方六项完成度。不套用五字段、不写入 `.runtime/hourly_reports.jsonl`，也不改变定时任务的汇报节奏。
 - 完成度数据来自存档和 `scripts/game_data/completion.json`；该元数据由已安装游戏的 `MelvorBase.json` 生成，游戏更新后运行 `node scripts/sync_completion_data.js --game "<Melvor Idle 2 安装目录>"` 重新生成。精通公会无法从存档解析的条件会在正文中如实注明。
 
@@ -57,7 +57,7 @@ node scripts/hourly_report.js save --summary $report
 ## 定时Agent汇报（DSH 原生）
 
 - 目标会话：专用 `new_once` 会话。
-- 周期：每 30 分钟（`FREQ=MINUTELY;INTERVAL=30`，在每小时 :00 与 :30 触发）。
+- 周期与调度偏好：由 DSH 原生多条任务实现；只按星期区分工作日（周一至周五）与非工作日（周六、周日），不处理中国法定节假日与调休。Asia/Shanghai 工作日 `09:00–12:00`、`14:00–18:00` 高峰每 2 小时一次（`09:00`、`11:00`、`14:00`、`16:00`）；其余时间（含周末全天）每 30 分钟一次。当前为 3 条活动任务（空闲时段基准、周末白天、工作日高峰）；详见 [dsh-scheduled-task.md](dsh-scheduled-task.md)。
 - 每次提示 agent：读取 `context` 与 `references/report-template.md`，按五个字段写中文汇报；历史动作取上次汇报至今，空闲、阻塞、异常写入“当前动作”与“下一个报告周期预期动作”，不另加字段；“修复 Commit”段始终保留，本轮自动修复并本地提交到 `main` 时写明详情，否则填“无”；每次运行 `node scripts/runner.js status` 检查值守，按上一节授权条件在满足时运行 `node scripts/scheduler.js start` 恢复，否则在汇报中说明未恢复原因；发现其他异常时按上一节流程只读排障、必要时修复并在本地 `main` 提交修复 Commit（不推送、不创建 MR）；通过 `node scripts/hourly_report.js save --summary ...` 保存，即使正常也要保存并更新汇报时间；最终回复只输出这份五字段正文，不带任何过程文本、前言或结尾。
 - 与 DSH 实际调度保持一致的提示词副本见 [dsh-scheduled-task.md](dsh-scheduled-task.md)；修改提示词或摘要流程时需同步更新该副本。
 - 该巡检默认不操作游戏：不直接运行 `runner.js tick`/`play`、不点击窗口、不改游戏内目标或直接编辑运行态文件；唯一例外是按授权条件运行 `node scripts/scheduler.js start` 恢复值守，它会立即运行一轮 tick。恢复值守本身不计作修复 Commit。异常时只写汇报记录、与修复相关的文件并做本地 Commit。
