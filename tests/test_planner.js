@@ -34,7 +34,7 @@ const PBS = UI.playbooks;
 const GOOD_BANK = {
   CopperArrows: 0, HeadlessArrows: 1271, Feathers: 1090, ArrowShaft: 425,
   NormalLog: 1196, CopperArrowtips: 726, CopperBar: 4449, CopperOre: 9126,
-  NormalBow: 26, OakBow: 34, Perch: 860, RawPerch: 421, Bowstring: 132,
+  NormalBow: 26, OakBow: 34, Perch: 860, RawPerch: 1000, Bowstring: 132,
 };
 
 function baseState({ bank = null, active = null, quiver = 300, ammoItem = 'CopperArrows' } = {}) {
@@ -604,7 +604,7 @@ function test_busy_supply_actions() {
     [{ entity: 'Fletching', action: 'Copper Arrows', quiver: 150 }, { CopperArrows: 0 }, 'busy_ok', null],
     [{ entity: 'Fletching', action: 'Arrow Shaft' }, { ArrowShaft: 50 }, 'busy_ok', null],
     [{ entity: 'Fletching', action: 'Headless Arrow' }, { HeadlessArrows: 50 }, 'busy_ok', null],
-    [{ entity: 'Combat', action: 'Giant Chicken', quiver: 300 }, { Feathers: 100 }, 'busy_ok', null],
+    [{ entity: 'Combat', action: 'Giant Chicken', quiver: 300 }, { Feathers: 10 }, 'busy_ok', null],
     [{ entity: 'Combat', action: 'Giant Chicken', quiver: 300 }, { Feathers: 500 }, 'idle_action', 'flee_combat'],
     [{ entity: 'Combat', action: 'Hobgolbin' }, {}, 'busy_ok', null],
   ];
@@ -2144,6 +2144,56 @@ function test_self_repair_archives_one_time_legacy_equip_failure() {
   }
 }
 
+function test_dynamic_supply_water_levels() {
+  assert.equal(PLANS.supply_policy && PLANS.supply_policy.target_minutes, 60);
+  const st = baseState({
+    bank: {
+      ...GOOD_BANK, IronOre: 600, Coal: 900, SteelBar: 50, SteelArrowtips: 80,
+    },
+    quiver: 300, ammoItem: 'CopperArrows',
+  });
+  st.skills.Fletching = { level: 25, xp: 0 };
+  st.skills.Smithing = { level: 36, xp: 0 };
+  st.skills.Mining = { level: 60, xp: 0 };
+  st.skills.Ranged = { level: 36, xp: 25000 };
+  const ui = structuredClone(UI);
+  ui.combatRecommendations = { Ranged: { best: { food_per_hour: 467 } } };
+  ui.consumableChoice = {
+    target: 'Ranged', required_ammo_type: 'Arrows', ammo_min: 200,
+    candidates: [
+      { item: 'SteelArrows', name: 'Steel Arrows', xp_per_hour: 22655,
+        ammo_per_hour: 1129.2037522188007, inventory: 0, owned: false,
+        craftable_candidate: true },
+      { item: 'CopperArrows', name: 'Copper Arrows', xp_per_hour: 20511,
+        ammo_per_hour: 1135.9, inventory: 300, owned: true },
+    ],
+    preferred: null, selected: null,
+  };
+  const goals = {
+    target: 'Ranged', target_level: 50, start_level: 36, start_xp: 25000,
+    interrupt_unrelated: true,
+    fallback: { type: 'playbook', playbook: 'fishing', item: 'PebbleBank' },
+  };
+  const d = planner.decide(st, goals, PLANS, ui);
+  const byId = Object.fromEntries(d.supplies.map(s => [s.id, s]));
+  // 1129.2 arrows/h × 1h = 1130 arrows; Fletching yield 5 -> 226 batches
+  // -> 904 tips/headless; tips yield 10 -> 91 bars; bars yield 1 -> 91 ore+coal;
+  // headless yield 11 -> 83 batches -> 830 shafts + 83 feathers;
+  // shafts yield 21 -> 40 logs.
+  assert.equal(byId.arrows.need, 1130, JSON.stringify(byId.arrows));
+  assert.equal(byId.steel_arrowtips.need, 904);
+  assert.equal(byId.headless_arrows.need, 904);
+  assert.equal(byId.steel_bar.need, 91);
+  assert.equal(byId.iron_ore.need, 91);
+  assert.equal(byId.coal.need, 91);
+  assert.equal(byId.arrow_shaft.need, 830);
+  assert.equal(byId.feathers.need, 83);
+  assert.equal(byId.normal_log.need, 40);
+  // Food: 467/h × 1h = 467 cooked; 1 raw -> 1 cooked means 467 raw.
+  assert.equal(byId.food.need, 467, JSON.stringify(byId.food));
+  assert.equal(byId.food.raw_min, 467);
+}
+
 function test_auto_ammo_supply_selection() {
   const ammoPolicy = require(path.join(ROOT, 'scripts', 'ammo_policy'));
   const recipes = recipeData.loadRecipes();
@@ -3577,6 +3627,7 @@ const TESTS = {
   test_consumable_greedy_planner_and_icon_equip_playbook,
   test_consumable_greedy_uses_official_simulation,
   test_auto_ammo_supply_selection,
+  test_dynamic_supply_water_levels,
   test_equip_ammo_uses_official_icon_selection,
   test_fallback_skill_chain,
   test_food_uses_skill_specific_slot,

@@ -15,6 +15,7 @@ const skillPlaybooks = require('./skill_playbook_driver');
 const weaponTypes = require('./weapon_types');
 const survivalPolicy = require('./survival_policy');
 const thievingPolicy = require('./thieving_policy');
+const supplyPolicy = require('./supply_policy');
 
 const HERE = __dirname;
 const SKILL_DIR = path.dirname(HERE);
@@ -1171,6 +1172,8 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     !(r.items || []).some(item => declaredItems.has(item)));
   const expandedSupplies = recipeData.expandSupplyRules(
     [...declaredSupplies, ...derivedTrainingInputs], recipes, uiMap);
+  const supplyCtx = supplyPolicy.consumptionContext(state, uiMap, plans, target, ammoSupply);
+  supplyPolicy.applyItemRules(expandedSupplies, uiMap, recipes, supplyCtx);
   for (const r of expandedSupplies) {
     const rule = {
       target, id: r.id, label: r.label ?? r.id,
@@ -1190,6 +1193,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     };
     if (rule.kind === 'food') {
       Object.assign(rule, evalFoodRule(state, r, cookingRecipes, target, uiMap, recipes));
+      supplyPolicy.applyFoodRule(rule, uiMap, recipes, supplyCtx);
       if (rule.computed_action_match && rule.computed_action_match.length) {
         rule.action_match = [...rule.computed_action_match];
       }
@@ -1198,8 +1202,14 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
     } else {
       const have = stockOf(state, rule.items, r.include_equipment ?? false);
       rule.have = have;
-      rule.need = Math.trunc(Number(r.min || 0));
+      const configuredMin = Math.trunc(Number(r.min || 0));
+      const effective = Number.isFinite(Number(r.effectiveNeed))
+        ? Math.trunc(Number(r.effectiveNeed)) : 0;
+      rule.need = (r.auto && effective > 0)
+        ? Math.max(1, effective)
+        : Math.max(configuredMin, effective);
       rule.ok = have >= rule.need;
+      if (r.dynamic_basis) rule.dynamic_basis = r.dynamic_basis;
     }
     rules.push(rule);
   }
@@ -1236,6 +1246,7 @@ function decide(state, goals, plans, uiMap = null, preferredMonster = null, reci
       if (r.ui_uncalibrated) item.ui_uncalibrated = true;
     }
     if (r.derived) item.derived = true;
+    if (r.dynamic_basis) item.dynamic_basis = r.dynamic_basis;
     res.supplies.push(item);
   }
 

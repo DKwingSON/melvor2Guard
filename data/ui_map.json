@@ -258,7 +258,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "OakTree": {
           "label": "橡树（OakLog）",
@@ -283,7 +284,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "MapleTree": {
           "label": "枫树（MapleLog）",
@@ -308,7 +310,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {
@@ -363,7 +366,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "IronOre": {
           "label": "铁矿石（IronOre）",
@@ -388,7 +392,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "Coal": {
           "label": "煤炭（Coal）",
@@ -413,7 +418,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "Topaz": {
           "label": "黄宝石矿脉（Topaz）",
@@ -438,7 +444,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         },
         "RuneEssence": {
           "label": "符文精华矿脉（RuneEssence）",
@@ -463,7 +470,8 @@
               ],
               "wait": 0.4
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {
@@ -550,7 +558,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         },
         "WindsweptShores": {
           "label": "风啸海岸（RawMackerel）",
@@ -607,7 +616,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         },
         "PebbleBank": {
           "label": "卵石滩（RawTrout）",
@@ -664,7 +674,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         },
         "MoonlitStream": {
           "label": "月光溪流（RawMoonlightMinnow）",
@@ -721,7 +732,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {
@@ -810,7 +822,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         },
         "Mackerel": {
           "label": "鲭鱼（Mackerel）",
@@ -869,7 +882,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         },
         "Beef": {
           "label": "牛肉（Beef）",
@@ -928,7 +942,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         },
         "MoonlightMinnow": {
           "label": "月光鲦鱼（MoonlightMinnow）",
@@ -987,7 +1002,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {
@@ -1076,7 +1092,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         },
         "CopperArrowtips": {
           "label": "铜制箭头（CopperArrowtips）",
@@ -1145,7 +1162,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 10
         },
         "SteelBar": {
           "label": "钢锭（SteelBar）",
@@ -1204,7 +1222,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         },
         "SteelArrowtips": {
           "label": "钢制箭头（SteelArrowtips）",
@@ -1263,7 +1282,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 10
         }
       },
       "stop": {
@@ -1334,7 +1354,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 21
         },
         "HeadlessArrows": {
           "label": "无头箭（HeadlessArrows）",
@@ -1375,7 +1396,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 11
         },
         "CopperArrows": {
           "label": "铜制箭矢（CopperArrows）",
@@ -1416,7 +1438,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 5
         },
         "SteelArrows": {
           "label": "钢制箭矢（SteelArrows）",
@@ -1457,7 +1480,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 5
         },
         "NormalBow": {
           "label": "普通弓（NormalBow）",
@@ -1498,7 +1522,8 @@
               ],
               "wait": 0.3
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {
@@ -3139,7 +3164,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         },
         "WaterRune": {
           "label": "流水符文（WaterRune）",
@@ -3180,7 +3206,8 @@
               ],
               "wait": 0.5
             }
-          ]
+          ],
+          "yield": 1
         }
       },
       "stop": {

@@ -1,5 +1,8 @@
 {
   "_comment": "Per-skill plans. supplies are evaluated top-down; the first unsatisfied rule drives the next action. Production inputs are NOT stored here: planner.ensure derives them at runtime from the official synced recipes (scripts/game_data/recipes.json, costItems/provides of the crafting calculators), e.g. CopperArrows <- CopperArrowtips + HeadlessArrows, HeadlessArrows <- ArrowShaft + Feathers, ArrowShaft <- NormalLog, CopperArrowtips <- CopperBar <- CopperOre. Feathers/NormalLog/CopperOre are leaves (combat drop / woodcutting / mining). The food raw item is derived from the official cooking recipe. train is the end goal. Edit/extend together with data/ui_map.json playbooks. Item IDs are save bank IDs (MelvorBase: stripped).",
+  "supply_policy": {
+    "target_minutes": 60
+  },
   "skills": {
     "Ranged": {
       "label": "远程",

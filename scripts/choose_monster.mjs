@@ -217,6 +217,11 @@ export function evaluateMonsters(inp) {
         food_hours: foodPerHour > 0 ? +(foodStock / foodPerHour).toFixed(2) : null,
         ammo_per_hour: ammoPerHour,
         ammo_hours: ammoPerHour > 0 ? +(ammoStock / ammoPerHour).toFixed(2) : null,
+        runes_per_hour: (r.consumables && Array.isArray(r.consumables.runes)
+          ? r.consumables.runes : []).map(x => ({
+          item: x.id || x.item || null,
+          per_hour: Number(x.perHour) || 0,
+        })).filter(x => x.item),
         can_idle: r.canIdle,
         idle_verdict: r.idleVerdict,
         estimates: r.estimates?.length ? r.estimates.map(e => e.name || e) : [],
