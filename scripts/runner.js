@@ -1231,6 +1231,8 @@ function cmdStatus(args) {
     const uiMap = planner.loadUiMap();
     const dec = decisionNow(st, goals, plans, uiMap);
     const goal = dec.goal || {};
+    const skills = {};
+    for (const [k, v] of Object.entries(st.skills || {})) skills[k] = (v || {}).level;
     const out = {
       updated: now(), goals, target: dec.target ?? null,
       target_level: goal.target_level ?? null,
@@ -1240,6 +1242,7 @@ function cmdStatus(args) {
       active: st.active, supplies: dec.supplies,
       ammo: dec.ammo ?? null,
       action: dec.action ?? null, blocked: dec.blocked ?? null,
+      skills,
       status_file: readJson(R.STATUS, {}) || {}, fail: readJson(R.FAIL),
       auto_repair: selfRepair.loadState(),
       scheduler: require('./scheduler').getStatus(),

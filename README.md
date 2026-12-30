@@ -4,7 +4,7 @@ Windows 下的 Melvor Idle 2 guard 工作区：只读解析本地存档，按官
 
 ## 快速开始
 
-- 仅支持 Windows；需要 Node.js LTS（≥20）。在仓库根执行 `npm ci` 安装依赖（`koffi`、`sharp`，见 `package.json` / `package-lock.json`）。无构建步骤。
+- 仅支持 Windows；需要 Node.js ≥26.4.0。在仓库根执行 `npm ci` 安装依赖（`koffi`、`sharp`、`@opentui/core`，见 `package.json` / `package-lock.json`）。无构建步骤。
 - `sync_game_data.js` 使用 `curl`，失败时回退 Node `fetch`；所有脚本直接使用 PATH 上的 `node`。
 - 开发回归命令（仓库根执行）：
 
@@ -14,6 +14,8 @@ npm ci
 node tests/test_planner.js            # 离线决策回归
 node tests/test_advisor.mjs           # 效率顾问回归
 ```
+
+只读 TUI 值守观察台独立于定时 Agent 汇报：在 Windows Terminal 中执行 `node scripts/tui.js`（或 `npm run tui`；PowerShell 若禁止 `npm.ps1`，用 `npm.cmd run tui`）。它只读展示值守/tick 状态、实时存档进度与上次 tick 快照、完整目标链、补给和历史错误，不启停值守、不改目标、不触发 tick。详见 [references/tui.md](references/tui.md)。
 
 ### Agent 接口（CLI）
 
@@ -39,15 +41,16 @@ node tests/test_advisor.mjs           # 效率顾问回归
 |---|---|
 | `scripts/` | CLI 脚本、决策、补给推导、官方图标缓存/匹配、窗口操作与定时Agent汇报脚本；`scripts/game_data/` 为官网同步产物，不手改 |
 | `scripts/scheduler.js` | 脚本值守进程（Node.js 原生）：每分钟驱动 tick，维护 PID/心跳/上次结果 |
+| `scripts/tui.js`、`scripts/tui_*.mjs` | 只读 TUI 观察台入口、数据刷新、格式化和 OpenTUI 界面 |
 | `data/` | `plans.json`（方案与阈值）、`ui_map.json`（playbook 步骤）、`skills.json`（技能元数据） |
-| `references/` | 完整手册、定时Agent汇报模板、方案编写、UI 校准、存档机制与汇报流程说明 |
-| `tests/` | 离线决策回归与效率顾问回归测试 |
+| `references/` | 完整手册、TUI 说明、定时Agent汇报模板、方案编写、UI 校准、存档机制与汇报流程说明 |
+| `tests/` | 离线决策回归、效率顾问回归与 TUI 数据/界面回归测试 |
 | `.agents/skills/` | 仓库操作 skill（9 个 `melvor-*`）与外部 skill；`skills-lock.json` 记录外部锁定来源 |
 | `.runtime/` | 运行时生成的状态、日志、截图、临时目标与定时Agent汇报记录（gitignore，不手改） |
 | `references/report-template.md` | 定时Agent汇报模板：固定五字段（含必选“修复 Commit”段，没有修复提交时填“无”），被汇报流程、脚本与文档直接引用 |
 | `references/dsh-scheduled-task.md` | 定时Agent汇报与异常自修复（DSH 原生每 30 分钟）的提示词与流程 |
 | `.runtime/hourly_reports.jsonl` | 定时Agent汇报记录（运行时生成，随 `.runtime/` 被 gitignore；由 `hourly_report.js save` 追加） |
-| `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`，`node_modules/` 不入库） |
+| `LICENSE`、`package.json`、`package-lock.json`、`.gitignore`、`.gitattributes` | 许可证、依赖与仓库配置（`npm ci` 安装 `koffi`、`sharp`、`@opentui/core`，`node_modules/` 不入库） |
 
 本地工具目录 `.worktrees/` 与 `.acl-recovery/` 已加入 `.gitignore`：前者是临时 Git worktree，后者是文件权限修复的可回滚备份，确认无需回滚后再删除。
 

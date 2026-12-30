@@ -13,12 +13,15 @@
     "scheduler:stop": "node scripts/scheduler.js stop",
     "scheduler:status": "node scripts/scheduler.js status",
     "recommend": "node scripts/recommend_monster.js Ranged -v",
-    "advise": "node scripts/advisor.mjs"
+    "advise": "node scripts/advisor.mjs",
+    "tui": "node scripts/tui.js",
+    "test:tui": "node tests/test_tui.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=26.4.0"
   },
   "dependencies": {
+    "@opentui/core": "0.9.19",
     "koffi": "^2.15.1",
     "sharp": "^0.35.6"
   }

@@ -7,7 +7,7 @@
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
-- 仅支持 Windows。运行时为 Node.js LTS（≥20）；依赖 `koffi`、`sharp` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
+- 仅支持 Windows。运行时为 Node.js ≥26.4.0；依赖 `koffi`、`sharp`、`@opentui/core` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
 - 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由 `node scripts/scheduler.js start` 启动的脚本值守进程提供，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**每 30 分钟检查并保存汇报，除在非用户主动停止且按授权条件恢复异常停止的值守（`node scripts/scheduler.js start`）外不执行真实游戏操作；用户明确要求停止值守或 `.runtime/scheduler.json` 的 `status` 为 `stopped` 时不得自动恢复；异常时按 `melvor-troubleshoot` skill 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
 
 ## 硬约束
@@ -44,6 +44,7 @@
 | 启动 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `status` / `stop` |
 | 切换整套配装（射手 / 战士 / 法师） | `node scripts/runner.js loadout <配装名> [--dry-run]` |
 | 查看进度/当前动作（机器可读加 `--json`） | `node scripts/runner.js status` |
+| 只读 TUI 值守观察台（不依赖定时汇报） | `node scripts/tui.js` 或 `npm run tui`（Windows Terminal，Node ≥26.4.0；详见 `references/tui.md`） |
 | 单个 playbook 预演 | `node scripts/runner.js play <name> --dry-run` |
 | 单次真实执行（用户明确要求） | `node scripts/runner.js tick` / `node scripts/runner.js play <name>` |
 | 同步官网游戏数据（`--force` 强制） | `node scripts/sync_game_data.js` |
@@ -73,6 +74,7 @@ node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then suppl
 | 文件 | 职责 |
 |---|---|
 | `scripts/scheduler.js` | 脚本值守进程（Node.js 原生每分钟定时，PID/心跳/子进程管理） |
+| `scripts/tui.js`、`scripts/tui_*.mjs` | 只读 TUI 值守观察台：`runner.js status --json` 实时快照 + `.runtime/status.json` 上次 tick 并排显示，六区摘要、全屏详情、键盘/鼠标与定时刷新；不启停值守、不改目标、不触发 tick |
 | `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
 | `scripts/ui_ocr.js`、`scripts/ui_ocr.ps1` | Windows 自带中文 OCR：动态识别下拉菜单、战斗类别页签、区域/怪物卡片标签（支持去前导装饰的前缀匹配与包含匹配） |
 | `scripts/hourly_report.js` | 定时汇报上下文（`context`）与汇报保存（`save`），只读/只追加 `.runtime/hourly_reports.jsonl` |
@@ -93,7 +95,7 @@ node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then suppl
 | `scripts/sync_game_data.js` | 同步官网游戏数据/配方/技能计算器动作表（`skill_actions.json`）及盗窃目标/工具带加成（`thieving.json`）；`scripts/game_data/` 为生成文件，不手改 |
 | `scripts/advisor.mjs` | 只读计算某技能当前最优动作/怪物与唯一的下一个进阶阈值（战斗走官方模拟器，其余走官网技能动作表） |
 | `data/plans.json`、`data/ui_map.json`、`data/skills.json` | 方案/阈值、playbook 步骤、技能元数据 |
-| `tests/test_planner.js`、`tests/test_advisor.mjs` | 离线决策回归、效率顾问回归 |
+| `tests/test_planner.js`、`tests/test_advisor.mjs`、`tests/test_tui.mjs` | 离线决策回归、效率顾问回归、TUI 数据/无头界面回归 |
 | `references/` | 完整手册、定时Agent汇报模板、配置说明、坐标校准与存档/机制笔记 |
 
 ## 修改指引
