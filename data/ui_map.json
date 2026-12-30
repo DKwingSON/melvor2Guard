@@ -476,6 +476,63 @@
             }
           ]
         },
+        "PebbleBank": {
+          "label": "卵石滩（RawTrout）",
+          "item": "RawTrout",
+          "match": [
+            "Pebble Bank"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                568
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                697,
+                150
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1090,
+                105
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1510,
+                357
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1383,
+                475
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1513,
+                728
+              ],
+              "wait": 0.5
+            }
+          ]
+        },
         "MoonlitStream": {
           "label": "月光溪流（RawMoonlightMinnow）",
           "item": "RawMoonlightMinnow",
