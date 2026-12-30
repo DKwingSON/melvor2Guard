@@ -54,11 +54,11 @@ node scripts/runner.js set-goals --produce <item>:<count> [--then <fallback> ...
 
 - 先只读预演：`node scripts/runner.js tick --dry-run`。
 - 向用户汇报：目标阶段、当前判定、计数/等级进度、补给水位。完整判定见 [references/manual.md](../../../references/manual.md)。
-- 本 skill 只写目标，不启动或停止脚本值守。用户还要求常驻自动执行时，按 `melvor-scheduler` skill 启动并确认状态；只要求单轮真实执行时用 `melvor-run`。
+- 本 skill 只写目标，不启动或停止脚本值守。用户还要求自动执行时，按 `melvor-scheduler` skill 打开 TUI（关闭 TUI 即停止后续 tick）并确认状态；只要求单轮真实执行时用 `melvor-run`。
 
 ## 5. 清空目标（用户明确要求时）
 
 - `node scripts/runner.js clear-goals`：删除 `.runtime/goals.json`、`status.json`、`fail.json` 并刷新摘要（脚本值守若仍在运行会空跑，只写“未设置目标”摘要）。
-- 清空目标不会停止脚本值守；要彻底停止自动运行，用 `melvor-scheduler` 的 `stop`。
+- 清空目标不会停止脚本值守；要彻底停止自动运行，请在 TUI 内按 `q` 退出（关闭 TUI 即停止后续 tick）。
 
 边界：目标生命周期（设置/修改/清空）属于本 skill；脚本值守启停与状态属于 `melvor-scheduler`；方案/playbook 不存在时用 `melvor-playbook`；目标效率建议用 `melvor-advisor`；真实执行用 `melvor-run`。

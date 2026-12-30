@@ -1,14 +1,14 @@
 # AGENTS.md
 
-本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒驱动一次。另有 DSH 原生的 **定时Agent汇报**，按当前分时调度检查并保存汇报（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休）；按用户明确授权，在值守被异常停止且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick），其余时间只读。发现其他异常时按 `melvor-troubleshoot` skill 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
+本仓库是 Melvor Idle 2（Windows）的脚本值守工作区。**脚本值守**（内部代码仍称 guard 模式）是一套目标驱动的游戏自动操作流程：只读解析本地存档，按官网游戏数据决定下一个动作，通过 `PostMessage` 操作游戏窗口，缺料时沿官网配方自动补齐；同时支持按自然语言查询进度，以及设置或修改目标。**没有 Windows 计划任务**；脚本值守由交互式 TUI（`scripts/tui.js`）进程内的 `scripts/scheduler.js` 定时器每 60 秒驱动一次，**必须保持 TUI 打开**，关闭 TUI 即停止后续 tick；独立后台/前台调度（`scheduler.js start/run`）已禁用。另有 DSH 原生的 **定时Agent汇报**，按当前分时调度检查并保存汇报（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休）；定时汇报只做只读巡检，不得启动 TUI、恢复值守或触发 tick。发现异常时按 `melvor-troubleshoot` skill 的排障流程检查，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。完整使用手册见 [references/manual.md](references/manual.md)；数据结构、坐标校准与机制笔记见 [references/](references/)。
 
-**Agent 操作入口**：所有 Melvor 操作通过仓库根目录的 CLI 脚本完成（`node scripts/runner.js ...`、`node scripts/scheduler.js ...`、`node scripts/hourly_report.js ...`、`node scripts/global_report.js ...`、`node scripts/advisor.mjs ...`、`node scripts/sync_game_data.js`、`node scripts/sync_completion_data.js`、`node scripts/sync_thieving_loot.js`、`node scripts/sync_survival_data.js`）。按对应 skill 的流程执行，不要手改 `.runtime/` 或写游戏存档。
+**Agent 操作入口**：所有 Melvor 操作通过仓库根目录的 CLI 脚本完成（`node scripts/runner.js ...`、`node scripts/tui.js`、`node scripts/scheduler.js status`、`node scripts/hourly_report.js ...`、`node scripts/global_report.js ...`、`node scripts/advisor.mjs ...`、`node scripts/sync_game_data.js`、`node scripts/sync_completion_data.js`、`node scripts/sync_thieving_loot.js`、`node scripts/sync_survival_data.js`）。按对应 skill 的流程执行，不要手改 `.runtime/` 或写游戏存档。
 
 ## 速览
 
 - 仓库根目录即工作区（`main` 分支，远端 `origin`）；所有路径相对仓库根或运行时自定位。
 - 仅支持 Windows。运行时为 Node.js ≥26.4.0；依赖 `koffi`、`sharp`、`@opentui/core` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`（安装 `node_modules/`，不入库）。`recommend_monster.js` 用当前 Node 运行 `choose_monster.mjs`；`sync_game_data.js` 和官方图标下载用 `curl`；图标下载失败时复用上次有效缓存。无构建步骤。
-- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻运行由 `node scripts/scheduler.js start` 启动的脚本值守进程提供，Node.js `setTimeout` 每 60 秒串行启动一次 `runner.js tick --quiet`，每个 tick 最多 3 个动作。**定时Agent汇报**按当前分时调度检查并保存汇报（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休），除在非用户主动停止且按授权条件恢复异常停止的值守（`node scripts/scheduler.js start`）外不执行真实游戏操作；用户明确要求停止值守或 `.runtime/scheduler.json` 的 `status` 为 `stopped` 时不得自动恢复；异常时按 `melvor-troubleshoot` skill 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
+- 脚本值守主循环：`core.readState()` → `planner.decide()`（`data/plans.json`、`data/ui_map.json`）→ `winio.runSteps()` → 等下一次自动存档校验结果 → 写 `.runtime/`；常驻节拍由 `node scripts/tui.js` 的 TUI 进程提供，打开即立即执行首轮 `runner.js tick --quiet`，之后用 Node.js `setTimeout` 每 60 秒串行一次，每个 tick 最多 3 个动作，关闭 TUI 即停止后续 tick（退出时等待当前 tick 收尾）。**定时Agent汇报**按当前分时调度检查并保存汇报（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休），**只读巡检，不执行真实游戏操作，也不得恢复或启动值守**；异常时按 `melvor-troubleshoot` skill 排障、直接在本地 `main` 工作区修复并提交 Commit（不推送远端、不创建 MR）。
 
 ## 硬约束
 
@@ -28,7 +28,7 @@
 - **食物动态选食**：食物规则只声明 `selection:"auto"` 与阈值，禁止写死 `recipes`、`action_match` 或 `raw`。`scripts/food_policy.js` 从官网 `food.healing`/`bonuses`、当前 Cooking/Fishing 等级、已校准的烹饪/钓鱼动作和银行库存计算可稳定补给的候选，按疗效降序选优；只有没有可持续候选时才使用库存只够消耗的食物。规划结果区分 `food`（计算出的目标）与 `slot_food`（存档实际槽），并带 `healing`、`selection_reason`、`food_candidates`。钓鱼动作必须显式选择地点卡、子钓点再开始，不能依赖上次子钓点。**烹饪动作必须显式恢复类别与滚动位置**：烹饪页会记住上次类别和配方列表滚动位置；当前四个已校准动作都在「基础食物」类别，必须先点该类别 **(269,194)**、在配方列表 **(800,500)** 滚轮 `+20` 回顶，再点各自配方卡和「制作」。不得假设页面停在基础食物；否则页面停在「中级食物 / 草莓蛋糕」时会反复启动错误配方，导致补料死循环（2026-12-29 修复）。
 - **自动切换食物槽**：空闲或正在训练目标时，若 `slot_food !== food`，planner 输出 `food_select`（模板在 `ui_map.food_select`，按 combat/Agility/Thieving 页面分别校准），搜索官方中文食物名、选择后等待存档校验 `core.selectedFood()`。战斗与 Agility 槽位的人工切换已验证并落盘，Thieving 模板已定位面板但尚待人工切换复验；新增掉血技能时必须同时提供对应模板和回归。运行期间若正在烹饪/钓鱼的动作不符合当前动态目标，先停止错误补料再按 `cook_action_match`/`fish_action_match` 重做。
 - **战斗消耗品同样要有安全守卫**：Ranged 走 `ammo` 守卫；Magic 必须守当前法术的符文消耗（当前水系法术为 `WaterRune`，`min:500`、`combat_min:100`）。`RuneEssence` 由官网 WaterRune 配方自动展开，不需要手写中间规则，但必须保留已校准的 `runecrafting:WaterRune` 与 `mining:RuneEssence` 生产动作。普通 supply 规则同样支持 `combat_min`：低于安全线先停止当前训练，再走递归补料链，不能空耗消耗品。新增会消耗库存的战斗技能时必须补同类规则与测试。
-- **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录脚本值守的 PID、心跳、上次结果与下次运行时间。
+- **运行态不手改**：`.runtime/` 为运行时生成物（校准用 `.runtime/ui_map.json` 除外），已 gitignore；`.runtime/scheduler.json` 记录 TUI 托管值守的 PID、`host:"tui"`、`launcher`、心跳、上次结果与下次运行时间。
 - **坐标脆弱**：所有点击坐标基于 1920×1080 无边框窗口与 Melvor Idle 2 `v0.11.9-alpha.7`；分辨率/UI/版本变化需重新校准（见 `references/ui-playbook.md`）。**战斗姿态由官方数据动态计算，配置里不得写死候选顺序、优先级或固定坐标**：`choose_monster.mjs` 按目标技能、当前武器允许的姿态与官方数据选出 `out.stance` 并返回 `weapon_stances`；执行层只在 `ui_map.combat_stance` 校准区域按 `data/combat_ui_zh.json.stances` 把该姿态 ID 映射成界面标签做 `ocr_click`。武器只支持单一姿态时无需点击；多姿态但没有标签映射时直接失败。旧的 `train_stance_texts`/`train_stance_xy` 已删除；旧 `[448,755]` 在 Steel2HSword 下实际是「格挡」，不能恢复。**开战区域/怪物也不按官方数组下标点坐标**：游戏 UI 的区域卡片顺序、锁定卡高度和滚动位置都会变化；必须用 `ui_map.combat_selector` 校准的页签/列表 OCR 区域、先多次滚到顶，再按 `data/combat_ui_zh.json` 的本地化标签滚动查找并用 `ocr_scroll_click` 进入，OCR 找不到时关闭弹窗并报错，不能盲点。OCR 行可能带前导图标/标点（如「，刺痛之巢」），`prefix` 匹配会先剥离前导装饰再锚定开头，避免「树人」误命中「橡树人」。
 - **战斗模拟器护甲修正（不可删）**：当前同步的上游站点模块 build `27559172` 在伤害函数里把护甲减法条件写反（命中高于护甲时不减、低于护甲时才减），会让树人等高护甲怪的经验被高估数倍；`scripts/choose_monster.mjs` 在加载时仅在内存中把 `t>=i?t:t-i` / `o>=i?o:o-i` 改为 `t-i` / `o-i`，不改 `scripts/game_data/` 生成文件；若未来构建出现无法识别的同类 `>=i?` 表达式会直接报错，必须重新核对护甲模型后才能推荐。该修正同时影响 `recommend_monster`、`advisor` 和守卫的目标选择，不能为了“对齐上游”而移除。
 - **动作校验**：点击后 0.8 秒内写入的存档可能仍是旧状态，必须等下一次自动存档再判定，不能“首帧即失败”。
@@ -42,10 +42,11 @@
 | 顾问回归 | `node tests/test_advisor.mjs` |
 | 只读判定预演 | `node scripts/runner.js tick --dry-run` |
 | 自动修复预检（不点击游戏） | `node scripts/runner.js repair` |
-| 启动 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `status` / `stop` |
+| 打开 TUI 即启动值守；退出（q）即停止 | `node scripts/tui.js`（Windows Terminal，Node ≥26.4.0；立即执行首轮 tick） |
+| 查看脚本值守状态 | `node scripts/scheduler.js status`（独立 `start`/`run` 已禁用；`stop` 仅用于清理旧版独立进程） |
 | 切换整套配装（射手 / 战士 / 法师） | `node scripts/runner.js loadout <配装名> [--dry-run]` |
 | 查看进度/当前动作（机器可读加 `--json`） | `node scripts/runner.js status` |
-| 只读 TUI 值守观察台（不依赖定时汇报） | `node scripts/tui.js` 或 `npm run tui`（Windows Terminal，Node ≥26.4.0；详见 `references/tui.md`） |
+| TUI 值守观察台（托管值守的唯一入口） | `node scripts/tui.js` 或 `npm run tui`（详见 `references/tui.md`） |
 | 单个 playbook 预演 | `node scripts/runner.js play <name> --dry-run` |
 | 单次真实执行（用户明确要求） | `node scripts/runner.js tick` / `node scripts/runner.js play <name>` |
 | 同步官网游戏数据（`--force` 强制） | `node scripts/sync_game_data.js` |
@@ -68,14 +69,14 @@ node scripts/runner.js set-goals Ranged --to 60 --then kill:Golbin:100 --then pl
 node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then supply:Ranged:arrows
 ```
 
-副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；`scheduler.js start` 会启动常驻 Node.js 进程并立即执行第一轮 tick，之后每 60 秒自动执行。这些只在用户明确要求且目标确认后执行（定时Agent汇报的授权恢复按 `melvor-report` 条件执行）；只读排查用 `--dry-run`/`status`/`scheduler.js status`。所有调度都是 Node.js 进程内定时器，不使用也不创建 Windows 计划任务。
+副作用：`tick`/`play` 不带 `--dry-run` 会实际点击游戏；`set-goals` 覆盖目标并清失败计数；打开 TUI 会立即托管值守并执行第一轮 tick，之后每 60 秒自动执行，关闭 TUI 即停止后续 tick（退出时等待当前 tick 收尾）。这些只在用户明确要求且目标确认后执行；只读排查用 `--dry-run`/`status`/`scheduler.js status`。定时Agent汇报不再自动恢复值守。所有调度都是 TUI 进程内定时器，不使用也不创建 Windows 计划任务。
 
 ## 代码地图
 
 | 文件 | 职责 |
 |---|---|
-| `scripts/scheduler.js` | 脚本值守进程（Node.js 原生每分钟定时，PID/心跳/子进程管理） |
-| `scripts/tui.js`、`scripts/tui_*.mjs` | 只读 TUI 值守观察台：`runner.js status --json` 实时快照 + `.runtime/status.json` 上次 tick 并排显示，六区摘要、全屏详情、键盘/鼠标与定时刷新；不启停值守、不改目标、不触发 tick |
+| `scripts/scheduler.js` | 值守调度库与状态查询：Node.js 原生每分钟定时、PID/心跳/子进程管理、退出等待；独立 `start`/`run` 已禁用，`stop` 仅清理旧版独立进程 |
+| `scripts/tui.js`、`scripts/tui_*.mjs` | TUI 值守观察台与唯一调度宿主：打开即托管值守（立即首轮 tick，之后每 60 秒）、退出时停止调度并等待当前 tick；六区摘要/详情、键盘/鼠标与定时刷新；不改目标、不执行单轮 playbook、不点击游戏窗口 |
 | `scripts/runner.js` | CLI、单轮 tick 循环与校验、失败计数、状态/摘要 |
 | `scripts/ui_ocr.js`、`scripts/ui_ocr.ps1` | Windows 自带中文 OCR：动态识别下拉菜单、战斗类别页签、区域/怪物卡片标签（支持去前导装饰的前缀匹配与包含匹配） |
 | `scripts/hourly_report.js` | 定时汇报上下文（`context`）与汇报保存（`save`），只读/只追加 `.runtime/hourly_reports.jsonl` |
@@ -115,16 +116,16 @@ node scripts/runner.js set-goals --produce Fletching:ArrowShaft:500 --then suppl
 | Skill | 职责 |
 |---|---|
 | [melvor-status](.agents/skills/melvor-status/SKILL.md) | 只读查询当前状态与进度；明确“看全局状态”时输出独立的全体技能等级+游戏完成度模板（不保存汇报） |
-| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时Agent汇报、异常排障、本地 main 修复与 Commit；按授权条件恢复值守 |
+| [melvor-report](.agents/skills/melvor-report/SKILL.md) | 定时Agent汇报、异常排障、本地 main 修复与 Commit；只读巡检，不恢复值守 |
 | [melvor-goals](.agents/skills/melvor-goals/SKILL.md) | 设置/修改/清空脚本值守目标（不启停脚本值守） |
-| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 启停/查看脚本值守 |
+| [melvor-scheduler](.agents/skills/melvor-scheduler/SKILL.md) | 通过打开/退出 TUI 启停值守、查看状态（无独立后台调度） |
 | [melvor-run](.agents/skills/melvor-run/SKILL.md) | 用户明确要求时执行单轮真实 tick/playbook/截图 |
 | [melvor-troubleshoot](.agents/skills/melvor-troubleshoot/SKILL.md) | 预演与异常排障；确认系统设计问题后直接修复并本地 commit（不推送） |
 | [melvor-playbook](.agents/skills/melvor-playbook/SKILL.md) | 方案/playbook/配置/代码维护与离线回归 |
 | [melvor-game-data](.agents/skills/melvor-game-data/SKILL.md) | 官网游戏数据、配方与技能动作表同步 |
 | [melvor-advisor](.agents/skills/melvor-advisor/SKILL.md) | 给定目标计算当前最优动作/怪物与唯一的下一个进阶阈值 |
 
-分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、本地 `main` 修复与 Commit（按时段授权条件恢复值守）；troubleshoot 负责只读排障与预演，确认系统设计问题后直接修复并本地 commit（不推送）；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理脚本值守进程；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
+分工边界：status 只做实时状态问答；report 负责定时Agent汇报、排障、本地 `main` 修复与 Commit（只读巡检，不恢复值守）；troubleshoot 负责只读排障与预演，确认系统设计问题后直接修复并本地 commit（不推送）；goals 只管理目标生命周期（设置/修改/清空）；scheduler 只管理 TUI 值守的打开/退出与状态；run 只在用户明确要求时做单次真实执行；playbook 只维护方案/playbook/配置/代码并跑离线回归；game-data 只同步官网数据与动作表；advisor 只计算给定目标的效率与下一个进阶阈值。跨领域需求转交对应 skill，不在多个 skill 重复实现。
 
 ## 相关文档
 

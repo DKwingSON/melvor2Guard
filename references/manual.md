@@ -1,8 +1,8 @@
 # Melvor Idle 2 脚本值守（目标等级 + 保底任务）
 
-**脚本值守**目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；脚本值守由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动驱动**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `.runtime/summary.md`（最新覆盖）并追加一行到 `.runtime/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
+**脚本值守**目标由**一个主练技能 + 目标等级 + 保底任务链**组成；说两个主练技能就先问先练哪个。只有用户明确给出了目标等级和保底任务，才写目标。**Windows 计划任务已移除；脚本值守由 TUI（`scripts/tui.js`）进程内的 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动驱动；打开 TUI 即立即执行首轮 tick，关闭 TUI 即停止后续 tick，没有独立后台调度**，每次 tick 读存档看游戏在干嘛：空闲就补下一个缺口（缺箭→造箭，缺箭头→熔锭锻造，缺弓→做弓…），补齐后去练目标技能（Ranged 自动选怪开战）；正在练目标就不打扰；**达到目标等级后自动停掉旧训练并进入保底任务**（持续干某个 playbook / 维持某条补给规则 / 再练下一个技能直到最终保底）。**每轮都把当前现状总结写入 `.runtime/summary.md`（最新覆盖）并追加一行到 `.runtime/history.md`**。状态全部来自解析存档（不靠截图识别），选怪依据来自 melvor2.com 同步的游戏数据表与战斗公式（不写死怪物表/等级阈值）；操作只是向游戏窗口投递鼠标消息（`PostMessage`），全程不写存档、不注入 DLL、不改内存。
 
-所有命令用 `node`（Node.js ≥26.4.0；依赖 `koffi`、`sharp`、`@opentui/core` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。只读 TUI 观察台见 [tui.md](tui.md)：`node scripts/tui.js` 在 Windows Terminal 中查看 tick 状态、实时/上次 tick 双快照、目标链与补给，不依赖定时 Agent 汇报，也不触发任何游戏操作。
+所有命令用 `node`（Node.js ≥26.4.0；依赖 `koffi`、`sharp`、`@opentui/core` 见 `package.json` / `package-lock.json`，首次使用在仓库根执行 `npm ci`）。以下示例默认在仓库根目录执行（`node scripts/runner.js ...`）。TUI 观察台与托管说明见 [tui.md](tui.md)：在 Windows Terminal 中执行 `node scripts/tui.js` 会立即托管值守（真实执行首轮 tick，之后每 60 秒），查看 tick 状态、实时/上次 tick 双快照、目标链与补给；按 `q` 退出即停止后续 tick 并等待当前 tick 收尾。不依赖定时 Agent 汇报。
 
 > **技能级 playbook（2026-12-28 重构）**：`data/ui_map.json → playbooks` 只保留每个技能一个高层 playbook：`cutting`（整个伐木：按目标选树）、`mining`、`fishing`、`cooking`、`smithing`、`fletching`、`thieving`、`ranged`。具体树/配方/NPC、停止和装弹步骤都在该技能的 `actions` / `stop` / `equip` 内部模板里，由 `scripts/skill_playbook_driver.js` 按 planner 的 `intent`（train/produce/stop/equip）+ `item` + 官网数据 + 存档等级运行时解析。Thieving 不固定 NPC：`scripts/thieving_policy.js` 用官方目标参数 + 当前工具带/隐匿算期望 XP/h，只有已校准 UI 动作可被选中；**训练时优先从战利品（掉落表全部物品）尚未集齐的已校准目标中选期望 XP/h 最高者，没有未集齐目标时才回退到全体已校准目标的最优**。掉落表来自 `scripts/game_data/thieving_loot.json`（由 `node scripts/sync_thieving_loot.js` 从游戏包生成），已获得记录来自存档 `ThievingItemGained`（`core.readState().thieving_item_gained`）。动作成功且存档匹配后，`scripts/ui_templates.js` 把观察区域增量采样到 `.runtime/ui_templates/`，下次优先用缓存匹配。文中 `cutting:NormalLog` 表示 `cutting` 里产出 NormalLog 的动作模板（命令写 `play cutting --item NormalLog`；保底写 `playbook:cutting:NormalLog`），`ranged --equip` / `ranged --stop` 表示 `ranged` 的 equip/stop 内部模板。
 
@@ -37,12 +37,12 @@
    - 旧格式 `.runtime/goals.json`（无 `target_level`/`fallback`）仍按原逻辑训练，保持兼容；但新写入必须完整。
    - 脚本**不会**安装 Windows 计划任务，也不会自动启动脚本值守；`set-goals` 只写入 `.runtime/goals.json`。
 3. **先只读预演**：`node scripts/runner.js tick --dry-run`（不点任何东西，只看判定）。
-4. **启动/确认脚本值守**：用户明确要求启动自动运行时，运行 `node scripts/scheduler.js start` 启动（默认每 60 秒串行运行 `runner.js tick --quiet`，立即执行第一轮；已在运行时幂等）。用 `node scripts/scheduler.js status` 查看脚本值守是否运行、PID、上次结果与下次运行。单次真实执行用 `node scripts/runner.js tick` 或 `node scripts/runner.js play <name>`（真实点击，只在用户明确要求时使用）。
-5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期。定时Agent汇报（DSH 原生分时调度）独立运行；默认不操作游戏，但已获用户明确授权在值守停止且目标存在、游戏在线、当前空闲或正在训练目标时运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick），其他技能/校准占用游戏时不抢占并汇报原因。其他异常按 [hourly-report.md](hourly-report.md) 用 `melvor-troubleshoot` skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
+4. **启动/确认脚本值守**：用户明确要求启动自动运行时，运行 `node scripts/tui.js` 打开 TUI（需要 Windows Terminal、交互式终端；打开即托管值守并立即执行首轮 `runner.js tick --quiet`，之后每 60 秒串行一次，必须保持 TUI 打开）。用 `node scripts/scheduler.js status` 或 `runner.js status` 查看是否运行、PID、上次结果与下次运行。退出 TUI（`q`/Ctrl+C）即停止后续 tick 并等待当前 tick 收尾；独立 `node scripts/scheduler.js start`/`run` 已禁用。单次真实执行用 `node scripts/runner.js tick` 或 `node scripts/runner.js play <name>`（真实点击，只在用户明确要求时使用）。
+5. **汇报给用户**（用 `runner.js status` 的真实输出）：目标技能与等级、当前在干嘛、判定结论（在练/在补货/空闲已开始/阻塞）、补给水位表、下一步会做什么、哪些步骤是 `manual`，以及每轮摘要写入 `.runtime/summary.md` 与 `.runtime/history.md`；同时汇报脚本值守是否运行、PID 与周期（TUI 未打开时说明不会自动 tick）。定时Agent汇报（DSH 原生分时调度）独立运行且只读巡检，不启动 TUI、不恢复值守、不触发 tick；值守未运行通常只是 TUI 未打开，如实说明即可。其他异常按 [hourly-report.md](hourly-report.md) 用 `melvor-troubleshoot` skill 检查，确认为系统设计问题后在本地 `main` 工作区修复并本地提交 Commit（不推送、不创建 MR）；汇报固定包含必选的“修复 Commit”段，没有修复提交时填“无”。
 
 ## 二、脚本值守的 tick 行为（Node.js 原生调度每 60 秒触发）
 
-`tick` = 读 `.runtime/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `.runtime/status.json`、`.runtime/log.jsonl`，并把现状摘要写入 `.runtime/summary.md`（覆盖）与 `.runtime/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`.runtime/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。**脚本值守**由 `scripts/scheduler.js start` 启动独立 Node.js 进程，用内置 `setTimeout` 每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `.runtime/tick.log`；一个 tick 完成后才排下一次，不重叠。脚本值守的 PID、心跳、上次结果、下次运行时间写在 `.runtime/scheduler.json`。可用 `node scripts/scheduler.js run` 前台运行、`status` 查看、`stop` 停止；它是普通 Node.js 进程，重启电脑/关闭进程后需重新 `start`。
+`tick` = 读 `.runtime/goals.json`（主练技能 + 目标等级 + 保底链；旧目标无等级/保底时按旧逻辑）→ `core.readState()`（存档头/技能/银行/装备/食物槽）→ `planner.resolveGoal()` 解析当前阶段 → `planner.decide()` → 需要时 `winio.runSteps()` → 等下一次自动存档（≤16s）校验 → 写 `.runtime/status.json`、`.runtime/log.jsonl`，并把现状摘要写入 `.runtime/summary.md`（覆盖）与 `.runtime/history.md`（追加一行，保留最近 500 行）。一次 tick 最多 3 个动作；`.runtime/tick.lock` 防止并发调用重叠（超过 150s 的锁视为残留）。**脚本值守**由 `scripts/tui.js` 打开的交互式 TUI 托管：TUI 进程内的 `scripts/scheduler.js` 用内置 `setTimeout` 立即执行首轮、之后每 60 秒串行启动 `runner.js tick --quiet` 子进程，子进程 stdout/stderr 追加到 `.runtime/tick.log`；一个 tick 完成后才排下一次，不重叠。脚本值守的 PID（TUI 进程）、`host:"tui"`、`launcher:"tui:opentui"`、心跳、上次结果、下次运行时间写在 `.runtime/scheduler.json`。`node scripts/scheduler.js status` 只读查看；`start`/`run` 已禁用；TUI 内按 `q`/Ctrl+C 退出即停止后续 tick 并等待当前 tick 收尾。关闭终端/重启电脑后需重新打开 TUI。
 
 ### 自动修复（`scripts/self_repair.js`）
 
@@ -143,7 +143,8 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有�
 | 目的 | 命令 |
 |---|---|
 | 设完整目标（技能 + 等级 + 保底链） | `node scripts/runner.js set-goals <Skill> --to <level> --then <fallback> [--then ...] [--interrupt] [--note TEXT]` |
-| 启动 / 前台运行 / 查看 / 停止脚本值守 | `node scripts/scheduler.js start` / `run` / `status` / `stop` |
+| 启动（打开即托管）/ 停止（q 退出）脚本值守 | `node scripts/tui.js`（保持 TUI 打开；退出后不再 tick） |
+| 查看脚本值守状态 | `node scripts/scheduler.js status`（独立 `start`/`run` 已禁用；`stop` 仅清理旧版独立进程） |
 | 只读预演一次判定 | `node scripts/runner.js tick --dry-run` |
 | 手动真实执行一次 | `node scripts/runner.js tick` |
 | 查询当前进度/动作/目标阶段 | `node scripts/runner.js status`（`--json` 给机器；含 `goal`、`target_progress`、`save_progress`） |
@@ -153,9 +154,9 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有�
 | 跳过锁定抓一张游戏截图 | `node scripts/runner.js shot .runtime/shot.png`（或 `winio.js shot`） |
 | 清理目标与失败/状态记录 | `node scripts/runner.js clear-goals` |
 
-状态文件都在 `.runtime/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（脚本值守状态：`type`、`pid`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（脚本值守子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（定时Agent汇报记录）、可选的 `ui_map.json`（校准覆盖）。
+状态文件都在 `.runtime/`：`goals.json`（主练技能 `target`、`target_level`、`start_level`/`start_xp`、`fallback` 链；旧目标可能没有等级/保底）、`scheduler.json`（TUI 托管值守状态：`type`、`pid`、`host`、`launcher`、`interval_sec`、`heartbeat`、`next_run_at`、`last_run`）、`status.json`、`log.jsonl`、`summary.md`（最近一次 tick 的摘要）、`history.md`（每轮一行历史）、`tick.log`（值守 tick 子进程 stdout/stderr）、`fail.json`、`last_fail.png`、`tick.lock`（运行锁）、`hourly_reports.jsonl`（定时Agent汇报记录）、可选的 `ui_map.json`（校准覆盖）。
 
-**脚本值守**由 `scripts/scheduler.js` 的 Node.js 原生 `setTimeout` 驱动：`start` 后立即执行第一轮 tick，随后每 60 秒串行运行；已运行则幂等不重复启动。它不使用也不创建 Windows 计划任务、`schtasks`、CMD 或 VBS。脚本值守是普通 Node.js 进程，重启电脑/关闭进程后需要重新 `start`。
+**脚本值守**由 `scripts/tui.js` 进程内的 `scripts/scheduler.js` 使用 Node.js 原生 `setTimeout` 驱动：打开 TUI 立即执行第一轮 tick，随后每 60 秒串行运行；关闭/退出 TUI 即停止后续 tick（按 `q` 退出会等待当前 tick 收尾）。它不使用也不创建 Windows 计划任务、`schtasks`、CMD 或 VBS。没有独立后台值守进程；重启电脑/关闭 TUI 后需要重新打开 TUI 才会继续 tick。
 
 ## 四、排障
 
@@ -169,7 +170,7 @@ bow(weapon:Bow 官方全部弓 ≥1，含装备)         官网顺序首把有�
 - **自动开战没生效 / 选错怪 / 不切弹药**：先看 `.runtime/recommendation.json` 的 `best` 与 `consumable_choice.selected` 是否符合当前存档；再核对 `runner.js play ranged --dry-run` 与 `runner.js play ranged --equip --dry-run` 打印的动态步骤。`ranged --equip` 应含 `op:"pick_icon"`、目标 `item` 与 `expect_item`；没有这些字段说明推荐注入失败或仍是旧覆盖，查 `.runtime/tick.log` 的 `[WARN] dynamic train recommendation failed`。动态开战步骤应含一个按类别页签的 `ocr_click_any`、两个按中文区域/怪物标签滚动的 `ocr_scroll_click`；若报 OCR 滚动定位失败，检查 `.runtime/last_fail.png`、`ui_map.combat_selector` 的 OCR 区域/多次回顶次数、该版本的 `data/combat_ui_zh.json` 标签，以及页签是否已切换。当前模拟器必须经 `scripts/choose_monster.mjs` 的护甲修正后再比较候选；若 `advisor.mjs` 与 `recommend_monster.js` 结果不一致，或目标又变成高护甲怪，先核对修正是否仍生效（上游 build 变化时不能静默使用）。旧固定区域/列表下标已删除，不要恢复。官网数据更新执行 `node scripts/sync_game_data.js`；图标下载用 `node scripts/item_icons.js fetch <物品ID>`。
 - **测试开战/补料流程**：`node scripts/runner.js play ranged`（或 `play fletching --item CopperArrows` / `play cutting --item NormalLog` / `play mining --item CopperOre` / `play ranged --item Feathers` 等；已战斗中重复点开弹窗会重新选怪，先确认 `status` 显示空闲）。离线决策回归：`node tests/test_planner.js`（不碰游戏，断言官网配方派生的补料链永不自锁与优选怪切换）；官网数据选怪：`node scripts/recommend_monster.js Ranged -v`。
 - **重复失败 / `.runtime/fail.json`**：看 `.runtime/last_fail.png` 与 `log.jsonl` 的 detail；典型原因是窗口不是 1920×1080 无边框、UI 改版、卡片滚动位置变了、钓鱼面板因发现新"特殊物品"行数变化导致按钮下移。重复失败不再暂停自动操作，下一 tick 会继续重试；修好 playbook 后直接等下一轮或 `runner.js play <name>` 验证，成功后失败记录自动清除。
- - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看脚本值守是否运行、PID/心跳/下次运行时间；若未运行用 `node scripts/scheduler.js start`，若刚重启电脑也需重新启动。再看 `.runtime/tick.log`（Node 路径、`node_modules` 等错误）、`.runtime/summary.md` 的生成时间和 `.runtime/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
+ - **摘要没有更新 / 看起来“没动”**：先运行 `node scripts/scheduler.js status` 看值守是否运行、是否 TUI 托管（`host:"tui"`）、PID/心跳/下次运行时间；未运行或心跳过期时先确认 TUI 是否打开且未被关闭（需要用户重新打开 `node scripts/tui.js`，不要尝试 `scheduler.js start`）。再看 `.runtime/tick.log`（Node 路径、`node_modules` 等错误）、`.runtime/summary.md` 的生成时间和 `.runtime/status.json` 的 `mode`/`blocked`/`last_error`。若心跳正常但动作仍为空，再按具体 playbook 错误排查；旧 Windows 计划任务已移除，不再使用 `schtasks`。
 - **银行物品读不到 / 数量错位**：存档里的仓库被拆成多块互不重叠的字典：`Inventory` 主块（155 项）+ 每个自定义页签 `面板N`（当前 面板1=6、面板2=61、面板3=8、面板4=0，共 230 项 = UI 230/305）。`core.readBank` 现在解析全部并合并；旧版只读 `Inventory` 会漏掉弓/护甲等 75 项（表现为“你拥有 26 却读到 0”）。记录格式仍是 `[6B 小端数量][7-bit 长度][UTF-8 "MelvorBase:<id>"]`（数量在 ID 之前），页签块结构：`面板N` 字符串 + 19 字节头 `00 00 00 00 00 ff ff ff 7f 00 00 00 00 ff ff ff 7f 01 00` + `i32 count` + count 条记录。若某物品读不到先在仓库根执行 `node -e "console.log(require('./scripts/core').readState())"` 核对。`state['food']` 见 `references/melvor-notes.md`。
 - **锁屏时也可运行**：截屏用 `PrintWindow(PW_RENDERFULLCONTENT)`、输入用 `PostMessage`，不需要解锁、不移动鼠标、不抢焦点（已在 LogonUI 锁定状态实测）。但电脑睡眠/关机时游戏停摆，`offline` 不动作。
 - **自动修复与残留问题**：看 `.runtime/auto_repair.json` 的 `last_detection` / `last_repair`，`tick.log` 仍保留原始异常。`pick_icon_cell`（及旧 `pick_blue_cell`）抓图/匹配失败只记录并等待下一轮重试或人工排查，不会切到颜色猜测或固定首格盲选；非已知异常只记录并继续下一轮重试，需按上面的排障步骤人工处理。`runner.js repair` 可手动重跑预检（不会点击游戏）。

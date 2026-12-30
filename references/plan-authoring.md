@@ -5,7 +5,7 @@
 | 文件 | 作用 | 谁写 |
 |---|---|---|
 | `.runtime/goals.json` | 主目标 + 阶段链（技能等级 / 击杀数量 / 制作数量 / 持续任务） | `runner.js set-goals <技能> --to <等级> --then <保底>`（数量目标用 `--kill` / `--produce`） |
-| `.runtime/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间 | `scheduler.js start` / `run` |
+| `.runtime/scheduler.json` | 脚本值守状态：PID、周期、心跳、上次结果、下次运行时间、`host`/`launcher` | TUI 托管调度（`tui.js` 进程内的 `scheduler.js`） |
 | `data/plans.json` | 每个技能：耗材水位规则 `supplies[]` + 训练动作 `train` | 技能自带，按需扩充 |
 | `data/ui_map.json` + `.runtime/ui_map.json` | 操作步骤（点击/滚轮序列） | 技能自带，校准后覆盖 |
 
@@ -75,14 +75,15 @@
  "next_run_at": "2026-12-28 00:32:00",
  "last_run": {"started_at": "2026-12-28 00:31:00", "finished_at": "2026-12-28 00:31:02",
               "duration_ms": 2000, "ok": true, "exit_code": 0},
- "launcher": "node:timers/setTimeout",
+ "launcher": "tui:opentui",
+ "host": "tui",
  "runner": "scripts/runner.js tick --quiet",
  "log": ".runtime/tick.log"
 }
 ```
 
-- **脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器驱动，默认每 60 秒串行启动一次 `node scripts/runner.js tick --quiet`；一个 tick 结束后才排下一次，不重叠，也不使用 Windows 计划任务、`schtasks`、CMD 或 VBS。
-- 生命周期：`node scripts/scheduler.js start` 后台启动（立即跑第一轮，已运行则幂等）、`run` 前台运行、`status` 查看、`stop` 停止。脚本值守是普通 Node.js 进程，关闭终端/注销/重启后不保证存活，需重新 `start`。
+- **脚本值守**由 `scripts/tui.js` 进程内的 `scripts/scheduler.js` 使用 Node.js 内置定时器驱动：打开 TUI 立即执行首轮 `node scripts/runner.js tick --quiet`，之后每 60 秒串行一次；一个 tick 结束后才排下一次，不重叠，也不使用 Windows 计划任务、`schtasks`、CMD 或 VBS。
+- 生命周期：打开 `node scripts/tui.js` 即托管启动（立即跑第一轮；`pid` 为 TUI 进程，`host:"tui"`），在 TUI 内按 `q`/Ctrl+C 退出即停止后续 tick 并等待当前 tick 收尾。`scheduler.js status` 只读查看；独立 `start`/`run` 已禁用，`stop` 仅清理旧版独立进程。关闭 TUI/终端或重启电脑后需重新打开 TUI 才会继续 tick。
 
 ## plans.json：`skills.<SkillName>`
 

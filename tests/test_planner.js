@@ -1737,6 +1737,28 @@ async function test_native_scheduler_keeps_timer_after_tick_failure() {
   }
 }
 
+async function test_headless_scheduler_start_and_run_disabled() {
+  const scheduler = require(path.join(ROOT, 'scripts', 'scheduler'));
+  assert.equal(scheduler.startDetached, undefined);
+  const errors = [];
+  const originalError = console.error;
+  let startRc;
+  let runRc;
+  console.error = (...args) => { errors.push(args.map(String).join(' ')); };
+  try {
+    startRc = await scheduler.main(['start']);
+    runRc = await scheduler.main(['run']);
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(startRc, 1);
+  assert.equal(runRc, 1);
+  assert.ok(errors.every(e => e.includes('node scripts/tui.js')), errors.join('\n'));
+  const source = fs.readFileSync(path.join(ROOT, 'scripts', 'scheduler.js'), 'utf8');
+  assert.ok(!/detached:\s*true/.test(source), 'scheduler must not spawn a detached daemon');
+  assert.ok(!/function startDetached\s*\(/.test(source));
+}
+
 function test_legacy_windows_scheduler_removed() {
   const runner = require(path.join(ROOT, 'scripts', 'runner'));
   const source = fs.readFileSync(path.join(ROOT, 'scripts', 'runner.js'), 'utf8');
@@ -3668,6 +3690,7 @@ const TESTS = {
   test_loadout_dynamic_templates_and_auto_switch,
   test_native_scheduler_keeps_timer_after_tick_failure,
   test_native_scheduler_uses_node_timers_and_persists_status,
+  test_headless_scheduler_start_and_run_disabled,
   test_no_blocked_anywhere,
   test_official_recipe_dependencies,
   test_supply_graph_expands_without_handwritten_intermediates,

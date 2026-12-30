@@ -15,15 +15,17 @@ const { pathToFileURL } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
 const HELP = [
-  'Melvor2Guard 值守观察台（只读 TUI）',
+  'Melvor2Guard 值守观察台（TUI 托管值守）',
   '',
   '用法:',
   '  node scripts/tui.js',
   '  npm run tui      （PowerShell 若禁止 npm.ps1，用 npm.cmd run tui）',
   '',
   '说明:',
-  '  - 只读查看值守/tick 状态、当前进度、目标链、补给、历史与错误。',
-  '  - 不启停值守、不改目标、不触发 tick、不点击游戏窗口。',
+  '  - 查看值守/tick 状态、当前进度、目标链、补给、历史与错误。',
+  '  - 打开 TUI 即托管脚本值守：立即执行首轮 tick，之后每 60 秒串行一次。',
+  '  - 按 q 退出时停止调度并等待正在执行的 tick 收尾；关闭 TUI 后不再自动 tick。',
+  '  - 不再支持独立后台调度（scheduler.js start/run 已禁用）；只读查看请用 runner.js status。',
   '  - 左侧“实时存档”每 5 秒运行一次只读的 runner.js status --json；',
   '    右侧“上次 tick”读取 .runtime/status.json；tick 存活来自 scheduler.json 心跳与 PID。',
   '  - 需要 Node.js >= 26.4，在 Windows Terminal 中运行（推荐 120×30 以上）。',
@@ -36,7 +38,7 @@ const HELP = [
   '  ←→ / h l                总览过宽时横向滚动',
   '  PgUp / PgDn / Space     按页滚动',
   '  r                       立即刷新实时快照',
-  '  q / Ctrl+C              退出',
+  '  q / Ctrl+C              退出（停止后续 tick，等待本轮收尾）',
   '  鼠标左键                单击选中；再次点击/双击打开详情；滚轮滚动',
 ].join('\n');
 

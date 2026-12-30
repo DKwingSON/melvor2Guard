@@ -3,8 +3,8 @@
  * Melvor Idle 2 auto-attendant CLI. Node.js port of scripts/runner.py.
  *
  * One goal = exactly one target skill. The resident every-minute schedule is
- * provided by the Node.js-native scheduler in scripts/scheduler.js (built-in
- * timers, no Windows Task Scheduler). Each tick writes a human-readable summary
+ * owned by the TUI process through scripts/scheduler.js (built-in timers, no
+ * Windows Task Scheduler; closing the TUI stops future ticks). Each tick writes a human-readable summary
  * to .runtime/summary.md and appends one line to .runtime/history.md.
  *
  * Commands (run with Node.js LTS, `npm ci` installed):
@@ -964,7 +964,7 @@ function printSchedulerState() {
   const nativeSched = require('./scheduler').getStatus();
   console.log(nativeSched.running
     ? `脚本值守：运行中（PID ${nativeSched.pid}，每 ${nativeSched.interval_sec || 60} 秒自动检查一次）。`
-    : '脚本值守：未运行；设置目标不会自动开始。启动：node scripts/scheduler.js start');
+    : '脚本值守：未运行；设置目标不会自动开始。启动：打开 TUI（node scripts/tui.js；关闭 TUI 即停止值守）');
 }
 
 function previewGoal(goals, plans, uiMap, fallbackTarget) {
@@ -1174,15 +1174,15 @@ function printStatus(data = null) {
   if (dec.blocked) console.log(`阻塞       : ${dec.blocked.message}`);
   const nativeSched = require('./scheduler').getStatus();
   if (nativeSched.running) {
-    console.log(`脚本值守   : 运行中（PID ${nativeSched.pid}，每 ` +
+    console.log(`脚本值守   : 运行中${nativeSched.host === 'tui' ? '（TUI 托管）' : ''}（PID ${nativeSched.pid}，每 ` +
       `${nativeSched.interval_sec || Math.round((nativeSched.interval_ms || 60000) / 1000)} 秒自动检查一次）`);
     if (nativeSched.last_run) {
       console.log(`上次检查   : ${nativeSched.last_run.finished_at} exit=${nativeSched.last_run.exit_code} ` +
         `(${nativeSched.last_run.duration_ms} ms，${nativeSched.last_run.ok ? 'OK' : 'FAIL'})`);
     }
   } else {
-    console.log('脚本值守   : 未运行（启动：node scripts/scheduler.js start）；' +
-      '定时Agent汇报每 30 分钟独立运行');
+    console.log('脚本值守   : 未运行（打开 TUI 启动：node scripts/tui.js；关闭 TUI 即停止值守）；' +
+      '定时Agent汇报只做只读巡检');
   }
   const lr = (data || {}).last_result;
   if (lr) {
@@ -1264,7 +1264,7 @@ function cmdClearGoals(args) {
   console.log('已清除目标与状态（之后 tick 会直接退出，不再操作游戏）');
   if (nativeSched.running) {
     console.log(`脚本值守仍在运行（PID ${nativeSched.pid}），之后只空跑并写“未设置目标”摘要。` +
-      '要停止脚本值守：node scripts/scheduler.js stop');
+      '要停止脚本值守：在 TUI 内按 q 退出（关闭 TUI 即停止调度）。');
   } else {
     console.log('脚本值守当前未运行。');
   }

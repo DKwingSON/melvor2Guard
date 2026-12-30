@@ -11,6 +11,7 @@ import {
   fg,
 } from '@opentui/core';
 import { createStatusService } from './tui_data.mjs';
+import { createTuiHost } from './tui_host.mjs';
 import {
   ZONES,
   ZONE_IDS,
@@ -86,8 +87,10 @@ export function createDashboard(renderer, {
   view = null,
   onRefresh = null,
   onQuit = null,
+  notice = '',
 } = {}) {
   let currentView = view;
+  let currentNotice = String(notice ?? '');
   let selectedZone = 'tick';
   let detailOpen = false;
   let destroyed = false;
@@ -336,6 +339,7 @@ export function createDashboard(renderer, {
       width: Math.max(1, (Number(renderer.width) || 120) - 2),
       height: Math.max(1, Number(renderer.height) || 30),
       refreshing: Boolean(currentView && currentView.liveMeta && currentView.liveMeta.refreshing),
+      notice: currentNotice,
     });
     footer.content = styledLines([footerLine]);
   }
@@ -470,6 +474,13 @@ export function createDashboard(renderer, {
     renderer.requestRender();
   }
 
+  function setNotice(text) {
+    if (destroyed) return;
+    currentNotice = String(text ?? '');
+    renderFooter();
+    renderer.requestRender();
+  }
+
   const onResize = () => {
     if (destroyed || !currentView) return;
     update(currentView);
@@ -499,6 +510,7 @@ export function createDashboard(renderer, {
     openDetail,
     closeDetail,
     selectZone,
+    setNotice,
   };
 }
 
@@ -508,24 +520,38 @@ export async function main() {
     return 1;
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const host = createTuiHost();
+  if (!host.ok) {
+    console.error(host.error);
+    return 1;
+  }
   const service = createStatusService({ root });
   service.readFiles();
   let currentView = buildStatusModel(service.getModel());
-  let shuttingDown = false;
+  let shutdownPromise = null;
   let dashboard = null;
   let renderer = null;
   let unsubscribe = null;
 
-  async function shutdown() {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    if (unsubscribe) unsubscribe();
-    service.stop();
-    if (dashboard) dashboard.destroy();
-    if (renderer) {
-      try { renderer.destroy(); } catch (_) { /* terminal may already be gone */ }
-      try { await renderer.closed; } catch (_) { /* ignore */ }
-    }
+  function shutdown() {
+    if (shutdownPromise) return shutdownPromise;
+    shutdownPromise = (async () => {
+      if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+      if (dashboard) dashboard.setNotice('正在停止值守，等待本轮 tick 收尾…');
+      service.stop();
+      try {
+        await host.stopAndWait();
+      } catch (_) {
+        // The scheduler records tick/start failures; keep tearing down the UI.
+      }
+      if (dashboard) { dashboard.destroy(); dashboard = null; }
+      if (renderer) {
+        try { renderer.destroy(); } catch (_) { /* terminal may already be gone */ }
+        try { await renderer.closed; } catch (_) { /* ignore */ }
+        renderer = null;
+      }
+    })();
+    return shutdownPromise;
   }
 
   try {
@@ -535,18 +561,22 @@ export async function main() {
       enableMouseMovement: false,
       autoFocus: false,
     });
-    try { renderer.setTerminalTitle('Melvor2Guard 值守观察台'); } catch (_) { /* optional */ }
+    try { renderer.setTerminalTitle('Melvor2Guard 值守观察台（TUI 托管）'); } catch (_) { /* optional */ }
     dashboard = createDashboard(renderer, {
       view: currentView,
       onRefresh: () => { service.refreshLive(); },
-      onQuit: () => { shutdown(); },
+      onQuit: () => { void shutdown(); },
     });
     unsubscribe = service.onChange(() => {
-      if (shuttingDown) return;
+      if (shutdownPromise || !dashboard) return;
       currentView = buildStatusModel(service.getModel());
       dashboard.update(currentView);
     });
     service.start();
+    host.start().catch((err) => {
+      if (shutdownPromise || !dashboard) return;
+      dashboard.setNotice(`值守启动失败：${err && err.message ? err.message : err}`);
+    });
     return await new Promise(resolve => {
       renderer.once('destroy', () => resolve(0));
     });

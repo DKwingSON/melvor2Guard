@@ -8,8 +8,6 @@
     "test": "node tests/test_planner.js && node tests/test_advisor.mjs",
     "status": "node scripts/runner.js status",
     "dry-run": "node scripts/runner.js tick --dry-run",
-    "scheduler:start": "node scripts/scheduler.js start",
-    "scheduler:run": "node scripts/scheduler.js run",
     "scheduler:stop": "node scripts/scheduler.js stop",
     "scheduler:status": "node scripts/scheduler.js status",
     "recommend": "node scripts/recommend_monster.js Ranged -v",

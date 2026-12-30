@@ -1,6 +1,6 @@
 # 定时Agent汇报与异常自修复（DSH 原生分时调度）
 
-Windows 计划任务已移除；**脚本值守**由 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行。**定时Agent汇报**由 DSH 原生任务按当前分时调度触发（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休，详见 [dsh-scheduled-task.md](dsh-scheduled-task.md)）：检查并保存汇报（固定五字段，含必选“修复 Commit”段；没有修复提交时该段填“无”），默认只读；**按用户明确授权的值守恢复**是唯一允许的真实操作：仅在非用户主动停止（`.runtime/scheduler.json` 的 `status` 不是 `stopped` 且用户未要求停止）且 `scheduler.running=false`、目标存在、游戏在线、当前空闲或明确正在训练该目标时，运行 `node scripts/scheduler.js start` 恢复值守（会立即运行一轮 tick）；若用户主动停止（`status=stopped` 或用户明确说停止值守），保持停止、不自动恢复并在汇报中说明；若当前是其他技能/校准任务、未设目标或游戏离线，则不抢占并写明原因。发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在主工作区修复并本地提交到 `main`（不推送远端、不创建 MR）。脚本与记录文件名沿用 `hourly_report` 前缀。
+Windows 计划任务已移除；**脚本值守**由交互式 TUI（`scripts/tui.js`）进程内的 `scripts/scheduler.js` 使用 Node.js 内置定时器每 60 秒自动执行，打开 TUI 即立即首轮 tick，关闭/退出 TUI 即停止后续 tick，没有独立后台调度。**定时Agent汇报**由 DSH 原生任务按当前分时调度触发（工作日高峰每 2 小时、其余含周末每 30 分钟；只看工作日/周末，不处理中国法定节假日与调休，详见 [dsh-scheduled-task.md](dsh-scheduled-task.md)）：检查并保存汇报（固定五字段，含必选“修复 Commit”段；没有修复提交时该段填“无”），**全程只读巡检**：不启动 TUI、不恢复值守、不触发 tick、不点击游戏；值守未运行通常只是 TUI 未打开，在汇报中如实说明。发现异常时按 `melvor-troubleshoot` skill 排障，确认为系统设计问题后直接在主工作区修复并本地提交到 `main`（不推送远端、不创建 MR）。脚本与记录文件名沿用 `hourly_report` 前缀。
 
 ## 记录位置
 
@@ -41,14 +41,14 @@ node scripts/hourly_report.js save --summary $report
 
 定时任务在每次汇报时按需执行以下闭环；正常无异常时跳过。
 
-1. **检查问题**：每次先运行 `node scripts/hourly_report.js context` 和 `node scripts/runner.js status`，检查目标、当前动作与 `scheduler`。若 `scheduler.running=false`，先读 `.runtime/scheduler.json` 的 `status`：若为 `stopped`（正常停止）或用户已明确要求停止值守，则视为主动停止，禁止自动恢复，保持停止并在汇报中说明；仅当属于非预期停止时，才按 `melvor-report` skill 的授权条件决定是否恢复：目标存在、游戏在线、当前空闲或明确正在训练目标时，运行 `node scripts/scheduler.js start`，再用 `node scripts/scheduler.js status` 或 `node scripts/runner.js status` 确认；当前动作属于其他技能/校准任务时不抢占。其余排查只使用只读命令（`node scripts/runner.js tick --dry-run`、`node scripts/runner.js play <name> --dry-run`、`node scripts/scheduler.js status`）与 `.runtime/` 日志，定位现象与根因；除授权的值守恢复外，不真实点击、不改运行态。确认系统设计问题后按本流程在本地 `main` 工作区修复并提交 Commit（不推送、不创建 MR）。
+1. **检查问题**：每次先运行 `node scripts/hourly_report.js context` 和 `node scripts/runner.js status`，检查目标、当前动作与 `scheduler`。若 `scheduler.running=false`，先读 `.runtime/scheduler.json` 的 `status` 与 `host`：`stopped` 或没有 TUI 托管通常表示 TUI 未打开/已退出，只在汇报中如实说明，**禁止启动 TUI、运行 `scheduler.js start/run`、恢复值守或触发 tick**。排查只使用只读命令（`node scripts/runner.js tick --dry-run`、`node scripts/runner.js play <name> --dry-run`、`node scripts/scheduler.js status`）与 `.runtime/` 日志，定位现象与根因；不真实点击、不改运行态。确认系统设计问题后按本流程在本地 `main` 工作区修复并提交 Commit（不推送、不创建 MR）。
 2. **自动修复**：根因确认为系统设计问题（如脚本 bug、planner/配置/playbook 缺陷、测试缺失）时，自动在本地 `main` 工作区修复；运行环境、游戏状态、用户目标缺失等不属于系统设计问题，不自动改代码，按排障结论汇报或转交对应 skill。
 3. **提交 Commit**：修复验证通过后，精确暂存本次修复相关文件并本地 `git commit` 到 `main`；不推送任何分支、不创建或合并 MR、不启用 auto-merge。
 
 修改、验证与提交要求：
 
 - 工作区：在主工作区本地 `main` 直接修复，不新建 `fix/*` 分支或 worktree。主工作区可能同时存在用户或其他会话的未提交改动：只修改能证明与本次问题相关的文件，按文件/片段精确暂存；不得 `git add -A`，不得 `git stash`、`git reset`、`git checkout --` 或覆盖无关改动。
-- 只改与本问题相关的代码/配置/测试/文档；不改游戏内目标，不直接编辑运行态文件或 `.runtime/`（保存汇报除外）。脚本值守只能在上述授权恢复条件下通过 `node scripts/scheduler.js start` 恢复，不能运行 `scheduler.js stop` 或 `runner.js tick`/`play`。修复遵循 `AGENTS.md` 的数据驱动约束；必要的话补充回归断言，运行 `node tests/test_planner.js` 并确保通过。
+- 只改与本问题相关的代码/配置/测试/文档；不改游戏内目标，不直接编辑运行态文件或 `.runtime/`（保存汇报除外）。定时汇报不得启动 TUI、运行 `scheduler.js start/run/stop` 或 `runner.js tick`/`play`；值守未运行需由用户打开 TUI。修复遵循 `AGENTS.md` 的数据驱动约束；必要的话补充回归断言，运行 `node tests/test_planner.js` 并确保通过。
 - 提交：`git commit -m "<type>: <简短描述>"`（`type` 仅 `feat|hotfix|doc`，整条 ≤30 字），不混入无关改动；每个问题一个 Commit。
 - 汇报：在第五段“修复 Commit”写明 Commit 短哈希与提交说明，并注明本地 `main`、未推送。
 - 安全边界：不推送任何分支（所有 `git push` 仍需用户手动确认），不创建/合并 MR，不启用 auto-merge，不做 force push。
@@ -58,12 +58,12 @@ node scripts/hourly_report.js save --summary $report
 
 - 目标会话：专用 `new_once` 会话。
 - 周期与调度偏好：由 DSH 原生多条任务实现；只按星期区分工作日（周一至周五）与非工作日（周六、周日），不处理中国法定节假日与调休。Asia/Shanghai 工作日 `09:00–12:00`、`14:00–18:00` 高峰每 2 小时一次（`09:00`、`11:00`、`14:00`、`16:00`）；其余时间（含周末全天）每 30 分钟一次。当前为 3 条活动任务（空闲时段基准、周末白天、工作日高峰）；详见 [dsh-scheduled-task.md](dsh-scheduled-task.md)。
-- 每次提示 agent：读取 `context` 与 `references/report-template.md`，按五个字段写中文汇报；历史动作取上次汇报至今，空闲、阻塞、异常写入“当前动作”与“下一个报告周期预期动作”，不另加字段；“修复 Commit”段始终保留，本轮自动修复并本地提交到 `main` 时写明详情，否则填“无”；每次运行 `node scripts/runner.js status` 检查值守，按上一节授权条件在满足时运行 `node scripts/scheduler.js start` 恢复，否则在汇报中说明未恢复原因；发现其他异常时按上一节流程只读排障、必要时修复并在本地 `main` 提交修复 Commit（不推送、不创建 MR）；通过 `node scripts/hourly_report.js save --summary ...` 保存，即使正常也要保存并更新汇报时间；最终回复只输出这份五字段正文，不带任何过程文本、前言或结尾。
+- 每次提示 agent：读取 `context` 与 `references/report-template.md`，按五个字段写中文汇报；历史动作取上次汇报至今，空闲、阻塞、异常写入“当前动作”与“下一个报告周期预期动作”，不另加字段；“修复 Commit”段始终保留，本轮自动修复并本地提交到 `main` 时写明详情，否则填“无”；每次运行 `node scripts/runner.js status` 检查值守，**只读记录值守状态，不启动 TUI、不恢复或停止值守**；值守未运行时在汇报中说明需用户打开 TUI 后才会自动 tick；发现其他异常时按上一节流程只读排障、必要时修复并在本地 `main` 提交修复 Commit（不推送、不创建 MR）；通过 `node scripts/hourly_report.js save --summary ...` 保存，即使正常也要保存并更新汇报时间；最终回复只输出这份五字段正文，不带任何过程文本、前言或结尾。
 - 与 DSH 实际调度保持一致的提示词副本见 [dsh-scheduled-task.md](dsh-scheduled-task.md)；修改提示词或摘要流程时需同步更新该副本。
-- 该巡检默认不操作游戏：不直接运行 `runner.js tick`/`play`、不点击窗口、不改游戏内目标或直接编辑运行态文件；唯一例外是按授权条件运行 `node scripts/scheduler.js start` 恢复值守，它会立即运行一轮 tick。恢复值守本身不计作修复 Commit。异常时只写汇报记录、与修复相关的文件并做本地 Commit。
+- 该巡检不操作游戏：不直接运行 `runner.js tick`/`play`、不点击窗口、不启动 TUI、不恢复值守、不改游戏内目标或直接编辑运行态文件。异常时只写汇报记录、与修复相关的文件并做本地 Commit。
 
 ## 调度边界
 
-- 仓库不注册任何 Windows 计划任务；**脚本值守**由 [scheduler.js](../scripts/scheduler.js) 使用 Node.js 内置定时器提供常驻节拍：默认每 60 秒串行启动一次 `runner.js tick --quiet`，PID、心跳、上次结果和下次运行时间写入 `.runtime/scheduler.json`。启停：`node scripts/scheduler.js start|stop|status`。
+- 仓库不注册任何 Windows 计划任务；**脚本值守**由交互式 TUI（`scripts/tui.js`）进程内的 [scheduler.js](../scripts/scheduler.js) 使用 Node.js 内置定时器提供常驻节拍：打开 TUI 立即执行首轮，之后每 60 秒串行一次 `runner.js tick --quiet`，PID、心跳、上次结果和下次运行时间写入 `.runtime/scheduler.json`；退出 TUI 即停止后续 tick。查看状态：`node scripts/scheduler.js status`；独立 `start`/`run` 已禁用，`stop` 仅清理旧版独立进程。
 - **定时Agent汇报**默认只读：运行 `node scripts/hourly_report.js context` 与 `node scripts/runner.js status`，保存固定五字段汇报（含必选“修复 Commit”段，没有修复提交时填“无”）；异常时先只读排障，确认为系统设计问题后直接在本地 `main` 工作区修复并提交 Commit（不推送、不创建 MR）。不直接运行 `tick` / `play`、不修改游戏内目标或直接编辑运行态文件。
-- **定时Agent汇报的授权恢复**：仅在非用户主动停止（`.runtime/scheduler.json` 的 `status` 不是 `stopped` 且用户未要求停止）时，若 `scheduler.running=false`、目标存在、游戏在线，且当前空闲或明确正在训练该目标，则运行 `node scripts/scheduler.js start` 并在恢复后再次确认值守状态；若用户主动停止（`status=stopped` 或用户明确说停止值守），保持停止、不自动恢复并在汇报中说明；若当前动作属于其他技能/校准任务、未设目标或游戏离线，则不抢占，在汇报第 4 段说明。不要运行 `scheduler.js stop`。这是用户给周期汇报任务的明确授权。
+- **定时Agent汇报不恢复值守**：TUI 是唯一调度入口，必须由用户打开；定时汇报没有启动 TUI、恢复值守或触发 tick 的授权。不要运行 `scheduler.js start/run/stop` 或 `runner.js tick`/`play`。

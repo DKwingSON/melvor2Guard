@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Node.js-native scheduler for the guard tick.
+ * TUI-hosted scheduler for the guard tick.
  *
- * No Windows Task Scheduler and no schtasks/CMD/VBS wrapper: a Node.js process
- * uses built-in timers (setTimeout) to run `runner.js tick --quiet` every
- * interval (default 60 seconds), sequentially and without overlap. Each tick
- * is a child Node.js process whose stdout/stderr appends to .runtime/tick.log.
+ * The interactive TUI process owns the timer and starts the first tick as soon
+ * as it opens. Every tick is a child Node.js process whose stdout/stderr
+ * appends to .runtime/tick.log; closing the TUI stops future ticks. This
+ * module is also the shared scheduler library and keeps the read-only status
+ * command. There is deliberately no detached/headless start path anymore.
  *
  * Commands:
- *   node scripts/scheduler.js start [--interval-sec 60]  start detached scheduler
- *   node scripts/scheduler.js run [--interval-sec 60]    run scheduler in foreground
- *   node scripts/scheduler.js stop                       stop detached scheduler
+ *   node scripts/scheduler.js stop                       stop a legacy detached scheduler
  *   node scripts/scheduler.js status                     show PID/heartbeat/next run
  */
 const fs = require('node:fs');
@@ -25,7 +24,6 @@ const STATE = path.join(ROOT, '.runtime');
 const STATE_FILE = path.join(STATE, 'scheduler.json');
 const TICK_LOG = path.join(STATE, 'tick.log');
 const RUNNER = path.join(HERE, 'runner.js');
-const SELF = path.join(HERE, 'scheduler.js');
 const DEFAULT_INTERVAL_SEC = 60;
 const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_SEC * 1000;
 
@@ -122,6 +120,7 @@ function createScheduler(options = {}) {
   let timer = null;
   let running = false;
   let stopping = false;
+  let activeCycle = null;
   let nextDue = null;
   let state = null;
 
@@ -132,32 +131,54 @@ function createScheduler(options = {}) {
 
   async function runCycle() {
     if (running || stopping) return null;
-    running = true;
-    const started = now();
-    let result;
+    const task = (async () => {
+      running = true;
+      try {
+        const started = now();
+        let result;
+        try {
+          result = await tickRunner();
+        } catch (e) {
+          result = { ok: false, exit_code: null, error: String(e && e.message ? e.message : e) };
+        }
+        const finished = now();
+        const lastRun = {
+          started_at: timestamp(started),
+          finished_at: timestamp(finished),
+          duration_ms: Math.max(0, finished - started),
+          ok: Boolean(result && result.ok),
+          exit_code: result && result.exit_code !== undefined ? result.exit_code : null,
+        };
+        if (result && result.error) lastRun.error = result.error;
+        state.heartbeat = timestamp(finished);
+        state.last_run = lastRun;
+        try {
+          persist();
+        } catch (e) {
+          state.last_state_error = String(e && e.message ? e.message : e);
+        }
+        return result;
+      } finally {
+        running = false;
+      }
+    })();
+    activeCycle = task;
     try {
-      result = await tickRunner();
-    } catch (e) {
-      result = { ok: false, exit_code: null, error: String(e && e.message ? e.message : e) };
+      return await task;
+    } finally {
+      if (activeCycle === task) activeCycle = null;
     }
-    const finished = now();
-    const lastRun = {
-      started_at: timestamp(started),
-      finished_at: timestamp(finished),
-      duration_ms: Math.max(0, finished - started),
-      ok: Boolean(result && result.ok),
-      exit_code: result && result.exit_code !== undefined ? result.exit_code : null,
-    };
-    if (result && result.error) lastRun.error = result.error;
-    state.heartbeat = timestamp(finished);
-    state.last_run = lastRun;
-    try {
-      persist();
-    } catch (e) {
-      state.last_state_error = String(e && e.message ? e.message : e);
+  }
+
+  async function waitForIdle() {
+    while (activeCycle) {
+      const task = activeCycle;
+      try {
+        await task;
+      } catch (_) {
+        // Tick failures are recorded in scheduler state by runCycle.
+      }
     }
-    running = false;
-    return result;
   }
 
   async function loop() {
@@ -200,7 +221,8 @@ function createScheduler(options = {}) {
       heartbeat: timestamp(startedAt),
       next_run_at: null,
       last_run: null,
-      launcher: 'node:timers/setTimeout',
+      launcher: options.launcher || 'node:timers/setTimeout',
+      ...(options.host ? { host: options.host } : {}),
       runner: 'scripts/runner.js tick --quiet',
       log: '.runtime/tick.log',
     };
@@ -225,8 +247,14 @@ function createScheduler(options = {}) {
     return state;
   }
 
+  async function stopAndWait() {
+    stop();
+    await waitForIdle();
+    return state;
+  }
+
   return {
-    start, stop, runCycle,
+    start, stop, stopAndWait, runCycle, waitForIdle,
     getState: () => state,
     isRunning: () => Boolean(state && state.status === 'running' && !stopping),
     intervalMs,
@@ -241,42 +269,6 @@ function waitUntil(predicate, timeoutMs = 5000, stepMs = 100) {
     Atomics.wait(sab, 0, 0, stepMs);
   }
   return Boolean(predicate());
-}
-
-function startDetached(options = {}) {
-  const intervalMs = Number(options.intervalMs ?? DEFAULT_INTERVAL_MS);
-  if (!Number.isFinite(intervalMs) || intervalMs < 1000) {
-    return { ok: false, error: 'intervalMs 必须 ≥ 1000 毫秒' };
-  }
-  const statePath = options.statePath || STATE_FILE;
-  const existing = getStatus({ statePath });
-  if (existing.running) return { ok: true, already: true, pid: existing.pid };
-  const spawnImpl = options.spawnImpl || spawn;
-  let spawnError = null;
-  let child;
-  try {
-    child = spawnImpl(options.nodePath || process.execPath,
-      [options.schedulerPath || SELF, 'run', '--interval-sec', String(Math.round(intervalMs / 1000))],
-      { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true });
-  } catch (e) {
-    return { ok: false, error: String(e && e.message ? e.message : e) };
-  }
-  child.once('error', (e) => { spawnError = e; });
-  child.unref();
-  if (!child.pid) {
-    return { ok: false, error: '无法启动脚本值守进程（可能被当前沙箱或权限策略限制）' };
-  }
-  const confirmed = waitUntil(() => {
-    const st = getStatus({ statePath });
-    return Boolean(st.running && st.pid === child.pid);
-  }, options.timeoutMs ?? 5000, options.stepMs ?? 100);
-  if (!confirmed) {
-    return {
-      ok: false, pid: child.pid || null,
-      error: spawnError ? String(spawnError.message || spawnError) : '脚本值守进程未能确认启动',
-    };
-  }
-  return { ok: true, already: false, pid: child.pid };
 }
 
 function stopDetached(options = {}) {
@@ -342,14 +334,17 @@ function printStatus(options = {}) {
         `（${st.last_run.duration_ms} ms，exit=${st.last_run.exit_code}，${st.last_run.ok ? 'OK' : 'FAIL'}）` +
         `${st.last_run.error ? ' ' + st.last_run.error : ''}`);
     }
-    console.log(`触发方式：Node.js ${st.launcher || 'setTimeout'}；子进程：${st.runner || 'scripts/runner.js tick --quiet'}；日志：${st.log || '.runtime/tick.log'}`);
+    const trigger = st.host === 'tui'
+      ? 'TUI 托管（关闭 TUI 即停止后续 tick）'
+      : `独立 Node.js 进程（旧版，${st.launcher || 'setTimeout'}）`;
+    console.log(`触发方式：${trigger}；子进程：${st.runner || 'scripts/runner.js tick --quiet'}；日志：${st.log || '.runtime/tick.log'}`);
     return 0;
   }
   if (st.legacy_type) {
-    console.log(`脚本值守：未运行（检测到旧状态 ${st.legacy_type}，已忽略；启动：node scripts/scheduler.js start）`);
+    console.log(`脚本值守：未运行（检测到旧状态 ${st.legacy_type}，已忽略；启动：打开 TUI，node scripts/tui.js）`);
     return 1;
   }
-  console.log('脚本值守：未运行（启动：node scripts/scheduler.js start）');
+  console.log('脚本值守：未运行（启动：打开 TUI，node scripts/tui.js；TUI 关闭即停止）');
   return 1;
 }
 
@@ -360,37 +355,21 @@ async function main(argv = process.argv.slice(2)) {
     console.error('参数错误：--interval-sec 需要 ≥1 的整数秒');
     return 2;
   }
-  const intervalMs = intervalSec * 1000;
+  const usage = '用法：node scripts/scheduler.js status | stop（独立 start/run 已禁用；值守由 node scripts/tui.js 托管）';
   if (!cmd || cmd === '--help' || cmd === '-h') {
-    console.log('用法：node scripts/scheduler.js start|run|stop|status [--interval-sec 60]');
+    console.log(usage);
     return cmd ? 0 : 2;
   }
-  if (cmd === 'start') {
-    const r = startDetached({ intervalMs });
-    if (!r.ok) {
-      console.error(`启动脚本值守失败：${r.error}`);
-      return 1;
-    }
-    console.log(r.already
-      ? `脚本值守已在运行（PID ${r.pid}）`
-      : `已启动脚本值守（PID ${r.pid}，每 ${intervalSec} 秒执行一次，立即检查首轮）`);
-    if (!r.already) printStatus();
-    return 0;
-  }
-  if (cmd === 'run') {
-    const sched = createScheduler({ intervalMs });
-    const shutdown = () => { sched.stop(); process.exit(0); };
-    process.once('SIGINT', shutdown);
-    process.once('SIGTERM', shutdown);
-    try {
-      await sched.start();
-    } catch (e) {
-      console.error(`脚本值守启动失败：${e && e.message ? e.message : e}`);
-      return 1;
-    }
-    return 0;
+  if (cmd === 'start' || cmd === 'run') {
+    console.error('独立脚本值守已禁用：tick 只在 TUI 打开期间运行，请改用 node scripts/tui.js。');
+    return 1;
   }
   if (cmd === 'stop') {
+    const status = getStatus();
+    if (status.host === 'tui' && status.pid_alive) {
+      console.error(`脚本值守由 TUI 托管（PID ${status.pid}）：请在 TUI 内按 q 退出，不能从命令行停止。`);
+      return 1;
+    }
     const r = stopDetached();
     if (!r.ok) {
       console.error(`停止脚本值守失败：${r.error}`);
@@ -403,7 +382,7 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (cmd === 'status') return printStatus();
   console.error(`未知命令：${cmd}`);
-  console.log('用法：node scripts/scheduler.js start|run|stop|status [--interval-sec 60]');
+  console.log(usage);
   return 2;
 }
 
@@ -417,7 +396,6 @@ module.exports = {
   getStatus,
   spawnTick,
   createScheduler,
-  startDetached,
   stopDetached,
   parseIntervalSec,
   printStatus,

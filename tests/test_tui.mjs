@@ -16,6 +16,7 @@ import {
 import {
   ZONES,
   buildDetailLines,
+  buildFooterLine,
   buildGoalChain,
   buildOverview,
   buildStatusModel,
@@ -26,6 +27,7 @@ import {
   summarizeChain,
 } from '../scripts/tui_format.mjs';
 import { createDashboard, MIN_OVERVIEW_HEIGHT, MIN_OVERVIEW_WIDTH } from '../scripts/tui_app.mjs';
+import { createTuiHost, preflightHostedScheduler } from '../scripts/tui_host.mjs';
 
 const NOW = new Date(2026, 11, 31, 2, 0, 0).getTime();
 const NOW_TEXT = '2026-12-31 02:00:00';
@@ -514,6 +516,9 @@ test('dashboard renders, navigates six zones, opens detail, scrolls, and handles
     setup.mockInput.pressKey('r');
     await sleep(20);
     assert.equal(refreshed, 1);
+    dashboard.setNotice('正在停止值守，等待本轮 tick 收尾…');
+    await setup.renderOnce();
+    assert.ok(setup.captureCharFrame().includes('正在停止值守'));
     setup.mockInput.pressKey('q');
     await sleep(20);
     assert.equal(quit, 1);
@@ -547,4 +552,84 @@ test('small overviews scroll with keyboard and mouse and show the size hint', as
   } finally {
     await setup.dispose();
   }
+});
+
+test('TUI-only preflight rejects legacy headless and duplicate TUI schedulers', () => {
+  const legacy = {
+    running: true, pid: 111,
+    type: 'nodejs-native', status: 'running', host: undefined, pid_alive: true,
+  };
+  const legacyResult = preflightHostedScheduler({ status: legacy, pid: 222 });
+  assert.equal(legacyResult.ok, false);
+  assert.ok(legacyResult.error.includes('scheduler.js stop'));
+  assert.ok(legacyResult.error.includes('PID 111'));
+
+  const duplicate = {
+    running: true, pid: 333,
+    type: 'nodejs-native', status: 'running', host: 'tui', pid_alive: true,
+  };
+  const duplicateResult = preflightHostedScheduler({ status: duplicate, pid: 222 });
+  assert.equal(duplicateResult.ok, false);
+  assert.ok(duplicateResult.error.includes('已有 TUI'));
+  const stopping = {
+    running: false, pid: 333,
+    type: 'nodejs-native', status: 'stopped', host: 'tui', pid_alive: true,
+  };
+  assert.equal(preflightHostedScheduler({ status: stopping, pid: 222 }).ok, false,
+    'a TUI still draining its in-flight tick keeps ownership');
+
+  assert.equal(preflightHostedScheduler({ status: null, pid: 222 }).ok, true);
+  assert.equal(preflightHostedScheduler({
+    status: { running: false, pid: 111 }, pid: 222,
+  }).ok, true);
+});
+
+test('TUI host records itself as the scheduler owner and waits for an in-flight tick on exit', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'melvor-tui-host-'));
+  const statePath = path.join(dir, 'scheduler.json');
+  let release = null;
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const host = createTuiHost({
+    intervalMs: 60000,
+    statePath,
+    logPath: path.join(dir, 'tick.log'),
+    status: null,
+    tickRunner: () => {
+      markStarted();
+      return new Promise(resolve => {
+        release = () => resolve({ ok: true, exit_code: 0 });
+      });
+    },
+  });
+  assert.equal(host.ok, true);
+  try {
+    const startPromise = host.start();
+    await started;
+    let stopped = false;
+    const stopPromise = host.stopAndWait().then(() => { stopped = true; });
+    await sleep(30);
+    assert.equal(stopped, false, 'TUI shutdown must wait for the in-flight tick');
+    release();
+    await stopPromise;
+    await startPromise;
+    const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.equal(state.pid, process.pid);
+    assert.equal(state.host, 'tui');
+    assert.equal(state.launcher, 'tui:opentui');
+    assert.equal(state.status, 'stopped');
+    assert.equal(state.last_run.ok, true);
+    assert.equal(state.next_run_at, null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('footer shows shutdown notice and the q-stops-guard hint', () => {
+  const footer = buildFooterLine({
+    width: 140, height: 30, notice: '正在停止值守，等待本轮 tick 收尾…',
+  });
+  assert.equal(footer.tone, 'warn');
+  assert.ok(footer.text.includes('正在停止值守'));
+  assert.ok(footer.text.includes('q 退出（停止值守）'));
 });

@@ -147,6 +147,7 @@ export function describeScheduler(scheduler) {
   if (scheduler.code === 'running') {
     parts.push(`● ${scheduler.label}`);
     if (scheduler.pid !== null) parts.push(`PID ${scheduler.pid}`);
+    if (scheduler.state && scheduler.state.host === 'tui') parts.push('TUI 托管');
     if (scheduler.heartbeatAgeMs !== null) parts.push(`心跳 ${formatAge(scheduler.heartbeatAgeMs)}前`);
     if (scheduler.nextRunInMs !== null) parts.push(`下次 ${formatCountdown(scheduler.nextRunInMs)}后`);
     else parts.push('下次 —');
@@ -725,7 +726,7 @@ export function buildOverview(view, {
     ...(view.scheduler.lastRunOk === false ? ['error'] : []),
   ], view.scheduler.severity === 'ok' ? 'ok' : 'muted');
   const header = [
-    clipLine(line('MELVOR2GUARD · 值守观察台 · 只读', 'title'), fullBudget),
+    clipLine(line('MELVOR2GUARD · 值守观察台 · TUI 托管', 'title'), fullBudget),
     clipLine(line(`${selected('tick') ? '▶' : ' '} [1] 值守 / tick · ${schedulerLine(view)}`, schedulerTone), fullBudget),
     clipLine(line(`${alertTone === 'ok' ? '✓' : '⚠'} ${alertText}`, alertTone), fullBudget),
   ];
@@ -971,12 +972,13 @@ export function buildDetailLines(view, zoneId) {
   return lines;
 }
 
-export function buildFooterLine({ width = 120, height = 30, refreshing = false } = {}) {
+export function buildFooterLine({ width = 120, height = 30, refreshing = false, notice = '' } = {}) {
   const parts = [];
   if (width < 100 || height < 30) parts.push('窗口过小：方向键/滚轮滚动总览，Enter 看详情');
-  parts.push('Tab/Shift+Tab/1-6 选择 · Enter/点击 详情 · ↑↓/jk 滚动 · r 刷新 · q 退出');
+  if (notice) parts.push(String(notice));
+  parts.push('Tab/Shift+Tab/1-6 选择 · Enter/点击 详情 · ↑↓/jk 滚动 · r 刷新 · q 退出（停止值守）');
   if (refreshing) parts.push('⟳ 刷新中…');
-  return line(clipText(parts.join(' · '), Math.max(10, width)), 'muted');
+  return line(clipText(parts.join(' · '), Math.max(10, width)), notice ? 'warn' : 'muted');
 }
 
 export function schedulerStatusView(schedulerState, options = {}) {
