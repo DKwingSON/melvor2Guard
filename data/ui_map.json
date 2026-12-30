@@ -3,50 +3,133 @@
   "_stance_comment": "姿态不写死在配置里。choose_monster.mjs 按目标技能、当前武器类型支持的全部姿态和官方经验数据实时算出 out.stance；skill_playbook_driver 只把该官方姿态 ID 通过 data/combat_ui_zh.json.stances 映射成界面中文名并用 OCR 点击。combat_stance 只保存按钮区域的 UI 校准；旧 [448,755] 在 Steel2HSword 下实际是「格挡」，禁止恢复固定坐标；姿态按钮不进入 .runtime/ui_templates 像素缓存。",
   "combat_stance": {
     "_comment": "OCR region/scale for the computed stance label only; never store a preferred stance list or fixed click coordinate here.",
-    "region": [220, 725, 330, 110],
+    "region": [
+      220,
+      725,
+      330,
+      110
+    ],
     "scale": 3
   },
   "combat_selector": {
     "_comment": "Data-driven area/monster selection for every CombatArea. Display names come from data/combat_ui_zh.json; the game sorts area cards by local UI and repeats them with variable-height locked cards, so click OCR labels instead of deriving row y from official array indexes. Category/area/monster cards are scrolled until their visible label is found; failure closes the modal and throws instead of clicking blind.",
-    "category_region": [600, 90, 900, 100],
+    "category_region": [
+      600,
+      90,
+      900,
+      100
+    ],
     "category_scale": 3,
-    "area_region": [280, 280, 460, 700],
-    "area_scroll_xy": [420, 600],
-    "monster_region": [740, 240, 1150, 780],
-    "monster_scroll_xy": [1400, 500],
+    "area_region": [
+      280,
+      280,
+      460,
+      700
+    ],
+    "area_scroll_xy": [
+      420,
+      600
+    ],
+    "monster_region": [
+      740,
+      240,
+      1150,
+      780
+    ],
+    "monster_scroll_xy": [
+      1400,
+      500
+    ],
     "scroll_notches": 6,
     "scroll_top_repeats": 3,
     "max_scrolls": 15,
     "text_scale": 3,
     "fight_x": 1701,
     "fight_y_offset": 10,
-    "close_xy": [1808, 148],
-    "combat_page_xy": [45, 244],
-    "area_open_xy": [1160, 995],
-    "eat_xy": [795, 988]
+    "close_xy": [
+      1808,
+      148
+    ],
+    "combat_page_xy": [
+      45,
+      244
+    ],
+    "area_open_xy": [
+      1160,
+      995
+    ],
+    "eat_xy": [
+      795,
+      988
+    ]
   },
   "food_select": {
     "_comment": "Open the food picker, search by localized food name, select the first result, then close the picker. Coordinates are calibrated per page layout.",
     "combat": {
-      "page_xy": [45, 244],
-      "slot_xy": [700, 993],
-      "search_xy": [918, 632],
-      "result_xy": [940, 768],
-      "close_xy": [1750, 850]
+      "page_xy": [
+        45,
+        244
+      ],
+      "slot_xy": [
+        700,
+        993
+      ],
+      "search_xy": [
+        918,
+        632
+      ],
+      "result_xy": [
+        940,
+        768
+      ],
+      "close_xy": [
+        1750,
+        850
+      ]
     },
     "Agility": {
-      "page_xy": [45, 952],
-      "slot_xy": [1450, 123],
-      "search_xy": [1648, 51],
-      "result_xy": [1660, 188],
-      "close_xy": [1000, 850]
+      "page_xy": [
+        45,
+        952
+      ],
+      "slot_xy": [
+        1450,
+        123
+      ],
+      "search_xy": [
+        1648,
+        51
+      ],
+      "result_xy": [
+        1660,
+        188
+      ],
+      "close_xy": [
+        1000,
+        850
+      ]
     },
     "Thieving": {
-      "page_xy": [45, 920],
-      "slot_xy": [1510, 103],
-      "search_xy": [1712, 52],
-      "result_xy": [1700, 188],
-      "close_xy": [1000, 850]
+      "page_xy": [
+        45,
+        920
+      ],
+      "slot_xy": [
+        1510,
+        103
+      ],
+      "search_xy": [
+        1712,
+        52
+      ],
+      "result_xy": [
+        1700,
+        188
+      ],
+      "close_xy": [
+        1000,
+        850
+      ]
     }
   },
   "loadouts": {
@@ -277,6 +360,56 @@
               "xy": [
                 897,
                 539
+              ],
+              "wait": 0.4
+            }
+          ]
+        },
+        "IronOre": {
+          "label": "铁矿石（IronOre）",
+          "item": "IronOre",
+          "match": [
+            "Iron Ore"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                632
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                389,
+                971
+              ],
+              "wait": 0.4
+            }
+          ]
+        },
+        "Coal": {
+          "label": "煤炭（Coal）",
+          "item": "Coal",
+          "match": [
+            "Coal"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                632
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                1155,
+                971
               ],
               "wait": 0.4
             }
@@ -1013,6 +1146,124 @@
               "wait": 0.3
             }
           ]
+        },
+        "SteelBar": {
+          "label": "钢锭（SteelBar）",
+          "item": "SteelBar",
+          "match": [
+            "Steel Bar"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                664
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                290,
+                203
+              ],
+              "wait": 1
+            },
+            {
+              "op": "move",
+              "xy": [
+                800,
+                600
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                800,
+                600
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                956,
+                472
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "SteelArrowtips": {
+          "label": "钢制箭头（SteelArrowtips）",
+          "item": "SteelArrowtips",
+          "match": [
+            "Steel Arrowtip"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                664
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                290,
+                395
+              ],
+              "wait": 1
+            },
+            {
+              "op": "move",
+              "xy": [
+                800,
+                600
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                800,
+                600
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                630,
+                945
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
         }
       },
       "stop": {
@@ -1154,6 +1405,47 @@
               "xy": [
                 860,
                 285
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                1315,
+                983
+              ],
+              "wait": 0.3
+            }
+          ]
+        },
+        "SteelArrows": {
+          "label": "钢制箭矢（SteelArrows）",
+          "item": "SteelArrows",
+          "match": [
+            "Steel Arrows"
+          ],
+          "steps": [
+            {
+              "op": "click",
+              "xy": [
+                45,
+                696
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                195
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                860,
+                355
               ],
               "wait": 0.8
             },
@@ -1439,62 +1731,362 @@
         "BanditFletcher": {
           "label": "强盗营地·强盗弓匠",
           "item": null,
-          "match": ["Bandit Fletcher"],
-          "observe": { "region": [202, 415, 300, 250], "search_margin": 16, "min_score": 0.88 },
+          "match": [
+            "Bandit Fletcher"
+          ],
+          "observe": {
+            "region": [
+              202,
+              415,
+              300,
+              250
+            ],
+            "search_margin": 16,
+            "min_score": 0.88
+          },
           "steps": [
-            { "op": "click", "xy": [45, 920], "wait": 1.2 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "click", "xy": [493, 595], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                493,
+                595
+              ],
+              "wait": 0.6
+            }
           ]
         },
         "BanditWoodcutter": {
           "label": "强盗营地·强盗木匠",
           "item": null,
-          "match": ["Bandit Woodcutter"],
-          "observe": { "region": [202, 640, 300, 260], "search_margin": 16, "min_score": 0.88 },
+          "match": [
+            "Bandit Woodcutter"
+          ],
+          "observe": {
+            "region": [
+              202,
+              640,
+              300,
+              260
+            ],
+            "search_margin": 16,
+            "min_score": 0.88
+          },
           "steps": [
-            { "op": "click", "xy": [45, 920], "wait": 1.2 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "click", "xy": [492, 820], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                492,
+                820
+              ],
+              "wait": 0.6
+            }
           ]
         },
         "BanditLeader": {
           "label": "强盗营地·强盗首领",
           "item": null,
-          "match": ["Bandit Leader"],
-          "observe": { "region": [202, 730, 300, 280], "search_margin": 16, "min_score": 0.88 },
+          "match": [
+            "Bandit Leader"
+          ],
+          "observe": {
+            "region": [
+              202,
+              730,
+              300,
+              280
+            ],
+            "search_margin": 16,
+            "min_score": 0.88
+          },
           "steps": [
-            { "op": "click", "xy": [45, 920], "wait": 1.2 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [1421, 96], "wait": 0.3 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "wheel", "xy": [400, 700], "notches": -4, "gap": 0.08, "wait": 0.5 },
-            { "op": "click", "xy": [493, 993], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1.2
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                1421,
+                96
+              ],
+              "wait": 0.3
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": -4,
+              "gap": 0.08,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                493,
+                993
+              ],
+              "wait": 0.6
+            }
           ]
         }
       },
@@ -1545,37 +2137,190 @@
         },
         "overrides": {
           "Bandit Fletcher": [
-            { "op": "click", "xy": [45, 920], "wait": 1 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "click", "xy": [493, 595], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                493,
+                595
+              ],
+              "wait": 0.6
+            }
           ],
           "Bandit Woodcutter": [
-            { "op": "click", "xy": [45, 920], "wait": 1 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "click", "xy": [492, 820], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                492,
+                820
+              ],
+              "wait": 0.6
+            }
           ],
           "Bandit Leader": [
-            { "op": "click", "xy": [45, 920], "wait": 1 },
-            { "op": "click", "xy": [340, 108], "wait": 0.8 },
-            { "op": "click", "xy": [527, 638], "wait": 1.5 },
-            { "op": "move", "xy": [400, 700], "wait": 0.1 },
-            { "op": "wheel", "xy": [400, 700], "notches": 20, "gap": 0.04, "wait": 0.5 },
-            { "op": "wheel", "xy": [400, 700], "notches": -4, "gap": 0.08, "wait": 0.5 },
-            { "op": "click", "xy": [493, 993], "wait": 0.6 }
+            {
+              "op": "click",
+              "xy": [
+                45,
+                920
+              ],
+              "wait": 1
+            },
+            {
+              "op": "click",
+              "xy": [
+                340,
+                108
+              ],
+              "wait": 0.8
+            },
+            {
+              "op": "click",
+              "xy": [
+                527,
+                638
+              ],
+              "wait": 1.5
+            },
+            {
+              "op": "move",
+              "xy": [
+                400,
+                700
+              ],
+              "wait": 0.1
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": 20,
+              "gap": 0.04,
+              "wait": 0.5
+            },
+            {
+              "op": "wheel",
+              "xy": [
+                400,
+                700
+              ],
+              "notches": -4,
+              "gap": 0.08,
+              "wait": 0.5
+            },
+            {
+              "op": "click",
+              "xy": [
+                493,
+                993
+              ],
+              "wait": 0.6
+            }
           ]
         },
         "routes": {
           "Chef": [
-            [45, 920],
-            [340, 108],
-            [863, 380],
-            [494, 818]
+            [
+              45,
+              920
+            ],
+            [
+              340,
+              108
+            ],
+            [
+              863,
+              380
+            ],
+            [
+              494,
+              818
+            ]
           ]
         },
         "label": "扒窃页·按当前动作停止（农贸集市：农夫/草药师；强盗营地：弓匠/木匠/首领；海滨港：大厨）"
